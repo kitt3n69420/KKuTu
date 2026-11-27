@@ -149,7 +149,7 @@ $lib.Unison.turnEnd = function (id, data) {
 		? ch[0] + " " + data.counts[0] + " : " + data.counts[1] + " " + ch[1]
 		: ch.map(function (c, i) { return c + " " + data.counts[i]; }).join(" : ")));
 	if (data.sides.length) line = L['unisonWin'].replace('{V1}', data.sides.map(function (s) { return s + ". " + ch[s - 1]; }).join(", "));
-	else line = data.tie ? L['unisonTie'] : L['unisonNoWin'];
+	else line = data.tie ? L['unisonTie'] : data.alone ? L['unisonAlone'] : L['unisonNoWin'];
 	$(".jjo-turn-time .graph-bar").text(line);
 
 	ids = unisonSeqIds();

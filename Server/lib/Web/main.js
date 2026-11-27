@@ -410,6 +410,7 @@ Server.get("/", function (req, res) {
     GROUPS: Const.GROUPS,
     MODE: Const.GAME_TYPE,
     GAME_CATEGORIES: Const.GAME_CATEGORIES,
+    CRAZY_MIX: Const.CRAZY_MIX_ENABLED, // global.json CRAZY_MIX_ENABLED: 크레이지 믹스 모드 목록·장르 보이기
     ANNIV_MODE_COLOR: Const.ANNIV.MODE_COLOR, // 1주년: 모드별 별가루 색 (방 만들기 모드 설명 밑에 표시)
     RULE: Const.RULE,
     OPTIONS: Const.OPTIONS,

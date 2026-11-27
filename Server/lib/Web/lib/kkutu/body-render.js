@@ -604,7 +604,7 @@ function requestExchange(offer) {
 	});
 	showConfirm(lines.join('\n'), function (res) {
 		if (!res) return;
-		$.post("/exchange", { items: JSON.stringify(offer.recipe) }, function (res) {
+		$.post("/exchange", { items: JSON.stringify(offer.recipe), result: offer.result }, function (res) {
 			if (res.error) return fail(res.error);
 			send('refresh');
 			showAlert(L['excExchanged']);
@@ -613,9 +613,255 @@ function requestExchange(offer) {
 
 			drawMyDress($data._avGroup);
 			updateMe();
-			drawExchangeWorkshop();
+			if (EVENT_ACTIVE_WINTER) { // 겨울 간식 상점: 바깥(이벤트 창)과 안(새 창) 모두 다시 그림
+				drawWinterShop();
+				drawWinterStall();
+			} else drawExchangeWorkshop();
 		});
 	});
+}
+// ===== 겨울 간식 상점 (그림은 모두 코드, SVG) =====
+// 이벤트 창(#event-winter-panel): 정면에서 본 포장마차. 계산대 뒤에 모레미가 서 있다.
+// 모레미를 누르면 새 창(WinterStallDiag)이 열리고, 가게 안(붕어빵 굽는 철판) 그림 아래 메뉴판에서 간식을 바꾼다.
+// 모레미가 계산대에 가려 보이도록 뒤 그림 → 모레미(renderMoremi) → 앞 그림 세 겹으로 쌓는다 (칸의 가로세로 비율을 viewBox와 같게 고정)
+var WINTER_EVENT_ID = "kkn_27winter";
+var WINTER_MOREMI_EQUIP = { Mhead: "moremi_beanie" }; // 가게 주인 모레미 차림
+
+function winterLoad(cb) {
+	$.get("/exchange-offers", { event: WINTER_EVENT_ID }, function (res) {
+		var offers = (res && res.offers) || [];
+		var snacks = [];
+
+		// 간식 종류와 순서는 레시피에서 처음 나온 순서 그대로
+		offers.forEach(function (o) {
+			Object.keys(o.recipe).forEach(function (id) { if (snacks.indexOf(id) === -1) snacks.push(id); });
+		});
+		cb(res || {}, offers, snacks);
+	});
+}
+function winterHave(id) {
+	var b = $data.box && $data.box[id];
+	return (typeof b === 'number') ? b : ((b && b.value) || 0);
+}
+// 내 간식 줄
+function winterHaveRow(snacks) {
+	var $have = $("<div>").addClass("winter-have").append($("<div>").addClass("winter-have-title").text(L['winterHave']));
+
+	snacks.forEach(function (id) {
+		$have.append($("<div>").addClass("winter-snack").attr('title', iGoods(id).name)
+			.append($("<div>").addClass("jt-image winter-snack-image").css('background-image', "url(" + iImage(id) + ")"))
+			.append($("<div>").addClass("winter-snack-count").text(winterHave(id))));
+	});
+	return $have;
+}
+// 그림 세 겹을 담는 칸. vb = [폭, 높이] (viewBox), moremi = [가운데 x, 위 y, 크기] (viewBox 단위)
+function winterScene(cls, vb, back, moremi, front) {
+	var $scene = $("<div>").addClass("winter-scene " + cls).css('aspect-ratio', vb[0] + " / " + vb[1]);
+	var $m = $("<div>").addClass("moremi winter-moremi").css({
+		left: ((moremi[0] - moremi[2] / 2) / vb[0] * 100) + "%", top: (moremi[1] / vb[1] * 100) + "%",
+		width: (moremi[2] / vb[0] * 100) + "%", height: (moremi[2] / vb[1] * 100) + "%"
+	});
+
+	renderMoremi($m, WINTER_MOREMI_EQUIP);
+	$scene.append(back, $m, front);
+	return { $scene: $scene, $moremi: $m };
+}
+function winterSvg(vb) {
+	return annivSvg("svg", { viewBox: "0 0 " + vb[0] + " " + vb[1], "class": "winter-svg" });
+}
+function winterAdd(svg, tag, attrs) { var el = annivSvg(tag, attrs); svg.appendChild(el); return el; }
+// 붕어빵·어묵은 그림 파일 (정사각형, 투명 배경, 지금은 240px). 아래 좌표는 그림을 480×480 칸에 늘려 놓고 잰 값이라 파일 크기와 상관없음
+var WINTER_IMG = "/img/kkutu/event/winter/";
+// 붕어빵 하나 (cx, cy 가운데, s 크기 = 폭 24*s, dir 1이면 머리가 오른쪽). 그림은 머리가 왼쪽, 붕어빵 폭 444px, 가운데 (240,231)
+function winterFish(svg, cx, cy, s, dir) {
+	var k = 24 * s / 444;
+
+	winterAdd(svg, "image", {
+		href: WINTER_IMG + "bungeoppang.png", x: 0, y: 0, width: 480, height: 480,
+		transform: "translate(" + cx + "," + cy + ") scale(" + (-dir * k) + "," + k + ") translate(-240,-231)"
+	});
+}
+// 어묵 꼬치 하나 (x 꼬치 위치, y 아래 끝, 길이 26, tilt 기울기). 그림은 대각선이라 돌려 세운다 (세운 길이 462px)
+// 국물 통에서는 막대가 위(128.5도), hold면 손에 든 것처럼 막대가 아래(-51.5도). translate는 세운 꼬치의 가운데 아래를 원점으로
+function winterSkewer(svg, x, y, tilt, hold) {
+	winterAdd(svg, "image", {
+		href: WINTER_IMG + "eomuk.png", x: -240, y: -240, width: 480, height: 480,
+		transform: "translate(" + x + "," + y + ") rotate(" + tilt + ") scale(" + (26 / 462) + ")"
+			+ (hold ? " translate(19.5,-221) rotate(-51.5)" : " translate(-19.5,-241) rotate(128.5)")
+	});
+}
+
+// --- 바깥: 이벤트 창
+function drawWinterShop() {
+	var $panel = $("#event-winter-panel");
+
+	winterLoad(function (res, offers, snacks) {
+		var $wrap = $("<div>").addClass("winter-shop");
+		var VB = [320, 230], parts;
+
+		$panel.empty().append($wrap);
+		if (res.error || !offers.length) {
+			$wrap.append($("<div>").addClass("exc-list-empty").text(res.error ? L['error_' + res.error] : L['excNoOffers']));
+			return;
+		}
+		parts = winterScene("winter-outside", VB, winterOutsideBack(VB), [145, 66, 66], winterOutsideFront(VB));
+		parts.$scene.append($("<div>").addClass("winter-talk").text(L['winterTalk']));
+		parts.$moremi.attr('title', L['winterStallTitle']).on('click', openWinterStall);
+		parts.$scene.find(".winter-talk").on('click', openWinterStall);
+		$wrap.append(parts.$scene, winterHaveRow(snacks), $("<div>").addClass("winter-help").text(L['winterHelp']));
+	});
+}
+function openWinterStall() {
+	if (showDialog($stage.dialog.winterStall, true)) drawWinterStall();
+}
+function winterOutsideBack(VB) {
+	var svg = winterSvg(VB), rnd = annivRand(127), k, x;
+	var defs = winterAdd(svg, "defs", {});
+	var sky = winterAdd(defs, "linearGradient", { id: "winter-g-sky", x1: 0, y1: 0, x2: 0, y2: 1 });
+	var lamp = winterAdd(defs, "linearGradient", { id: "winter-g-lamp", x1: 0, y1: 0, x2: 0, y2: 1 });
+
+	winterAdd(sky, "stop", { offset: 0, "stop-color": "#0E1833" });
+	winterAdd(sky, "stop", { offset: 1, "stop-color": "#27395F" });
+	winterAdd(lamp, "stop", { offset: 0, "stop-color": "#FFF3B0", "stop-opacity": 0.55 });
+	winterAdd(lamp, "stop", { offset: 1, "stop-color": "#FFF3B0", "stop-opacity": 0.04 });
+	winterAdd(svg, "rect", { x: 0, y: 0, width: VB[0], height: VB[1], fill: "url(#winter-g-sky)" });
+	for (k = 0; k < 22; k++) winterAdd(svg, "circle", { cx: (rnd() * 320).toFixed(1), cy: (rnd() * 120).toFixed(1), r: (0.5 + rnd() * 0.9).toFixed(1), "class": "winter-star" });
+	// 먼 건물들과 불 켜진 창
+	[[0, 150, 26], [24, 128, 22], [262, 136, 24], [284, 112, 20], [302, 146, 22]].forEach(function (b) {
+		winterAdd(svg, "rect", { x: b[0], y: b[1], width: b[2], height: 212 - b[1], "class": "winter-building" });
+		for (x = b[0] + 4; x + 4 < b[0] + b[2]; x += 7) {
+			for (k = b[1] + 6; k < 200; k += 10) if (rnd() < 0.45) winterAdd(svg, "rect", { x: x, y: k, width: 3.5, height: 4.5, "class": "winter-window" });
+		}
+	});
+	// 가로등 불빛, 기둥, 땅
+	winterAdd(svg, "path", { d: "M 268,52 L 246,212 L 316,212 L 282,52 Z", fill: "url(#winter-g-lamp)" });
+	winterAdd(svg, "rect", { x: 0, y: 208, width: VB[0], height: 22, "class": "winter-ground" });
+	winterAdd(svg, "rect", { x: 293, y: 50, width: 5, height: 162, "class": "winter-pole" });
+	winterAdd(svg, "rect", { x: 292, y: 150, width: 7, height: 18, "class": "winter-pole-band" });
+	winterAdd(svg, "path", { d: "M 295,52 Q 295,40 282,42 L 272,44", "class": "winter-pole-arm" });
+	winterAdd(svg, "path", { d: "M 262,46 Q 275,38 284,46 Z", "class": "winter-lamp" });
+	// 왼쪽의 눈사람 (붕어빵 모자)
+	winterAdd(svg, "circle", { cx: 22, cy: 202, r: 10, "class": "winter-snowman" });
+	winterAdd(svg, "circle", { cx: 22, cy: 187, r: 7, "class": "winter-snowman" });
+	winterAdd(svg, "circle", { cx: 19.5, cy: 186, r: 0.9, "class": "winter-fish-eye" });
+	winterAdd(svg, "circle", { cx: 24.5, cy: 186, r: 0.9, "class": "winter-fish-eye" });
+	winterFish(svg, 22, 179, 0.62, 1);
+	// 포장마차 기둥과 안쪽 벽(주황 천막), 벽에 붙은 메뉴 종이
+	winterAdd(svg, "rect", { x: 38, y: 40, width: 4, height: 172, "class": "winter-pole" });
+	winterAdd(svg, "rect", { x: 248, y: 40, width: 4, height: 172, "class": "winter-pole" });
+	winterAdd(svg, "rect", { x: 46, y: 54, width: 198, height: 84, "class": "winter-wall" });
+	for (x = 62; x < 244; x += 22) winterAdd(svg, "line", { x1: x, y1: 54, x2: x, y2: 138, "class": "winter-wall-fold" });
+	winterAdd(svg, "rect", { x: 66, y: 66, width: 26, height: 17, "class": "winter-note" });
+	winterAdd(svg, "rect", { x: 198, y: 66, width: 26, height: 17, "class": "winter-note" });
+	[[70, 71, 18], [70, 75, 14], [70, 79, 16], [202, 71, 18], [202, 75, 12], [202, 79, 16]].forEach(function (l) {
+		winterAdd(svg, "line", { x1: l[0], y1: l[1], x2: l[0] + l[2], y2: l[1], "class": "winter-note-line" });
+	});
+	return svg;
+}
+function winterOutsideFront(VB) {
+	var svg = winterSvg(VB), k, x;
+
+	// 왼쪽: 어묵 통과 꼬치
+	[[70, -10], [77, -4], [84, 6], [92, -7], [99, 3], [106, 9], [112, -3]].forEach(function (s) { winterSkewer(svg, s[0], 112, s[1]); });
+	winterAdd(svg, "rect", { x: 62, y: 110, width: 56, height: 22, rx: 2, "class": "winter-steel" });
+	winterAdd(svg, "rect", { x: 62, y: 110, width: 56, height: 3, "class": "winter-broth" });
+	for (x = 70; x < 116; x += 9) winterAdd(svg, "circle", { cx: x, cy: 122, r: 1.6, "class": "winter-steel-dot" });
+	// 오른쪽: 붕어빵 유리 진열장
+	winterAdd(svg, "rect", { x: 160, y: 104, width: 72, height: 28, rx: 2, "class": "winter-case" });
+	winterFish(svg, 178, 124, 0.85, 1);
+	winterFish(svg, 198, 121, 0.85, -1);
+	winterFish(svg, 216, 125, 0.85, 1);
+	winterAdd(svg, "rect", { x: 160, y: 104, width: 72, height: 28, rx: 2, "class": "winter-glass" });
+	// 계산대와 수레
+	winterAdd(svg, "rect", { x: 44, y: 131, width: 202, height: 7, rx: 1.5, "class": "winter-counter" });
+	winterAdd(svg, "rect", { x: 50, y: 138, width: 190, height: 56, rx: 3, "class": "winter-cart" });
+	winterAdd(svg, "rect", { x: 50, y: 188, width: 190, height: 6, "class": "winter-cart-shade" });
+	[[66, "fish"], [120, "eomuk"], [174, "fish2"]].forEach(function (p) {
+		winterAdd(svg, "rect", { x: p[0], y: 147, width: 46, height: 30, rx: 2, "class": "winter-panel" });
+		if (p[1] === "eomuk") {
+			winterSkewer(svg, p[0] + 17, 174, -12, true);
+			winterSkewer(svg, p[0] + 29, 174, 12, true);
+		} else winterFish(svg, p[0] + 23, 162, 1.25, p[1] === "fish" ? 1 : -1);
+	});
+	winterAdd(svg, "circle", { cx: 72, cy: 201, r: 8, "class": "winter-wheel" });
+	winterAdd(svg, "circle", { cx: 72, cy: 201, r: 3, "class": "winter-hub" });
+	winterAdd(svg, "circle", { cx: 208, cy: 196, r: 13, "class": "winter-wheel" });
+	winterAdd(svg, "circle", { cx: 208, cy: 196, r: 5, "class": "winter-hub" });
+	// 양옆 초록 휘장 (묶어서 걷어 올림)
+	[1, -1].forEach(function (m) {
+		function X(v) { return m === 1 ? v : 290 - v; }
+		winterAdd(svg, "path", { d: "M " + X(30) + ",52 L " + X(60) + ",52 Q " + X(50) + ",96 " + X(58) + ",124 Q " + X(44) + ",162 " + X(40) + ",212 L " + X(26) + ",212 Q " + X(30) + ",150 " + X(40) + ",124 Q " + X(28) + ",92 " + X(30) + ",52 Z", "class": "winter-curtain" });
+		winterAdd(svg, "path", { d: "M " + X(40) + ",122 Q " + X(50) + ",126 " + X(58) + ",122", "class": "winter-curtain-tie" });
+	});
+	// 차양: 빨강·노랑 줄무늬, 아래는 물결
+	for (k = 0, x = 30; x < 260; x += 15, k++) {
+		winterAdd(svg, "rect", { x: x, y: 22, width: 15, height: 30, "class": k % 2 ? "winter-awning-y" : "winter-awning-r" });
+		winterAdd(svg, "path", { d: "M " + x + ",52 A 7.5,7.5 0 0 0 " + (x + 15) + ",52 Z", "class": k % 2 ? "winter-awning-y" : "winter-awning-r" });
+	}
+	winterAdd(svg, "rect", { x: 26, y: 18, width: 238, height: 5, rx: 2, "class": "winter-awning-top" });
+	return svg;
+}
+
+// --- 안: 모레미를 누르면 열리는 새 창 (그림 + 내 간식 + 메뉴판)
+function drawWinterStall() {
+	var $panel = $("#winter-stall-panel");
+
+	winterLoad(function (res, offers, snacks) {
+		var $wrap = $("<div>").addClass("winter-stall");
+		var $menu = $("<div>").addClass("winter-menu");
+		var VB = [320, 150];
+
+		$panel.empty().append($wrap);
+		if (res.error || !offers.length) {
+			$wrap.append($("<div>").addClass("exc-list-empty").text(res.error ? L['error_' + res.error] : L['excNoOffers']));
+			return;
+		}
+		offers.forEach(function (offer) {
+			if (!$data.shop[offer.result]) return;
+			var gd = iGoods(offer.result);
+			var $need = $("<div>").addClass("winter-need");
+			var $row = $("<div>").addClass("winter-row" + (offer.can ? "" : " winter-row-short"))
+				.append(annivItemIcon(offer.result).addClass("winter-row-image")) // 착용 아이템은 모레미에 입힌 모습 (손에 든 간식이 너무 작게 보여서)
+				.append($("<div>").addClass("winter-row-name").html(gd.name))
+				.append($need)
+				.append(explainGoods(gd, false));
+
+			Object.keys(offer.recipe).forEach(function (id) {
+				$need.append($("<div>").addClass("winter-need-item" + (winterHave(id) < offer.recipe[id] ? " winter-need-short" : ""))
+					.append($("<div>").addClass("jt-image winter-need-image").css('background-image', "url(" + iImage(id) + ")"))
+					.append($("<label>").text("×" + offer.recipe[id])));
+			});
+			if (offer.can) $row.on('click', function () { requestExchange(offer); });
+			$menu.append($row);
+		});
+		$wrap.append(winterScene("winter-inside", VB, winterInsideBack(VB), [130, 34, 76], winterInsideFront(VB)).$scene, winterHaveRow(snacks), $menu);
+		global.expl($menu);
+	});
+}
+function winterInsideBack(VB) {
+	var svg = winterSvg(VB), x;
+
+	winterAdd(svg, "rect", { x: 0, y: 0, width: VB[0], height: VB[1], "class": "winter-wall" });
+	for (x = 14; x < 320; x += 26) winterAdd(svg, "line", { x1: x, y1: 0, x2: x, y2: 150, "class": "winter-wall-fold" });
+	// 왼쪽 비닐 창 너머 눈 오는 거리, 기둥, 벽의 메뉴 종이
+	winterAdd(svg, "rect", { x: 0, y: 16, width: 54, height: 120, "class": "winter-vinyl" });
+	winterAdd(svg, "rect", { x: 54, y: 0, width: 5, height: 150, "class": "winter-pole" });
+	winterAdd(svg, "rect", { x: 186, y: 10, width: 34, height: 24, "class": "winter-note" });
+	winterAdd(svg, "rect", { x: 226, y: 10, width: 34, height: 24, "class": "winter-note" });
+	[[190, 17, 26], [190, 22, 20], [190, 27, 24], [230, 17, 22], [230, 22, 26], [230, 27, 16]].forEach(function (l) {
+		winterAdd(svg, "line", { x1: l[0], y1: l[1], x2: l[0] + l[2], y2: l[1], "class": "winter-note-line" });
+	});
+	return svg;
+}
+function winterInsideFront(VB) {
+	var svg = winterSvg(VB), x, k;
+
+	// 붕어빵 굽는 철판: 앞으로 넓어지는 판 위에 붕어빵 두 줄
+	winterAdd(svg, "path", { d: "M 40,96 L 280,96 L 304,150 L 16,150 Z", "class": "winter-grill" });
+	for (x = 0; x <= 10; x++) winterAdd(svg, "line", { x1: 40 + x * 24, y1: 96, x2: 16 + x * 28.8, y2: 150, "class": "winter-grill-bar" });
+	for (k = 0; k < 6; k++) winterFish(svg, 70 + k * 36, 110, 1.35, k % 2 ? -1 : 1);
+	for (k = 0; k < 6; k++) winterFish(svg, 58 + k * 41, 134, 1.6, k % 2 ? 1 : -1);
+	return svg;
 }
 // 추석 이벤트: 마일스톤 사이 구간을 선형 보간해 달의 위상(0=그믐~1=보름달)을 계산
 // (마일스톤 임계값 간격이 서로 달라도, 마일스톤 하나를 넘길 때마다 동일한 폭만큼 위상이 진행됨)
@@ -888,6 +1134,308 @@ function annivClaim(track, tier) {
 		drawMyDress($data._avGroup);
 		updateMe();
 		drawAnnivPanel();
+	});
+}
+
+// ===== 성탄 이벤트 창: 우리의 트리를 꾸며줘! =====
+// 서버 전체 빛이 단계 기준을 넘을 때마다 트리에 한 겹씩 더 그리고(그림은 모두 코드, SVG) 트리 밑에 선물상자를 하나씩 놓는다.
+// 선물상자를 누르면 그 단계 보상을 받는다. 6단계를 다 꾸미면 밤하늘에 별이 떠서, 누르면 1주년 때 별에게 빈 소원이 보인다.
+// 나무 네 겹: [꼭대기 y, 밑단 y, 밑단 반폭, 밑단 물결 수]. 위 겹이 아래 겹을 덮는다
+var XMAS_TREE = { cx: 160, tiers: [[30, 70, 25, 3], [48, 98, 40, 4], [70, 128, 56, 5], [94, 160, 73, 6]] };
+// 선물상자 자리: [가운데 x, 바닥 y, 폭, 높이, 색]. n단계 상자 = n번째 자리. 트리 양옆 바닥에 무리 지어 놓는다
+var XMAS_GIFT_SPOTS = [[114, 189, 30, 20, 0], [208, 189, 26, 18, 1], [88, 192, 20, 14, 2], [234, 192, 20, 13, 3], [136, 195, 16, 11, 4], [184, 195, 16, 11, 2]];
+var XMAS_GIFT_COLORS = [["#D63A3A", "#FFD45C"], ["#2E8B57", "#FFFFFF"], ["#2F62C4", "#FFD45C"], ["#8E44AD", "#FFE9A8"], ["#E9A825", "#D63A3A"]]; // [상자, 리본]
+var XMAS_LIGHT_COLORS = ["#FFE066", "#FF6B6B", "#6BCBFF", "#9BFF8C", "#FFB3F0"];
+
+function drawXmasPanel() {
+	var $panel = $("#event-xmas-panel");
+
+	$.get("/event/xmas/status", {}, function (res) {
+		if (!res || res.error || !res.active) {
+			$panel.empty().append($("<div>").addClass("exc-list-empty").text(res && res.error ? L['error_' + res.error] : L['excNoOffers']));
+			return;
+		}
+		xmasRender($panel, res);
+	});
+}
+function xmasRender($panel, res) {
+	var stage = res.tiers.filter(function (t) { return res.total >= t; }).length;
+	var next = res.tiers[stage];
+	var prev = stage ? res.tiers[stage - 1] : 0;
+	var $body = $("<div>").addClass("anniv-body");
+	var $scene = $("<div>").addClass("anniv-sky xmas-scene");
+	var $bubble = $("<div>").addClass("anniv-wish-bubble").hide();
+	var $bar = $("<div>").addClass("xmas-bar").append($("<div>").addClass("xmas-bar-fill").css('width', (next ? Math.min(100, (res.total - prev) / (next - prev) * 100) : 100) + "%"));
+	// 넘은 단계마다 선물상자 하나 (받았으면 열린 상자)
+	var gifts = res.tiers.slice(0, stage).map(function (need, i) {
+		return { tier: i + 1, item: res.rewards[i], open: res.claimed.indexOf(i + 1) !== -1 };
+	});
+	// 말풍선: 선물상자 이야기는 위에(상자가 밑에 있어서), 소원은 아래에(별이 위에 있어서)
+	function say(top, head, text) {
+		$bubble.toggleClass("xmas-bubble-top", top).empty().append($("<div>").addClass("anniv-wish-bubble-date").text(head), $("<div>").addClass("anniv-wish-bubble-text").text(text)).show();
+	}
+
+	$scene.append(xmasDrawTree(stage, gifts, res.wishes, {
+		gift: function (g) {
+			var head = L['xmasGiftTier'].replace("{V1}", g.tier);
+
+			if (g.open) return say(true, head, L['xmasGiftOpened'].replace("{V1}", (L[g.item] && L[g.item][0]) || g.item));
+			if (res.mine < res.claimMin) return say(true, head, L['xmasNeedMine'].replace("{V1}", res.claimMin));
+			xmasClaim(g.tier);
+		},
+		wish: function (w) {
+			say(false, L['annivWishDate'].replace("{V1}", parseInt(w.date.slice(5, 7), 10)).replace("{V2}", parseInt(w.date.slice(8, 10), 10)), w.text);
+		}
+	}), $bubble, $("<div>").addClass("xmas-stage").text(L['xmasStage'].replace("{V1}", stage).replace("{V2}", res.tiers.length)));
+	$scene.on('click', function () { $bubble.hide(); });
+	$bubble.on('click', function (e) { e.stopPropagation(); });
+
+	$body.append($scene,
+		$("<div>").addClass("xmas-total").text(L['xmasTotal'].replace("{V1}", commify(res.total))),
+		$bar,
+		$("<div>").addClass("xmas-next").text(next ? L['xmasNext'].replace("{V1}", commify(next - res.total)) : L['xmasDone']),
+		$("<div>").addClass("xmas-mine" + (res.mine < res.claimMin ? " xmas-mine-short" : ""))
+			.text(L['xmasMine'].replace("{V1}", commify(res.mine)) + (res.mine < res.claimMin ? " · " + L['xmasNeedMine'].replace("{V1}", res.claimMin) : "")),
+		$("<div>").addClass("anniv-help").text(L[res.wishes ? 'xmasWishHelp' : 'xmasGiftHelp']),
+		xmasDonateBox(res),
+		$("<div>").addClass("anniv-help").text(L['xmasHelp'])
+	);
+	$panel.empty().append($body);
+}
+// 별가루 기부 (짬처리): 1주년 별가루를 색 상관없이 dustPerBundle개(한 묶음)당 빛 lightPerBundle으로.
+// 한 묶음도 안 남았으면(1~dustPerBundle-1개) 남은 별가루를 모두 내고 빛 1로 바꾼다.
+function xmasDonateBox(res) {
+	var max = Math.min(Math.floor(res.dust / res.dustPerBundle), 999);
+	var $sec = $("<div>").addClass("anniv-sec");
+	var $n, $btn;
+
+	// 기부 요청: data = { n } 또는 { rest: 1 }, dust = 낼 별가루, light = 받을 빛
+	function donate(data, dust, light) {
+		showConfirm(L['xmasDonateSure'].replace("{V1}", commify(dust)).replace("{V2}", light), function (ok) {
+			if (!ok) return;
+			$btn.prop('disabled', true);
+			$.post("/event/xmas/donate", data, function (r) {
+				if (r.error) {
+					$btn.prop('disabled', false);
+					return fail(r.error);
+				}
+				send('refresh');
+				$data.box = r.box;
+				updateMe();
+				showAlert(L['xmasLightGet'].replace("{V1}", r.light));
+				drawXmasPanel();
+			});
+		});
+	}
+
+	$sec.append($("<div>").addClass("anniv-sec-title").text(L['xmasDonateTitle']),
+		$("<div>").addClass("anniv-help").text(L['xmasDonateHelp'].replace(/\{V1\}/g, res.dustPerBundle).replace("{V2}", res.lightPerBundle).replace("{V3}", commify(res.dust)))); // {V1}은 문장에 두 번 나옴
+	if (max < 1) {
+		if (res.dust < 1) return $sec;
+		$btn = $("<button>").text(L['xmasDonateRest'].replace("{V1}", commify(res.dust))).on('click', function () {
+			donate({ rest: 1 }, res.dust, 1);
+		});
+		return $sec.append($("<div>").addClass("anniv-conv-row").append($btn));
+	}
+	$n = $("<input>").attr({ type: "number", min: 1, max: max, value: max }).addClass("anniv-conv-n");
+	$btn = $("<button>").text(L['xmasDonateDo']).on('click', function () {
+		var n = parseInt($n.val(), 10);
+
+		if (!(n >= 1 && n <= max)) return;
+		donate({ n: n }, n * res.dustPerBundle, n * res.lightPerBundle);
+	});
+	return $sec.append($("<div>").addClass("anniv-conv-row").append($n, $("<label>").text(L['xmasDonateUnit']), $btn));
+}
+// 선물상자를 눌러 그 단계 보상 받기
+function xmasClaim(tier) {
+	$.post("/event/xmas/claim", { tier: tier }, function (res) {
+		if (res.error) return fail(res.error);
+		send('refresh');
+		$data.box = res.box;
+		queueObtain({ key: res.obtained, value: 1 });
+
+		drawMyDress($data._avGroup);
+		updateMe();
+		drawXmasPanel();
+	});
+}
+// 트리 그림. 단계마다 한 겹씩 더한다
+// 0 나무 → 1 전구(겹마다 늘어진 전선) → 2 장식 구슬(가지 끝) → 3 금색 줄 → 4 꼭대기 별 → 5 내리는 눈 → 6 트리 뒤의 빛과 소원 별
+// gifts: [{tier, item, open}] 트리 밑 선물상자, wishes: 다 꾸몄을 때 밤하늘 별(1주년 소원), on: { gift(g), wish(w) } 눌렀을 때
+function xmasDrawTree(stage, gifts, wishes, on) {
+	// 창 폭이 PC·모바일마다 달라서 칸을 꽉 채우고 넘치는 가장자리는 자른다 (땅·언덕은 양옆으로 넉넉히 그림)
+	var svg = annivSvg("svg", { "class": "xmas-tree-svg", viewBox: "0 0 320 210", preserveAspectRatio: "xMidYMid slice" });
+	var defs = annivSvg("defs", {});
+	var T = XMAS_TREE, cx = T.cx;
+	var rnd = annivRand(2026);
+	var outline = [], k;
+
+	function add(tag, attrs, parent) { var el = annivSvg(tag, attrs); (parent || svg).appendChild(el); return el; }
+	function P(p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }
+	function grad(id, type, attrs, stops) {
+		var g = add(type, $.extend({ id: id }, attrs), defs);
+		stops.forEach(function (s) { add("stop", { offset: s[0], "stop-color": s[1], "stop-opacity": s[2] === undefined ? 1 : s[2] }, g); });
+	}
+	// 2차 베지어 곡선 위의 점
+	function qpt(a, c, b, t) {
+		var u = 1 - t;
+		return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+	}
+	// 겹 옆선 (꼭대기에서 밑단까지 살짝 안으로 굽은 곡선)의 조절점 비율
+	var SIDE_X = 0.42, SIDE_Y = 0.62;
+	// 겹 t의 높이 비율 f(0 꼭대기 ~ 1 밑단)에서 왼쪽·오른쪽 가장자리 x
+	function edge(t, f) {
+		var s = (2 * SIDE_Y - Math.sqrt(4 * SIDE_Y * SIDE_Y - 4 * (2 * SIDE_Y - 1) * f)) / (2 * (2 * SIDE_Y - 1));
+		var hw = t[2] * (2 * SIDE_X * s * (1 - s) + s * s);
+		return [cx - hw, cx + hw];
+	}
+	function yAt(t, f) { return t[0] + (t[1] - t[0]) * f; }
+	// 겹 하나: 옆선 두 개 + 밑단 물결. dy만큼 내려 그리면 그림자
+	function tierPath(t, dy) {
+		var top = t[0] + dy, bot = t[1] + dy, h = bot - top, step = t[2] * 2 / t[3], d, i, x0;
+
+		d = "M " + cx + "," + top + " Q " + (cx - t[2] * SIDE_X) + "," + (top + h * SIDE_Y) + " " + (cx - t[2]) + "," + bot;
+		for (i = 0; i < t[3]; i++) {
+			x0 = cx - t[2] + step * i;
+			d += " Q " + (x0 + step / 2).toFixed(1) + "," + (bot + 8) + " " + (x0 + step).toFixed(1) + "," + bot;
+		}
+		return d + " Q " + (cx + t[2] * SIDE_X) + "," + (top + h * SIDE_Y) + " " + cx + "," + top + " Z";
+	}
+
+	svg.appendChild(defs);
+	grad("xmas-g-leaf", "linearGradient", { x1: 0, y1: 0, x2: 1, y2: 0.25 }, [[0, "#4FBF7D"], [0.45, "#2E8F57"], [1, "#1A5C3B"]]);
+	grad("xmas-g-trunk", "linearGradient", { x1: 0, y1: 0, x2: 1, y2: 0 }, [[0, "#9C6539"], [1, "#563420"]]);
+	grad("xmas-g-snow", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#FFFFFF"], [1, "#CFDDF2"]]);
+	grad("xmas-g-glow", "radialGradient", {}, [[0, "#FFE9A0", 0.5], [1, "#FFE9A0", 0]]);
+	grad("xmas-g-star", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#FFF3A8"], [1, "#F2B000"]]);
+	grad("xmas-g-ball", "radialGradient", { cx: 0.35, cy: 0.3, r: 0.75 }, [[0, "#FFFFFF", 0.55], [0.45, "#FFFFFF", 0], [1, "#000000", 0.25]]);
+
+	// 달, 먼 눈 언덕, 땅과 나무 그림자
+	add("circle", { cx: 272, cy: 36, r: 24, fill: "url(#xmas-g-glow)" });
+	add("circle", { cx: 272, cy: 36, r: 11, "class": "xmas-moon" });
+	add("path", { d: "M -60,166 Q 50,144 105,160 T 215,154 T 380,158 L 380,200 L -60,200 Z", "class": "xmas-hill" });
+	if (stage >= 6) add("ellipse", { cx: cx, cy: 104, rx: 112, ry: 96, fill: "url(#xmas-g-glow)" }); // 6 트리 뒤 따뜻한 빛
+	add("path", { d: "M -60,182 Q 90,170 165,178 T 380,175 L 380,220 L -60,220 Z", fill: "url(#xmas-g-snow)" });
+	add("ellipse", { cx: cx, cy: 185, rx: 82, ry: 6, "class": "xmas-shadow" });
+
+	// 줄기와 네 겹의 잎. 아래 겹부터 그리고, 위 겹은 바로 아래 겹에 그림자를 드리운다
+	add("rect", { x: cx - 9, y: 150, width: 18, height: 36, rx: 2, fill: "url(#xmas-g-trunk)" });
+	T.tiers.slice().reverse().forEach(function (t, i) {
+		if (i) add("path", { d: tierPath(t, 4), "class": "xmas-leaf-shadow" });
+		add("path", { d: tierPath(t, 0), fill: "url(#xmas-g-leaf)", "class": "xmas-leaf" });
+	});
+
+	if (stage >= 3) { // 3 금색 줄: 둘째 겹부터 겹마다 하나, 방향을 번갈아 비스듬히
+		T.tiers.forEach(function (t, i) {
+			if (!i) return;
+			var e1 = edge(t, 0.3), e2 = edge(t, 0.86), y1 = yAt(t, 0.3), y2 = yAt(t, 0.86);
+			var a = i % 2 ? [e1[1] - 1, y1] : [e1[0] + 1, y1];
+			var b = i % 2 ? [e2[0] + 2, y2] : [e2[1] - 2, y2];
+			var d = "M " + P(a) + " Q " + P([(a[0] + b[0]) / 2, y2 + 3]) + " " + P(b);
+
+			add("path", { d: d, "class": "xmas-garland" });
+			add("path", { d: d, "class": "xmas-garland-shine" });
+		});
+	}
+	if (stage >= 1) { // 1 전구: 겹마다 늘어진 전선에 같은 간격으로, 전선을 따라 차례로 반짝인다
+		T.tiers.forEach(function (t, i) {
+			var f = 0.6, y = yAt(t, f), e = edge(t, f), tilt = i % 2 ? 3 : -3;
+			var a = [e[0] + 2, y - tilt], b = [e[1] - 2, y + tilt], c = [cx, y + 8];
+			var n = Math.max(3, Math.round((b[0] - a[0]) / 9)), j, p, col;
+
+			add("path", { d: "M " + P(a) + " Q " + P(c) + " " + P(b), "class": "xmas-wire" });
+			for (j = 0; j < n; j++) {
+				p = qpt(a, c, b, (j + 0.5) / n);
+				col = XMAS_LIGHT_COLORS[(i * 2 + j) % XMAS_LIGHT_COLORS.length];
+				add("ellipse", { cx: p[0].toFixed(1), cy: (p[1] + 2).toFixed(1), rx: 1.8, ry: 2.4, fill: col, "class": "xmas-light",
+					style: "color: " + col + "; animation-delay: " + ((j % 4) * 0.4).toFixed(1) + "s" });
+			}
+		});
+	}
+	if (stage >= 2) { // 2 장식 구슬: 가지 끝(밑단 물결)마다 하나씩 매단다. 맨 위 겹은 가운데만
+		T.tiers.forEach(function (t, i) {
+			var step = t[2] * 2 / t[3], r = i ? 3.8 : 3, j, x, y, col;
+
+			for (j = 0; j < t[3]; j++) {
+				if (!i && j !== 1) continue;
+				x = cx - t[2] + step * (j + 0.5);
+				y = t[1] + 4 + r;
+				col = ["#E53935", "#FFC107", "#1E88E5", "#F2F2F2", "#9C4FD6"][(i + j) % 5];
+				add("rect", { x: (x - 1.2).toFixed(1), y: (y - r - 1.6).toFixed(1), width: 2.4, height: 1.8, "class": "xmas-ball-cap" });
+				add("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: r, fill: col });
+				add("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: r, fill: "url(#xmas-g-ball)" });
+			}
+		});
+	}
+	if (stage >= 4) { // 4 꼭대기 별 (1주년 별과 같은 둥근 별)과 그 빛
+		for (k = 0; k < 10; k++) outline.push(annivPt(k % 2 ? ANNIV_STAR_INNER : 1, -90 + 36 * k));
+		add("circle", { cx: cx, cy: 27, r: 22, fill: "url(#xmas-g-glow)" });
+		add("path", { d: annivStarPath(outline, [0, 2, 4, 6, 8], 13), transform: "translate(" + cx + ",27)", fill: "url(#xmas-g-star)", "class": "xmas-top-star" });
+	}
+	if (wishes && wishes.length) xmasDrawWishStars(svg, wishes, on.wish); // 6 다 꾸미면 밤하늘에 소원 별
+	if (gifts.length) xmasDrawGifts(svg, gifts, on.gift);
+	if (stage >= 5) { // 5 내리는 눈 (맨 앞)
+		for (k = 0; k < 28; k++) {
+			add("circle", { cx: (rnd() * 320).toFixed(1), cy: (rnd() * -60).toFixed(1), r: (0.8 + rnd() * 1.5).toFixed(1), "class": "xmas-snow",
+				style: "animation-duration: " + (6 + rnd() * 5).toFixed(2) + "s; animation-delay: " + (rnd() * -11).toFixed(2) + "s" });
+		}
+	}
+	return svg;
+}
+// 트리 밑 선물상자: 단계마다 하나. 안 받은 상자는 반짝이고, 받은 상자는 뚜껑이 열려 있다. 누르면 onGift(g)
+function xmasDrawGifts(svg, gifts, onGift) {
+	// 뒤(바닥 y가 작은) 상자부터 그려서 앞 상자가 겹쳐 보이게
+	gifts.map(function (g) { return { g: g, s: XMAS_GIFT_SPOTS[g.tier - 1] }; }).sort(function (a, b) { return a.s[1] - b.s[1]; }).forEach(function (o) {
+		var s = o.s, x = s[0] - s[2] / 2, top = s[1] - s[3], lid = top - 4, k = s[2] / 24;
+		var col = XMAS_GIFT_COLORS[s[4]];
+		var g = annivSvg("g", { "class": "xmas-gift " + (o.g.open ? "xmas-gift-open" : "xmas-gift-ready") });
+		// 열린 상자는 뚜껑(리본 포함)을 왼쪽 위로 들어 올려 기울인다
+		var $lid = annivSvg("g", o.g.open ? { transform: "translate(" + (-3 * k).toFixed(1) + "," + (-7 * k).toFixed(1) + ") rotate(-22 " + (x - 1.5) + "," + (lid + 4.5) + ")" } : {});
+		// 나비 리본: 뚜껑 가운데에서 양옆으로 고리 두 개
+		function loop(dir) {
+			return "M " + s[0] + "," + lid + " C " + (s[0] + dir * 2 * k) + "," + (lid - 6 * k) + " " + (s[0] + dir * 8 * k) + "," + (lid - 6.5 * k) + " " + (s[0] + dir * 7 * k) + "," + (lid - 1.5 * k)
+				+ " C " + (s[0] + dir * 6 * k) + "," + lid + " " + (s[0] + dir * 2 * k) + "," + lid + " " + s[0] + "," + lid + " Z";
+		}
+
+		[["rect", { x: x, y: top, width: s[2], height: s[3], fill: col[0] }],
+			["rect", { x: s[0] + s[2] * 0.15, y: top, width: s[2] * 0.35, height: s[3], fill: "#000000", "fill-opacity": 0.14 }],
+			["rect", { x: s[0] - 1.6 * k - 0.4, y: top, width: 3.2 * k + 0.8, height: s[3], fill: col[1] }]
+		].concat(o.g.open ? [["rect", { x: x, y: top, width: s[2], height: 2.5, fill: "#000000", "fill-opacity": 0.35 }]] : []) // 열린 상자 속
+			.forEach(function (e) { g.appendChild(annivSvg(e[0], e[1])); });
+		[["rect", { x: x - 1.5, y: lid, width: s[2] + 3, height: 4.5, rx: 1, fill: col[0] }],
+			["rect", { x: x - 1.5, y: lid, width: s[2] + 3, height: 4.5, rx: 1, fill: "#FFFFFF", "fill-opacity": 0.16 }],
+			["rect", { x: s[0] - 1.6 * k - 0.4, y: lid, width: 3.2 * k + 0.8, height: 4.5, fill: col[1] }],
+			["path", { d: loop(-1) + " " + loop(1), fill: col[1], stroke: "#000000", "stroke-opacity": 0.15, "stroke-width": 0.4 }],
+			["circle", { cx: s[0], cy: lid, r: 1.6 * k + 0.4, fill: col[1] }]
+		].forEach(function (e) { $lid.appendChild(annivSvg(e[0], e[1])); });
+		g.appendChild($lid);
+		g.addEventListener('click', function (e) { e.stopPropagation(); onGift(o.g); });
+		svg.appendChild(g);
+	});
+}
+// 다 꾸민 트리 위 밤하늘의 소원 별. 자리·색·크기는 소원 id로 정해서 열 때마다 같다 (트리와 달은 피하고, 다른 별과 가장 먼 곳)
+function xmasDrawWishStars(svg, wishes, onWish) {
+	var outline = [], placed = [], k;
+
+	for (k = 0; k < 10; k++) outline.push(annivPt(k % 2 ? ANNIV_STAR_INNER : 1, -90 + 36 * k));
+	wishes.forEach(function (w) {
+		var rnd = annivRand(w.id * 7919 + 17), best = null, bestD = -1, x, y, d, j, g;
+
+		for (j = 0; j < 24; j++) {
+			x = 10 + rnd() * 300;
+			y = 8 + rnd() * 112;
+			if (Math.abs(x - 160) < 18 + (y - 14) * 0.75) continue; // 트리
+			if (Math.pow(x - 272, 2) + Math.pow(y - 36, 2) < 900) continue; // 달
+			d = placed.reduce(function (m, p) { return Math.min(m, Math.pow(p[0] - x, 2) + Math.pow(p[1] - y, 2)); }, Infinity);
+			if (d > bestD) { bestD = d; best = [x, y]; }
+		}
+		if (!best) return;
+		placed.push(best);
+		g = annivSvg("g", { "class": "xmas-wish-star", transform: "translate(" + best[0].toFixed(1) + "," + best[1].toFixed(1) + ")", style: "animation-delay: " + (rnd() * 3).toFixed(2) + "s" });
+		g.appendChild(annivSvg("circle", { r: 7, fill: "transparent" })); // 누르기 쉽게 넓힌 자리
+		g.appendChild(annivSvg("path", { d: annivStarPath(outline, [0, 2, 4, 6, 8], 3 + rnd() * 1.4), fill: ANNIV_WISH_COLORS[Math.floor(rnd() * ANNIV_WISH_COLORS.length)] }));
+		g.addEventListener('click', function (e) { e.stopPropagation(); onWish(w); });
+		svg.appendChild(g);
 	});
 }
 
@@ -1478,6 +2026,7 @@ function loadShop() {
 		}
 		res.goods.sort(function (a, b) { return b.updatedAt - a.updatedAt; }).forEach(function (item, index, my) {
 			if (item.cost < 0) return;
+			if (Number(item.updatedAt) > res.now) return; // 판매 시작 전 (updatedAt = 판매 시작 시각)
 			if (!L[item._id]) return;
 			var url = iImage(false, item);
 
@@ -2151,7 +2700,8 @@ function stopAllSounds() {
 }
 // 사운드팩에 없는 파일의 대체 팩 (예: 차누 팩에 없는 소리는 오리지널 팩 것을 사용)
 var SOUND_PACK_FALLBACK = { "차누": "오리지널" };
-// 팩에 filename이 있으면 팩 경로, 없으면 대체 팩 경로, 그것도 없으면 null (호출부가 기본 경로 유지)
+// 팩에 filename이 있으면 팩 경로, 없으면 대체 팩 경로, 그것도 없으면 null (호출부가 기본 경로 = 끄투여름 소리 유지)
+// 끄투여름은 폴더가 없으므로 끄투겨울을 포함한 모든 팩은 마지막에 끄투여름으로 돌아감 (겨울에 '기본'이 끄투겨울이어도 같음)
 function resolvePackSoundPath(packs, pack, filename) {
 	var seen = {};
 	while (pack && !seen[pack.name]) {
@@ -2171,7 +2721,8 @@ function changeSoundPack(newPackName, callback) {
 
 	// 사운드 팩 목록 가져오기
 	$.get("/soundpacks", function (packs) {
-		var newPack = packs.find(function (p) { return p.name === newPackName; });
+		var packName = effectiveSoundPackName(newPackName);
+		var newPack = packs.find(function (p) { return p.name === packName; });
 		var i;
 
 		// 기본 사운드 리스트 구성

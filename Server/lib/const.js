@@ -27,7 +27,7 @@ exports.SPAM_LIMIT = 7;
 exports.BLOCKED_LENGTH = 10000;
 exports.KICK_BY_SPAM = 9;
 exports.MAX_OBSERVER = 8;
-exports.JAMSU_WARN_TIME = 300000; // 모두 잠수
+exports.JAMSU_WARN_TIME = 600000; // 모두 잠수: 10분 뒤 첫 경고 → 4분 뒤 1분 경고 → 1분 뒤 폭파 (총 15분)
 exports.JAMSU_WARN2_TIME = 240000;
 exports.JAMSU_BOOM_TIME = 60000;
 exports.LOBBY_AFK_WARN_TIME = 30 * 60 * 1000 - 30 * 1000; // 로비 잠수 경고: 2시간 59분 30초
@@ -35,13 +35,15 @@ exports.LOBBY_AFK_KICK_TIME = 30000;    // 경고 후 30초 안에 응답 없으
 exports.TESTER = GLOBAL.ADMIN.concat([
 	"Input tester id here"
 ]);
-exports.JAMSU_DELAY_WARN = 50000; //방장 잠수
+exports.JAMSU_DELAY_WARN = 20000; //방장 잠수: 모두 준비 20초 뒤 경고 → 10초 뒤 자동 시작 (총 30초)
 exports.JAMSU_DELAY_ACTION = 10000;
 exports.IS_SECURED = GLOBAL.IS_SECURED;
 exports.SSL_OPTIONS = GLOBAL.SSL_OPTIONS;
 exports.WAF = GLOBAL.WAF;
 exports.MASTER_PORTS = GLOBAL.MASTER_PORTS;
 exports.ROOM_PORTS = GLOBAL.ROOM_PORTS;
+// 크레이지 믹스(XCT·XCM·XCB): global.json의 CRAZY_MIX_ENABLED가 true일 때만 모드 목록·장르에 보이고 방을 만들 수 있음 (키가 없으면 숨김)
+exports.CRAZY_MIX_ENABLED = GLOBAL.CRAZY_MIX_ENABLED === true;
 exports.OPTIONS = {
 	'man': { name: "Manner" },        //매너: 한 방 단어 금지
 	'gen': { name: "Gentle" },        //젠틀: 남은 단어 5개 미만이면 금지
@@ -129,7 +131,8 @@ exports.OPTIONS = {
 	'inf': { name: "Inflation" },  // 점수 증가: 바보 모드 전용. 게임 점수를 1만 배로 올림 (바보 모드는 보상이 항상 0이라 보상과 무관)
 	'qdc': { name: "Quadcore" },   // 쿼드코어: 난투 잇기에서 글자 칸이 4개, 단어는 첫 글자가 맞는 칸 하나를 이음
 	'mnr': { name: "Minority" },   // 소수결: 이구동성에서 적게 고른 쪽이 점수를 받음
-	'ch3': { name: "ThreeWay" }    // 삼지선다: 이구동성에서 선택지가 3개인 문제만 나옴 (끄면 모든 문제를 앞의 2개로)
+	'ch3': { name: "ThreeWay" },   // 삼지선다: 이구동성에서 선택지가 3개인 문제만 나옴 (끄면 모든 문제를 앞의 2개로)
+	'kro': { name: "KoreanOnly" }  // 한국어만: 크레이지 믹스 전용. 영어·일본어 모드가 라운드 후보에서 빠짐 (CRAZY.POOL)
 
 };
 
@@ -300,7 +303,7 @@ exports.RULE = {
 	'ESH': {
 		lang: "en",
 		rule: "Classic",
-		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "rdm", "unk", "one", "ret", "mid", "sch", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "ljn"],
+		opts: ["man", "dod", "ext", "mis", "rdm", "unk", "one", "ret", "mid", "sch", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "ljn"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -969,13 +972,14 @@ exports.RULE = {
 	},
 
 	// 이구동성: 질문과 선택지 2개(data/xig.txt)를 보고 라운드 동안 1 또는 2를 한 번 고름. 더 많이 고른 쪽이 라운드당 100점
-	// (소수결 mnr은 적은 쪽, 동률이면 아무도 없음. 삼지선다 ch3은 선택지 3개, 가장 많은 쪽이 둘이면 둘 다). 게임 중 참가자 채팅과 방 안 귓속말 금지, 봇 없음 (unison.js)
+	// (소수결 mnr은 적은 쪽, 동률이면 아무도 없음. 삼지선다 ch3은 선택지 3개, 가장 많은 쪽이 둘이면 둘 다). 게임 중 참가자 채팅과 방 안 귓속말 금지
+	// 봇은 무작위로 고르고 레벨에 따라 가끔 안 고름 (unison.js)
 	'XIG': {
 		lang: "etc",
 		rule: "Unison",
 		opts: ["mnr", "ch3", "ljn"],
 		time: 0.1,
-		ai: false,
+		ai: true,
 		big: false,
 		ewq: false,
 		survival: false
@@ -992,6 +996,56 @@ exports.RULE = {
 		big: false,
 		ewq: true,
 		survival: false
+	},
+
+	// 단어 모으기: 한국어 전용, 봇 없음. 달가루 모으기처럼 턴 없이 방 전체가 함께 라운드 조건에 맞는 단어를 모아
+	// 목표 점수(제한시간 × 2/3 × (인원수+1) × (라운드+1))를 채우면 시간 보너스를 받고 다음 라운드, 못 채우면 게임 끝 (wordgather.js)
+	'KGC': {
+		lang: "ko",
+		rule: "Wordgather",
+		opts: [],
+		time: 1,
+		ai: false,
+		big: true,
+		ewq: false,
+		survival: false
+	},
+
+	// 크레이지 믹스: 라운드마다 다른 모드를 한다 (CRAZY_MIX_PLAN.md). 게임 중에는 방의 mode/rule/opts/time/round를
+	// 그 라운드 모드 값으로 바꿔 끼우므로, 여기 값은 대기실과 기록(GAME_TYPE 키)에만 쓰인다. crazy = 후보 묶음 (CRAZY.POOL)
+	// 방장이 고를 수 있는 규칙은 한국어만 하나뿐. 특수 규칙은 라운드마다 서버가 뽑는다 (games/crazy.js)
+	'XCT': {
+		lang: "etc",
+		rule: "Crazy",
+		opts: ["kro"],
+		time: 1,
+		ai: true,
+		big: false,
+		ewq: false,
+		survival: false,
+		crazy: "classic"
+	},
+	'XCM': {
+		lang: "etc",
+		rule: "Crazy",
+		opts: ["kro"],
+		time: 1,
+		ai: true,
+		big: false,
+		ewq: false,
+		survival: false,
+		crazy: "mini"
+	},
+	'XCB': {
+		lang: "etc",
+		rule: "Crazy",
+		opts: ["kro"],
+		time: 1,
+		ai: true,
+		big: true,
+		ewq: false,
+		survival: false,
+		crazy: "board"
 	}
 
 };
@@ -1010,7 +1064,7 @@ exports.GAME_CATEGORIES = {
 	},
 	'board': {
 		name: 'GameCategoryBoard',
-		modes: ['KPF', 'EPF', 'KWR', 'EWR', 'KWS', 'EWS', 'KSS', 'ESS', 'JSS', 'KSK', 'ESK', 'KLG', 'KCF', 'CSD']
+		modes: ['KPF', 'EPF', 'KWR', 'EWR', 'KWS', 'EWS', 'KSS', 'ESS', 'JSS', 'KSK', 'ESK', 'KLG', 'KCF', 'CSD', 'KGC']
 	},
 	'speed': {
 		name: 'GameCategorySpeed',
@@ -1019,8 +1073,14 @@ exports.GAME_CATEGORIES = {
 	'etc': {
 		name: 'GameCategoryEtc',
 		modes: ['KDA', 'EDA', 'JDA', 'HUN', 'KFR', 'EFR', 'JFR', 'KTF', 'ETF', 'CNC', 'XBB', 'XRG', 'KRT', 'XIG', 'KWY']
+	},
+	// 크레이지 믹스는 따로 (방 만들기 장르·모드 목록에서 기타 밑, 신 UI 로비 장르 단추 categoryCrazy)
+	'crazy': {
+		name: 'GameCategoryCrazy',
+		modes: ['XCT', 'XCM', 'XCB']
 	}
 };
+if (!exports.CRAZY_MIX_ENABLED) delete exports.GAME_CATEGORIES.crazy;
 exports.GAME_TYPE = Object.keys(exports.RULE);
 // 게임 중 참여(ljn)를 지원하는 규칙과 참여 시점
 // turn: 즉시 참여 (seq 맨 끝, 라운드 사이면 다음 라운드부터) / round: 다음 라운드부터
@@ -1102,6 +1162,75 @@ exports.QUIZ_TOPIC_EN = [
 exports.KO_IJP = exports.KO_THEME.concat(exports.KO_INJEONG).filter(function (item) { return !exports.IJP_EXCEPT.includes(item); });
 exports.EN_IJP = exports.EN_INJEONG.concat(exports.EN_THEME).filter(function (item) { return !exports.IJP_EXCEPT.includes(item); });
 exports.JA_IJP = exports.JA_THEME.concat(exports.JA_INJEONG).filter(function (item) { return !exports.IJP_EXCEPT.includes(item); });
+// ========== 크레이지 믹스 (XCT·XCM·XCB, CRAZY_MIX_PLAN.md) ==========
+exports.CRAZY = {
+	// 묶음별 라운드 후보. 한국어만(kro)이면 lang이 en·ja인 모드가 빠진다 (etc는 남음). 봇이 있으면 ai가 false인 모드가 빠진다.
+	// 협동 모드: 네글자 이어말하기 K4R·계산 릴레이 CRL(클래식), 단어 모으기 KGC(보드, 방 제한시간 30초 미만이면 빠짐)
+	POOL: {
+		classic: ['KSH', 'KKT', 'KAP', 'KJM', 'KKU', 'ESH', 'EKT', 'JSH', 'KFR', 'EFR', 'XBB', 'KWY', 'KDA', 'EDA', 'HUN', 'CNC', 'K4R', 'CRL'],
+		mini: ['KTY', 'ETY', 'JTY', 'KTT', 'KCB', 'KBR', 'CAL', 'KWS', 'CSQ', 'KSC', 'ESQ', 'KQZ', 'XIG'],
+		board: ['KSS', 'ESS', 'KSK', 'KPF', 'KWR', 'KCF', 'KPQ', 'CSD', 'KCW', 'KGC']
+	},
+	// 모드 안 라운드 수 (없으면 1). 퍼즐(CSD·KCW)은 라운드 수가 판 수라 1 = 판 하나.
+	// 퀴즈 모드(그림퀴즈 포함)는 주제 3개로 3라운드 → 라운드마다 다른 주제 (모드의 buildThemeQueue가 주제를 고르게 나눔).
+	// 중심 찾기(KCF)도 퀴즈라 3문제 (주제는 없음)
+	INNER_ROUND: { CSQ: 3, KSC: 3, ESQ: 3, KQZ: 3, KPQ: 3, KCF: 3, XIG: 5 },
+	// 라운드마다 고르는 주제 수 (없으면 1)
+	TOPIC_COUNT: { CSQ: 3, KSC: 3, ESQ: 3, KQZ: 3, KPQ: 3 },
+	// 협동 릴레이(rule.coop: K4R·CRL)의 목표 문제 수: 인원 수 → 문제 수 (한 사람당 차례 수가 같게), 9명부터는 인원 수
+	COOP_TARGET: { 2: 10, 3: 12, 4: 12, 5: 10, 6: 12, 7: 14, 8: 16 },
+	INTRO_MS: 10000,  // 라운드 시작 전 안내판
+	END_MS: 3000,     // 라운드가 끝나고 자기 PP를 보여 주는 시간 (그 뒤 안내판)
+	// 주제: 라운드마다 하나. 한국어 = 노인정 12개 + 어인정 14개, 영어 = 영어 노인정 전부, 스피드퀴즈 = 퀴즈 주제 전부
+	TOPIC_KO: [
+		"30", "190", "160", "170", "220", "240", "270", "310", "360", "430", "450", "530",
+		"KOT", "KTV", "RAG", "JLN", "LOL", "JAN", "MCJ", "OIJ", "KMV", "WEB", "KPO", "POK", "KPM", "KTN"
+	],
+	TOPIC_EN: exports.EN_THEME,
+	// 라운드별 특수 규칙: 개수는 푸아송 분포(λ = min(그 모드에서 뽑을 수 있는 규칙 수 / 2, RULE_LAMBDA_MAX)),
+	// 어떤 규칙을 고를지는 무게 RULE_WEIGHT(선호 : 비선호 : 나머지)로 하나씩 뽑음. 넣을 수 없는 규칙은 뽑지 않음
+	RULE_PREFER: ['man', 'mis', 'dic'],
+	// 따로 정한 확률로 켜는 규칙: 지원하는 모드에서 다른 규칙과 상관없이 이 확률로 켜고, 위의 개수·무게 뽑기에는 넣지 않음
+	// 어인정 70% (사용자 요청 2026-11-28)
+	RULE_CHANCE: { ext: 0.7 },
+	// 낙장불입(one)은 비선호, 미러(mir)는 넣을 수 없는 규칙 (사용자 요청 2026-11-27)
+	// 원백(obk)·장문(lng)·속담(prv)·깐깐(str)·우리말(loa)도 비선호 (사용자 요청 2026-11-28)
+	RULE_DISLIKE: ['qz3', 'k43', 'k44', 'flu', 'jkp', 'ndu', 'nyh', 'rnt', 'prm', 'rnm', 'fir', 'one', 'obk', 'lng', 'prv', 'str', 'loa'],
+	RULE_BAN: ['drg', 'sur', 'ljn', 'itm', 'chs', 'chp', 'apl', 'nar', 'inf', 'nos', 'big', 'unk', 'stp', 'obo', 'trp', 'ord', 'shf', 'rhd', 'rcz', 'kro', 'mir'],
+	// 모드는 지원(rule.opts)하지만 효과가 없어 그 모드에서는 뽑지 않는 규칙.
+	// 영어 끝말잇기: 매너 표를 보지 않아 매너는 언노운 워드와 같이 켤 때만 효과가 있는데, 언노운 워드는 넣을 수 없는 규칙임
+	MODE_RULE_BAN: { ESH: ['man'] },
+	// 선호 18: 예전 확률 비율(6)의 3배. 규칙이 많은 모드에서 선호 규칙이 6일 때의 약 2배로 나옴 (사용자 요청 2026-11-27)
+	RULE_WEIGHT: { prefer: 18, dislike: 1, other: 3 },
+	// λ 상한 2.5 (사용자 요청 2026-11-28, 전에는 3.5). 어인정(RULE_CHANCE)은 이 개수에 들어가지 않음
+	RULE_LAMBDA_MAX: 2.5,
+	RULE_MAX: 6,
+	// 비선호 규칙 하나가 한 라운드에 걸릴 확률의 상한 (사용자 요청 2026-11-27: 20%를 넘지 않게, crazy.js pickRules)
+	DISLIKE_MAX: 0.2,
+	// 배타 묶음: 둘 이상 걸리면 하나만 남김 (방 설정 창 ready.js의 상호 배제와 같음)
+	EXCLUSIVE: [
+		['man', 'gen', 'shi', 'etq'],                                     // 매너 묶음
+		['mid', 'fir', 'ran'],                                            // 연결 방식
+		['fir', 'dod'], ['fir', 'flu'], ['ran', 'dod'], ['ran', 'flu'],  // 첫말잇기·랜덤잇기 ↔ 도돌이 금지·플러시
+		['ran', 'sch'], ['ran', 'spt'],                                   // 랜덤잇기 ↔ 세컨드·토스
+		['ln2', 'k32', 'k22', 'k44', 'k43', 'ln3', 'ln4', 'ln5', 'ln6', 'ln7'], // 글자 수
+		['prv', 'lng', 'ln2', 'ln5'],                                     // 타자 범위
+		['fdu', 'ndu', 'rdu'],                                            // 두음
+		['nar', 'god'],
+		['nos', 'nol'], ['nos', 'no2'],
+		['prm', 'rnm'],
+		['dic', 'arc'],
+		// 넣을 수 없는 규칙 때문에 실제로는 안 생기지만 안전을 위해 둠
+		['ret', 'obo'], ['itm', 'chs', 'rnt'], ['unk', 'ext'], ['unk', 'str'], ['unk', 'loa']
+	],
+	// 의존: 목록 중 하나 이상이 켜져 있어야 켤 수 있음
+	REQUIRE: {
+		prm: ['rnt'],
+		eam: ['mis'], rdm: ['mis'], mpl: ['mis'],
+		bbg: ['mis', 'eam', 'rdm', 'mpl', 'spt', 'stt', 'fho', 'flu', 'jkp', 'dfb'],
+		chp: ['chs']
+	}
+};
 exports.REGION = {
 	'en': "en",
 	'ko': "kr",
@@ -1321,7 +1450,7 @@ exports.ANNIV = {
 	MODES: {
 		Y: ["KSH", "JSH", "EKK", "JKT", "EKT", "KAP", "EAP", "JAP", "KAK", "EAK", "KCB", "ECB", "KBR", "EBR", "K4R"],
 		R: ["KDA", "EDA", "JDA", "KTY", "ETY", "JTY", "KTT", "ETT", "CAL", "CRL", "KKT", "KKU"],
-		G: ["KFR", "JFR", "KTF", "ETF", "KSS", "ESS", "JSS", "KSK", "ESK", "KWS", "EWS", "KCF", "KWY"],
+		G: ["KFR", "JFR", "KTF", "ETF", "KSS", "ESS", "JSS", "KSK", "ESK", "KWS", "EWS", "KCF", "KWY", "KGC"],
 		B: ["KQZ", "EQZ", "CSQ", "KPQ", "EPQ", "KSC", "ESQ", "KCW", "ECW", "CCW", "HUN", "ESH"],
 		P: ["XBB", "KJM", "EFR", "CNC", "KRT", "XRG", "KWR", "EWR", "KPF", "EPF", "KLG", "CSD", "XIG"]
 	},
@@ -1341,4 +1470,29 @@ exports.ANNIV = {
 Object.keys(exports.ANNIV.MODES).forEach(function (c) {
 	exports.ANNIV.MODES[c].forEach(function (m) { exports.ANNIV.MODE_COLOR[m] = c; });
 });
+
+// 성탄 이벤트 (2026-12-16 00:00 ~ 2027-01-16 00:00 KST): 우리의 트리를 꾸며줘! (1주년 이벤트와 연동)
+// 빛을 모으는 길은 둘: (1, 주) 게임이 끝날 때 사람마다 빛을 얻는다 (2, 짬처리) 1주년 별가루를 색 상관없이 50개당 빛 2로 기부한다 (50개 미만이 남았으면 모두 내고 빛 1).
+// 게임 빛은 1주년 별가루 식(Const.annivStarCount)에 EXP_PER_STAR만 10배로 준다 (별가루 10개 분량 플레이 = 빛 1, 기부는 25개 = 빛 1이라 기부 쪽이 더 박하다).
+// 얻은 빛은 내 기여(event_contrib)와 서버 전체 합(shared_collecting)에 더한다. 전체 합이 단계를 넘을 때마다
+// 트리가 한 단계 꾸며지고 트리 밑에 선물상자가 하나 생긴다 (누르면 그 단계 보상). 6단계를 다 꾸미면 밤하늘 별에서 1주년 소원을 볼 수 있다.
+exports.XMAS = {
+	EVENT_ID: "kkn_26xmas",
+	COUNTER_ID: "xmas_tree", // shared_collecting.id
+	WISH_EVENT_ID: "kkn_1st", // 다 꾸민 뒤 밤하늘 별: 1주년 별에게 빈 소원 중 승인된 것 (작성자는 숨김)
+	// 서버 전체 빛 (사용자 확정 2026-11-20)
+	TIERS: [25, 50, 100, 200, 300, 500],
+	REWARDS: ["rudolph_nose", "gingerbread", "deer_headband", "xmas_nick", "xmas_bg", "snowfall_front"],
+	CLAIM_MIN: 5, // 보상을 받으려면 내 빛(게임 + 기부)이 이만큼 이상
+	STARDUST_PER_BUNDLE: 50, // 별가루 기부: 색 상관없이 이 개수를 한 묶음으로
+	LIGHT_PER_BUNDLE: 2, // 한 묶음당 받는 빛
+	// 별가루가 한 묶음(50개)도 안 남았을 때는 남은 별가루를 모두 내고 빛 1을 받을 수 있다 (짬처리)
+	DONATE_MAX: 999, // 한 번에 기부할 수 있는 묶음
+	ANNIV_DUST: ["stardust_r", "stardust_y", "stardust_g", "stardust_b", "stardust_p"],
+	EXP_PER_STAR: 2000, // 1주년(200)의 10배
+	MODE_MUL: {}, // 1주년과 달리 스피드퀴즈를 깎지 않음 (2026-11-26)
+	UNKNOWN_MUL: 0.1,
+	XBB_MUL: 0.02,
+	SOLO_MUL: 0.01
+};
 Object.assign(exports, require('./game-utils'));

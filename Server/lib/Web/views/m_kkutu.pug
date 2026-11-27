@@ -113,6 +113,8 @@ block Jungle
 	span#GAME_CATEGORIES= JSON.stringify(locals.GAME_CATEGORIES)
 	span#EVENT_ACTIVE_KWC= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_chuseok') !== -1) ? "true" : "false"
 	span#EVENT_ACTIVE_1ST= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_1st') !== -1) ? "true" : "false"
+	span#EVENT_ACTIVE_XMAS= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_26xmas') !== -1) ? "true" : "false"
+	span#EVENT_ACTIVE_WINTER= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_27winter') !== -1) ? "true" : "false"
 	span#ANNIV_MODE_COLOR= JSON.stringify(locals.ANNIV_MODE_COLOR || {})
 	span#KO_INJEONG= JSON.stringify(locals.KO_INJEONG)
 	span#EN_INJEONG= JSON.stringify(locals.EN_INJEONG)
@@ -386,6 +388,7 @@ block Middle
 				h4(data-lang-key='gameMode')= L('gameMode')
 				select#quick-mode
 					- for(var i in locals.MODE)
+						- if (!locals.CRAZY_MIX && locals.RULE[locals.MODE[i]].rule === 'Crazy') continue;
 						option(value=Number(i), data-lang-key=('mode' + locals.MODE[i]))= L('mode' + locals.MODE[i])
 			div.dialog-bar#quick-rules-panel(style='height: auto;')
 				h4(style='height: 20px;', data-lang-key='misc')= L('misc')
@@ -416,6 +419,8 @@ block Middle
 					option(value='board', data-lang-key='categoryBoard')= L('categoryBoard')
 					option(value='speed', data-lang-key='categorySpeed')= L('categorySpeed')
 					option(value='etc', data-lang-key='categoryEtc')= L('categoryEtc')
+					if locals.CRAZY_MIX
+						option(value='crazy', data-lang-key='categoryCrazy')= L('categoryCrazy')
 			div.dialog-bar
 				h4(data-lang-key='gameMode')= L('gameMode')
 				select#room-mode
@@ -451,6 +456,7 @@ block Middle
 						option(value=44, data-lang-key='modeK4R')= L('modeK4R')
 						option(value=48, data-lang-key='modeKLG')= L('modeKLG')
 						option(value=56, data-lang-key='modeKCF')= L('modeKCF')
+						option(value=66, data-lang-key='modeKGC')= L('modeKGC')
 					optgroup(label=L('mcEnglish'), data-lang-attr-label='mcEnglish')
 						option(value=1, data-lang-key='modeESH')= L('modeESH')
 						option(value=19, data-lang-key='modeEKK')= L('modeEKK')
@@ -492,6 +498,11 @@ block Middle
 						option(value=60, data-lang-key='modeXRG')= L('modeXRG')
 						option(value=61, data-lang-key='modeKRT')= L('modeKRT')
 						option(value=64, data-lang-key='modeXIG')= L('modeXIG')
+					if locals.CRAZY_MIX
+						optgroup(label=L('mcCrazy'), data-lang-attr-label='mcCrazy')
+							option(value=67, data-lang-key='modeXCT')= L('modeXCT')
+							option(value=68, data-lang-key='modeXCM')= L('modeXCM')
+							option(value=69, data-lang-key='modeXCB')= L('modeXCB')
 			div.dialog-bar(style='margin-top: -5px; margin-bottom: 5px; height: 50px; overflow: hidden;')
 				h4
 				h4#game-mode-expl(style='float: left; width: calc(100% - 80px); font-size: 11px; text-align: left; margin: 0; overflow: hidden;')
@@ -917,11 +928,22 @@ block Middle
 	- var chuseokLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_chuseok') !== -1;
 	//- 1주년 기간에는 같은 창이 1주년 창(별가루·소원·파티 탭)이 된다. 내용은 body-render.js drawAnnivPanel이 그린다
 	- var annivLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_1st') !== -1;
-	+Dialog('ExchangeDiag', 300, annivLive ? 500 : 460, chuseokLive ? 'eventMoonTab' : (annivLive ? 'annivTitle' : 'excWorkshop'))
-		div#exc-list(style=`height: 420px; overflow-y: auto; ${chuseokLive || annivLive ? 'display: none;' : ''}`)
+	//- 성탄 기간에는 트리 창(drawXmasPanel), 겨울 간식 기간에는 간식 상점(drawWinterShop)
+	- var xmasLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_26xmas') !== -1;
+	- var winterLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_27winter') !== -1;
+	- var bigLive = annivLive || xmasLive || winterLive;
+	+Dialog('ExchangeDiag', 300, bigLive ? 500 : 460, chuseokLive ? 'eventMoonTab' : (annivLive ? 'annivTitle' : (xmasLive ? 'xmasTitle' : (winterLive ? 'winterTitle' : 'excWorkshop'))))
+		div#exc-list(style=`height: 420px; overflow-y: auto; ${chuseokLive || bigLive ? 'display: none;' : ''}`)
 		div#event-moon-panel(style=`height: 420px; overflow-y: auto; ${chuseokLive ? '' : 'display: none;'}`)
 		if annivLive
 			div#event-anniv-panel(style='height: 470px;')
+		if xmasLive
+			div#event-xmas-panel(style='height: 470px;')
+		if winterLive
+			div#event-winter-panel(style='height: 470px;')
+	if winterLive
+		+Dialog('WinterStallDiag', 300, 500, 'winterStallTitle')
+			div#winter-stall-panel(style='height: 470px;')
 	+Dialog('KickVoteDiag', 300, 160, 'kickVote')
 		div.dialog-bar#kick-vote-text(style='text-align: center;')
 		div.dialog-bar(style='text-align: center;', data-lang-key='kickVoteNotice')= L('kickVoteNotice')

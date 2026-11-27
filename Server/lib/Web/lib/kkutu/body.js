@@ -271,11 +271,19 @@ function applyOptions(opt) {
 	ACTIVE_BEAT = resolveActiveBeat(savedSettings.beatMode || 'auto', savedSettings.soundPack || ($data.opts && $data.opts.sp) || '');
 }
 
+// 사운드 팩 '기본'("")이 실제로 가리키는 팩: 평소에는 끄투여름(media/kkutu 바로 아래 파일), 겨울(11~3월)에는 끄투겨울
+function effectiveSoundPackName(packName) {
+	if (packName && packName !== '기본') return packName;
+	var month = new Date().getMonth() + 1;
+	return (month >= 11 || month <= 3) ? '끄투겨울' : '끄투여름';
+}
+
 function resolveActiveBeat(beatMode, packName) {
 	if (beatMode === 'mid') return BEAT_Mid;
 	if (beatMode === 'default') return BEAT;
-	// auto: 팩 이름 기반 자동 선택
-	if (!packName || packName === '기본' || packName === '레트로' || packName === '물방울') return BEAT;
+	// auto: 어레인지 박자(BEAT)는 끄투여름·물방울 팩에만, 나머지는 원작 박자
+	packName = effectiveSoundPackName(packName);
+	if (packName === '끄투여름' || packName === '물방울') return BEAT;
 	return BEAT_Mid;
 }
 
@@ -413,6 +421,7 @@ function route(func, a0, a1, a2, a3, a4) {
 	var r = RULE[MODE[$data.room.mode]];
 
 	if (!r) return null;
+	if (!$lib[r.rule]) return null; // 크레이지 믹스(Crazy)는 화면 규칙이 없음: 게임 중에는 방 모드가 라운드 모드로 바뀌어 있음
 	$lib[r.rule][func].call(this, a0, a1, a2, a3, a4);
 }
 // Worker 중계 주소: wss://<RELAY_HOST>/<원래 포트>/<원래 경로>
@@ -715,6 +724,14 @@ function onMessage(data) {
 			processRoom(data);
 			checkRoom(data.modify && data.myRoom);
 			updateUI(data.myRoom);
+			// 크레이지 믹스: 안내판 도중에 들어온 관전자는 방 정보로 안내판을 받고, 다음 모드 준비(getTitle)가 끝나면 판 틀을 그림
+			if (data.myRoom && $data.room && $data.room.gaming) {
+				if (data.crazyIntro) crazyShowIntro(data.crazyIntro);
+				if ($data._crazyBoardPending && $data.room.game.title) {
+					$data._crazyBoardPending = false;
+					if (NK.active) NK.prepareBoard();
+				}
+			}
 			if (data.modify && $data.room && data.myRoom) {
 				if ($data._rTitle != $data.room.title) animModified('.room-head-title');
 				if ($data._rMode != getOptions($data.room.mode, $data.room.opts, true)) animModified('.room-head-mode');
@@ -770,10 +787,20 @@ function onMessage(data) {
 			break;
 		case 'starting':
 			// 1주년 창은 보상 받기·바꾸기가 box를 바꾸므로 게임이 시작되면 닫는다 (게임이 끝날 때 게임 서버가 box를 덮어씀)
-			if (EVENT_ACTIVE_1ST) $stage.dialog.exchangeWorkshop.hide();
+			if (EVENT_ACTIVE_1ST || EVENT_ACTIVE_XMAS || EVENT_ACTIVE_WINTER) {
+				$stage.dialog.exchangeWorkshop.hide();
+				$stage.dialog.winterStall.hide();
+			}
 			loading(L['gameLoading']);
 			break;
+		case 'crazyIntro':
+			crazyShowIntro(data);
+			break;
+		case 'crazyRoundEnd':
+			crazyShowRoundEnd(data);
+			break;
 		case 'roundReady':
+			crazyHideOverlay();
 			$('.game-user-ko').removeClass('game-user-ko');
 			$('.survival-ko').removeClass('survival-ko');
 			$('.survival-ko-score').removeClass('survival-ko-score');
@@ -841,10 +868,14 @@ function onMessage(data) {
 		case 'shukMove':
 			if ($lib.Shuk && $lib.Shuk.shukMove) $lib.Shuk.shukMove(data);
 			break;
+		case 'wordgatherResult':
+			if ($lib.Wordgather && $lib.Wordgather.onResult) $lib.Wordgather.onResult(data);
+			break;
 		case 'roundEnd':
 			// 리듬 게임/리듬 타이퍼: 인원 이탈 등으로 서버가 turnEnd 없이 바로 roundEnd하면
 			// 키 입력 가로채기/채팅창 점유와 곡 재생이 다음 게임까지 남으므로 여기서 마저 정리 (정상 종료면 이미 끝나 있어 아무것도 안 함)
 			chaosResetVisual();
+			crazyHideOverlay();
 			var xrgCut = !!($lib.Rhythm && $lib.Rhythm.finish());
 			if ($lib.Rtype && $lib.Rtype.finish()) xrgCut = true;
 			if (xrgCut) stopBGM();
@@ -1688,6 +1719,9 @@ function processRoom(data) {
 						$lib.Wordcollect.turnStart({ roundTime: data.roundTime });
 					}
 				}
+				if (data.wordgather) {
+					$lib.Wordgather.restore(data.wordgather);
+				}
 				// 그 밖의 모드: 서버가 보관한 마지막 roundReady/turnStart를 그대로 재생해 라운드·제시어·미션·남은 시간을 보여줌
 				if (data.specRound) {
 					var replayRule = RULE[MODE[data.room.mode]];
@@ -1884,7 +1918,8 @@ function checkRoom(modify) {
 			} else {
 				// 신 UI: 서버는 결과(roundEnd)보다 게임 끝 방 정보를 먼저 보내고, 곧이어 updateUI가 플레이어 카드를 비우므로 지금 판 자리를 잡아 둠
 				if (NK.active) NK.holdGameLayout();
-				$stage.dialog.resultSave.show();
+				// 크레이지 믹스는 리플레이가 첫 라운드 모드 하나로만 기록되어 저장하지 않음
+				$stage.dialog.resultSave.toggle(!isCrazyRoom());
 				$data.resulting = true;
 			}
 			clearInterval($data._tTime);
@@ -2020,8 +2055,21 @@ function addonNickname($R, o) {
 			var $text = $R.find(".users-name, .room-user-name, .game-user-name, .chat-head").first();
 			if ($text.length) $text.addClass(cls);
 		}
+		// 성탄 이름: 글자마다 빨강·초록을 번갈아 칠한다. $R이 이름 칸 자체일 때도 있다 (게임·방·채팅)
+		if (o.equip['NIK'] === "xmas_nick") {
+			var NAME_SEL = ".users-name, .room-user-name, .game-user-name, .chat-head";
+			xmasNickLetters($R.is(NAME_SEL) ? $R : $R.find(NAME_SEL).first());
+		}
 	}
 	if (o.equip['BDG'] == "b1_gm") $R.addClass("x-gm");
+}
+// 성탄 이름: 이름 글자를 하나씩 label로 감싼다. 색과 깜빡임은 CSS(.xmas-ch 홀짝)가 정한다 (span은 전역에서 숨겨져서 label)
+function xmasNickLetters($el) {
+	var text = $el.text();
+
+	if (!$el.length || $el.children(".xmas-ch").length) return;
+	$el.empty();
+	Array.from(text).forEach(function (ch) { $el.append($("<label>").addClass("xmas-ch").text(ch)); });
 }
 function updateRoomList(refresh) {
 	var i;
@@ -2056,10 +2104,12 @@ function roomListBar(o) {
 	var $R, $ch, $rm;
 	var opts = getOptions(o.mode, o.opts, false, mobile);
 	var rule = RULE[MODE[o.mode]];
-	var isAlwaysSurvival = !!(rule && rule.survival);
+	// 크레이지 믹스 게임 중에는 방 모드가 라운드 모드라서, 그 모드의 서바이벌 HP·협동 목표·라운드 수 대신 전체 라운드 수를 보여 줌
+	var crazy = !!(o.opts && o.opts.crazy);
+	var isAlwaysSurvival = !crazy && !!(rule && rule.survival);
 	var isSurvival = isAlwaysSurvival || (o.opts && o.opts.survival);
-	var isCoop = !!(rule && rule.coop);
-	var displayRound = (o.coopTarget !== undefined) ? o.coopTarget : o.round;
+	var isCoop = !crazy && !!(rule && rule.coop);
+	var displayRound = crazy ? o.opts.crazy.total : (o.coopTarget !== undefined) ? o.coopTarget : o.round;
 	var roundOrHP = isSurvival ? ((o.opts && o.opts.surHP || 500) + " HP") : ((isCoop ? L['coopRound'] : L['rounds']) + " " + displayRound);
 
 	$R = $("<div>").attr('id', "room-" + o.id).addClass("rooms-item")
@@ -2663,6 +2713,7 @@ function clearGame() {
 	$(".jjoriping,.rounds,.game-body").removeClass("landgrab");
 	$(".jjoriping,.game-body").removeClass("center-board");
 	$(".jjoriping,.rounds,.game-body").removeClass("wordcollect wc-round-active");
+	$(".jjoriping").removeClass("wordgather");
 	if ($lib.Rhythm) $lib.Rhythm.cleanup();
 	if ($lib.Rtype) $lib.Rtype.cleanup();
 	if ($data._wcNight) {
@@ -2708,6 +2759,7 @@ function gameReady() {
 	}
 	delete $data.lastFail;
 	$data.failCombo = 0;
+	$data._crazyIdx = -1; // 크레이지 믹스: 새 게임은 1라운드 안내판부터
 	$data._spectate = $data.room.game.seq.indexOf($data.id) == -1;
 	$data._gAnim = true;
 	$stage.box.room.show().height(360).animate({ 'height': 1 }, 500);
@@ -2995,6 +3047,7 @@ function clearBoard() {
 	$(".jjoriping,.rounds,.game-body").removeClass("landgrab");
 	$(".jjoriping,.game-body").removeClass("center-board");
 	$(".jjoriping,.rounds,.game-body").removeClass("wordcollect wc-round-active");
+	$(".jjoriping").removeClass("wordgather");
 	if ($lib.Rhythm) $lib.Rhythm.cleanup();
 	if ($lib.Rtype) $lib.Rtype.cleanup();
 	if ($data._wcNight) {
@@ -3015,6 +3068,129 @@ function clearBoard() {
 	$(".jjo-round-time .graph-bar").width(0).css({ 'float': "", 'text-align': "" }).removeClass("round-extreme").html("");
 	$(".game-user-bomb").removeClass("game-user-bomb");
 	$("#raingame-strategy").hide();
+}
+// ========== 크레이지 믹스 (XCT·XCM·XCB): 라운드마다 다른 모드 ==========
+// 서버(room.js crazy*)가 라운드마다 방 모드를 바꿔 끼우고 방 정보를 보낸 뒤 crazyIntro(안내판 10초)를 보낸다.
+// 라운드가 끝나면 crazyRoundEnd로 자기 PP만 받는다. 게임 끝 결과창은 점수 대신 PP 합 (roundEnd의 data.crazy)
+function isCrazyRoom() {
+	var r = $data.room && RULE[MODE[$data.room.mode]];
+
+	return !!(r && r.rule === 'Crazy');
+}
+// 안내판·PP 표시 판: 게임 상자 위를 덮는다 (새 글자는 span 대신 div — 전역 span 숨김)
+function crazyOverlay() {
+	var $o = $("#crazy-overlay");
+
+	if (!$o.length) $o = $("<div>").attr('id', "crazy-overlay").addClass("crazy-overlay").hide().appendTo($stage.box.game);
+	return $o;
+}
+function crazyHideOverlay() {
+	clearInterval($data._crazyTimer);
+	$("#crazy-overlay").hide().empty();
+}
+// 라운드가 바뀔 때: 앞 모드의 판을 비우고 점수를 0으로 되돌린 뒤 새 모드 화면으로 다시 그림 (gameReady에서 소리·상자 움직임만 뺀 것)
+function crazyTransition() {
+	var i, u;
+
+	chaosResetVisual();
+	$data._survivalLeftPlayers = {};
+	for (i in $data.room.players) {
+		u = $data.users[$data.room.players[i]] || $data.robots[$data.room.players[i].id];
+		if (!u || !u.game) continue;
+		u.game.score = 0;
+		u.game.alive = true;
+		delete $data["_s" + $data.room.players[i]];
+	}
+	delete $data.lastFail;
+	$data.failCombo = 0;
+	$data.mission = null;
+	$('.game-user-ko').removeClass('game-user-ko');
+	$('.survival-ko').removeClass('survival-ko');
+	$('.survival-ko-score').removeClass('survival-ko-score');
+	clearBoard();
+	updateRoom(true);
+	// 신 UI 판 틀(라운드 칩·체인 칸)은 제시어(game.title)가 있어야 그림: 아직이면 다음 방 정보에서 ('room')
+	$data._crazyBoardPending = true;
+	if ($data.room.game.title) {
+		$data._crazyBoardPending = false;
+		if (NK.active) NK.prepareBoard();
+	}
+}
+// 안내판 남은 시간 막대: 줄어드는 막대 위에 "7초 뒤 시작". total = 막대 전체 길이(서버 introMs)
+// window.setInterval은 tail.js가 지우므로 head.js의 _setInterval을 씀
+function crazyCountdown($c, ms, total) {
+	var end = (new Date()).getTime() + (ms || 0);
+	var $fill = $("<div>").addClass("crazy-bar-fill");
+	var $txt = $("<div>").addClass("crazy-bar-text");
+
+	total = total || ms || 1;
+	$c.empty().append($fill, $txt);
+	clearInterval($data._crazyTimer);
+	function tick() {
+		var rest = Math.max(0, end - (new Date()).getTime());
+
+		$fill.css('width', (100 * Math.min(1, rest / total)) + "%");
+		$txt.text(L['crazyStartIn'].replace("{0}", Math.ceil(rest / 1000)));
+		if (rest <= 0) clearInterval($data._crazyTimer);
+	}
+	tick();
+	$data._crazyTimer = _setInterval(tick, 100);
+}
+function crazyShowIntro(d) {
+	var $o, $rules, $count, i, name, u;
+	var topics = [];
+
+	if (!$data.room || $data._crazyIdx === d.index) return;
+	$data._crazyIdx = d.index;
+	crazyTransition();
+	$o = crazyOverlay().removeClass("crazy-overlay-end").empty()
+		.append($("<div>").addClass("crazy-round").text(L['crazyRound'] + " " + (d.index + 1) + " / " + d.total))
+		.append($("<div>").addClass("crazy-mode").html(L['mode' + MODE[d.mode]]))
+		.append($("<div>").addClass("crazy-desc").html(L['modex' + d.mode] || ""));
+	if (d.kind) $o.append($("<div>").addClass("crazy-meta").text(L[d.kind === 'coop' ? 'crazyCoop' : 'crazySurvival']));
+	if (d.questions > 1) $o.append($("<div>").addClass("crazy-meta").text(L['crazyQuestions'].replace("{0}", d.questions)));
+	for (i in d.injpick) if (L['theme_' + d.injpick[i]]) topics.push(L['theme_' + d.injpick[i]]);
+	for (i in d.quizpick) if (L['quiz_' + d.quizpick[i]]) topics.push(L['quiz_' + d.quizpick[i]]);
+	if (topics.length) $o.append($("<div>").addClass("crazy-meta").text(L['crazyTopic'] + ": " + topics.join(", ")));
+	if (d.drawer && (u = $data.users[d.drawer])) $o.append($("<div>").addClass("crazy-meta").text(L['crazyDrawer'] + ": " + (u.profile.title || u.profile.name)));
+	$o.append($("<div>").addClass("crazy-rules-title").html(L['crazyRules']));
+	if (d.rules && d.rules.length) {
+		$rules = $("<div>").addClass("crazy-rules");
+		for (i in d.rules) {
+			name = d.rules[i];
+			$rules.append($("<div>").addClass("crazy-rule")
+				.append($("<div>").addClass("crazy-rule-name").html(L['opt' + name] || name))
+				.append($("<div>").addClass("crazy-rule-expl").html(L['expl' + name] || ""))
+			);
+		}
+		$o.append($rules);
+	} else {
+		$o.append($("<div>").addClass("crazy-rule-none").html(L['crazyNoRules']));
+	}
+	$o.append($count = $("<div>").addClass("crazy-bar"));
+	crazyCountdown($count, d.ms, d.introMs);
+	$o.show();
+}
+// 라운드 끝: 자기 PP만 (서버가 사람마다 따로 보냄)
+function crazyShowRoundEnd(d) {
+	var $o = crazyOverlay().addClass("crazy-overlay-end").empty();
+
+	clearInterval($data._crazyTimer);
+	$stage.game.here.hide();
+	$o.append($("<div>").addClass("crazy-round").text(L['crazyRound'] + " " + (d.index + 1) + " / " + d.total + " " + L['crazyRoundOver']));
+	// 협동 게임 목표를 채운 라운드: 일반 게임 끝(roundEnd)처럼 "성공!"
+	if (d.coopSuccess) {
+		$o.append($("<div>").addClass("crazy-meta").html(L['coopSuccess']));
+		playSound('success');
+	}
+	if (d.none) {
+		$o.append($("<div>").addClass("crazy-warn").html(L['crazyNoPPRound']));
+	} else {
+		$o.append($("<div>").addClass("crazy-pp-label").html(L['crazyPPGain']))
+			.append($("<div>").addClass("crazy-pp").text("+" + commify(d.pp) + " PP"));
+		notice(L['crazyRound'] + " " + (d.index + 1) + " " + L['crazyPPGain'] + ": +" + commify(d.pp) + " PP");
+	}
+	$o.show();
 }
 function drawRound(round) {
 	var i;
@@ -3232,6 +3408,7 @@ function roundEnd(result, data) {
 	$data._relay = false;
 
 	$(".result-me-expl").empty();
+	if (data.crazy && data.crazy.void) notice(L['crazyVoid']);
 	if (data && data.coopSuccess) {
 		$stage.game.display.removeClass("raingame-board").html(L['coopSuccess']);
 		playSound('success');
@@ -3256,15 +3433,20 @@ function roundEnd(result, data) {
 		r.reward.score = $data._replay ? 0 : Math.round(r.reward.score);
 		lvUp = getLevel(sc = o.data.score) > getLevel(o.data.score - r.reward.score);
 
-		// 서바이벌 모드: KO된 플레이어 점수 표시
-		var isSurvival = $data.room && $data.room.opts && $data.room.opts.survival;
+		// 서바이벌 옵션·항상 서바이벌 모드: 생존/사망 + (공격: n) 표시
+		var survivalRule = $data.room && RULE[MODE[$data.room.mode]];
+		var isSurvival = $data.room && (($data.room.opts && $data.room.opts.survival) || (survivalRule && survivalRule.survival));
 		var isKO = isSurvival && r.alive === false;
 		var chainLabel = L['chainCount'] || 'Chain';
-		var scoreDisplay = data.chains
+		var scoreDisplay = data.crazy
+			? (commify(r.score || 0) + " PP") // 크레이지 믹스: 점수 칸에 PP 합 (순위도 PP 순)
+			: data.chains
 			? (commify(data.chains[r.id] || 0) + " " + chainLabel)
 			: data.scores
 				? (L['avg'] + " " + commify(data.scores[r.id]) + L['kpm'])
-				: (isKO ? "KO" : (commify(r.score || 0) + (isSurvival ? " HP" : L['PTS'])));
+				: isSurvival
+					? ((isKO ? L['survivalDead'] : L['survivalAlive']) + " (" + L['survivalAttack'] + ": " + commify(r.attack || 0) + ")")
+					: (commify(r.score || 0) + L['PTS']);
 
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($p = $("<div>").addClass("result-board-rank").html(r.rank + 1))
@@ -3279,6 +3461,7 @@ function roundEnd(result, data) {
 				.append($("<div>").html(L['lvUp']))
 			)
 		);
+		if (isSurvival) $o.addClass("survival-result");
 		if (isKO) $o.addClass("survival-ko-result");
 		if (o.game.team) $p.addClass("team-" + o.game.team);
 		if (r.id == $data.id) {
@@ -3623,6 +3806,11 @@ function getOptions(mode, opts, hash, abbr) {
 		k = OPTIONS[i].name.toLowerCase();
 		if (opts[k]) R.push(abbr && L['opt' + OPTIONS[i].name + "_abbr"] ? L['opt' + OPTIONS[i].name + "_abbr"] : L['opt' + OPTIONS[i].name]);
 	}
+	// 크레이지 믹스 게임 중: 방 모드는 라운드 모드로 바뀌어 있으므로 맨 앞에 "크레이지 믹스 (클래식) 2/5"를 붙임 (서버 crazyNext의 opts.crazy)
+	if (opts.crazy) {
+		k = "mode" + opts.crazy.key;
+		R[0] = (abbr && L[k + "_abbr"] ? L[k + "_abbr"] : L[k]) + " " + (opts.crazy.index + 1) + "/" + opts.crazy.total + " · " + R[0];
+	}
 	if (hash) R.push(opts.injpick.join('|'));
 
 	return hash ? R.toString() : R;
@@ -3658,10 +3846,12 @@ function setRoomHead($obj, room) {
 	var opts = getOptions(room.mode, room.opts, false, false);
 	var rule = RULE[MODE[room.mode]];
 	var $rm;
-	var isAlwaysSurvival = !!(rule && rule.survival);
+	// 크레이지 믹스 게임 중: 라운드 모드의 서바이벌 HP·협동 목표 대신 전체 라운드 수 (roomListBar와 같음)
+	var crazy = !!(room.opts && room.opts.crazy);
+	var isAlwaysSurvival = !crazy && !!(rule && rule.survival);
 	var isSurvival = isAlwaysSurvival || (room.opts && room.opts.survival);
-	var isCoop = !!(rule && rule.coop);
-	var displayRound = (room.coopTarget !== undefined) ? room.coopTarget : room.round;
+	var isCoop = !crazy && !!(rule && rule.coop);
+	var displayRound = crazy ? room.opts.crazy.total : (room.coopTarget !== undefined) ? room.coopTarget : room.round;
 	var roundOrHP = isSurvival ? ((room.opts && room.opts.surHP || 500) + " HP") : (displayRound + " " + (isCoop ? L['coopRound'] : L['rounds']));
 
 	$obj.empty()
@@ -3929,7 +4119,7 @@ function iImage(key, sObj) {
 		}
 		return "/img/kkutu/moremi/" + obj.group + "/" + obj._id + gif;
 	}
-	return "/img/kkutu/shop/" + obj._id + ".png";
+	return "/img/kkutu/shop/" + obj._id + (obj.group === "NIK" ? gif : ".png"); // 움직이는 이름 아이콘(xmas_nick.gif)
 }
 function iDynImage(group, data) {
 	var canvas = document.createElement("canvas");

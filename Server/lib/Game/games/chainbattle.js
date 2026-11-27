@@ -475,7 +475,8 @@ exports.turnEnd = function () {
 		var state = my.game.playerStates[o.id];
 		var chainCount = state ? state.chain.length : 0;
 		spl[o.id] = chainCount;
-		o.game.spl += chainCount;
+		// 게임 중 참여자는 getTitle의 spl = 0 초기화를 못 받았으므로 0부터 (안 그러면 결과창 체인 수가 늘 0)
+		o.game.spl = (o.game.spl || 0) + chainCount;
 	});
 
 	my.byMaster('turnEnd', {

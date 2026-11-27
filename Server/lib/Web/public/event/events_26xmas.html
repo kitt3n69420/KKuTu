@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>우리의 트리를 꾸며줘! - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --gold: #FFE29A; --red: #D63A3A; --green: #2E8B57; --paper: #FFF8EC; --ink: #2b2210; --ink-soft: #6d5b4c; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: #0E1C2F; color: #EAF0FF; min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+
+		/* 눈 내리는 밤하늘 */
+		.bg {
+			position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none;
+			background-image:
+				radial-gradient(3px 3px at 8% 12%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 21% 48%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 34% 8%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(3px 3px at 46% 66%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 58% 27%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 71% 81%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(3px 3px at 83% 15%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 93% 55%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 12% 77%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(3px 3px at 39% 35%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 66% 52%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 88% 92%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(3px 3px at 27% 93%, #FFFFFF 100%, transparent 100%),
+				radial-gradient(2px 2px at 4% 40%, #FFFFFF 100%, transparent 100%),
+				linear-gradient(180deg, #0E1C2F 0%, #17324A 60%, #1F4350 100%);
+		}
+		.stripe { position: relative; z-index: 1; height: 12px; background: repeating-linear-gradient(-45deg, var(--red) 0, var(--red) 10px, var(--green) 10px, var(--green) 20px); }
+
+		.hero { position: relative; z-index: 1; padding: 24px 16px 10px; text-align: center; }
+		.hero-tree { display: block; width: 170px; height: 190px; margin: 0 auto 8px; filter: drop-shadow(0 0 18px rgba(255, 226, 154, 0.35)); }
+		.hero h1 { font-size: 2.1em; color: var(--gold); letter-spacing: 1px; }
+		.hero h3 { margin-top: 6px; font-size: 1.1em; font-weight: normal; }
+		.event-sub { margin: 16px 0 0; color: #C5D3EC; }
+		.hero-summary { max-width: 640px; margin: 14px auto 0; line-height: 1.7; }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: var(--gold); color: #3a2c00; font-weight: bold; }
+
+		.section { position: relative; z-index: 1; padding: 24px 16px 0; border-top: 1px dashed rgba(255, 226, 154, 0.35); }
+		.inner { max-width: 920px; margin: 0 auto; padding-bottom: 46px; }
+		.section h2 { text-align: center; font-size: 1.6em; margin-bottom: 22px; color: #FFFFFF; }
+		.section h3 { font-size: 1.15em; margin: 26px 0 10px; color: var(--gold); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; color: #C5D3EC; }
+		.rules li::before { content: "❄"; position: absolute; left: 0; top: 6px; color: var(--gold); font-size: 13px; }
+		.rules strong, .section p strong { color: var(--gold); }
+
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #E7F0F7; overflow: hidden; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-icon.name-icon { display: flex; align-items: center; justify-content: center; font-size: 1.2em; font-weight: bold; background: #FFFFFF; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: var(--green); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		.card-price { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: #FBE0E0; color: #A32121; font-size: 0.85em; font-weight: bold; }
+
+		/* 성탄 이름: 게임 안과 같이 글자마다 빨강·초록이 번갈아 */
+		.xmas-name label { animation: nick-a 1.6s steps(1) infinite; }
+		.xmas-name label:nth-child(even) { animation-name: nick-b; }
+		@keyframes nick-a { 0% { color: #E0302E; } 50% { color: #24A148; } }
+		@keyframes nick-b { 0% { color: #24A148; } 50% { color: #E0302E; } }
+
+		.closing { position: relative; z-index: 1; text-align: center; padding: 40px 16px 50px; font-size: 1.15em; font-weight: bold; color: var(--gold); border-top: 1px dashed rgba(255, 226, 154, 0.35); }
+
+		@media (max-width: 760px) { .board { grid-template-columns: 1fr 1fr; } }
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.6em; }
+			.section h2 { font-size: 1.35em; }
+			.board { grid-template-columns: 1fr; }
+		}
+		/* ===== 성탄 장식 ===== */
+		body { background: #0B1A2E; }
+		.bg {
+			background-image:
+				radial-gradient(ellipse 70% 40% at 50% 0%, rgba(255, 214, 120, 0.2), transparent 70%),
+				linear-gradient(180deg, #0B1A2E 0%, #14304A 55%, #17443C 100%);
+		}
+		.snow { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 0; }
+		.snow-near {
+			background-image:
+				radial-gradient(4px 4px at 30px 40px, rgba(255, 255, 255, 0.95) 60%, transparent 100%),
+				radial-gradient(3px 3px at 150px 110px, rgba(255, 255, 255, 0.85) 60%, transparent 100%),
+				radial-gradient(3.5px 3.5px at 260px 30px, rgba(255, 255, 255, 0.9) 60%, transparent 100%),
+				radial-gradient(3px 3px at 90px 200px, rgba(255, 255, 255, 0.8) 60%, transparent 100%),
+				radial-gradient(4px 4px at 220px 240px, rgba(255, 255, 255, 0.9) 60%, transparent 100%),
+				radial-gradient(3px 3px at 310px 160px, rgba(255, 255, 255, 0.8) 60%, transparent 100%);
+			background-size: 340px 280px;
+			animation: fall-near 9s linear infinite;
+		}
+		.snow-far {
+			background-image:
+				radial-gradient(2px 2px at 20px 20px, rgba(255, 255, 255, 0.6) 60%, transparent 100%),
+				radial-gradient(1.5px 1.5px at 100px 70px, rgba(255, 255, 255, 0.5) 60%, transparent 100%),
+				radial-gradient(2px 2px at 170px 30px, rgba(255, 255, 255, 0.55) 60%, transparent 100%),
+				radial-gradient(1.5px 1.5px at 60px 130px, rgba(255, 255, 255, 0.6) 60%, transparent 100%),
+				radial-gradient(2px 2px at 140px 160px, rgba(255, 255, 255, 0.5) 60%, transparent 100%),
+				radial-gradient(1.5px 1.5px at 190px 110px, rgba(255, 255, 255, 0.55) 60%, transparent 100%);
+			background-size: 210px 190px;
+			animation: fall-far 14s linear infinite;
+		}
+		@keyframes fall-near { from { background-position: 0 0; } to { background-position: 0 280px; } }
+		@keyframes fall-far { from { background-position: 0 0; } to { background-position: 0 190px; } }
+
+		.stripe { height: 14px; background: repeating-linear-gradient(-45deg, #C8262F 0, #C8262F 12px, #FFF6EE 12px, #FFF6EE 18px, #1F7A46 18px, #1F7A46 30px, #FFF6EE 30px, #FFF6EE 36px); }
+
+		/* 전구 줄 */
+		.lights { position: relative; z-index: 1; display: flex; justify-content: space-between; height: 34px; padding: 0 6px; overflow: hidden; }
+		.lights::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; border-top: 2px solid #1D5A38; }
+		.lights i { position: relative; flex: 0 0 11px; width: 11px; height: 17px; margin-top: 8px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; color: #FF5257; background: currentColor; box-shadow: 0 0 10px 3px currentColor; animation: blink 1.8s ease-in-out infinite; }
+		.lights i::before { content: ""; position: absolute; left: 2px; top: -5px; width: 7px; height: 6px; border-radius: 2px; background: #1D5A38; }
+		.lights i:nth-child(even) { margin-top: 13px; }
+		.lights i:nth-child(4n+2) { color: #FFD24A; animation-delay: 0.45s; }
+		.lights i:nth-child(4n+3) { color: #46D37F; animation-delay: 0.9s; }
+		.lights i:nth-child(4n+4) { color: #55B4FF; animation-delay: 1.35s; }
+		@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+		/* 첫 화면: 트리 양옆에 모레미 */
+		.hero { padding-top: 6px; }
+		.hero-scene { display: flex; align-items: flex-end; justify-content: center; gap: 6px; margin-bottom: 10px; }
+		.hero-scene .hero-tree { margin: 0; width: 180px; height: 200px; }
+		.hero-moremi { position: relative; width: 120px; height: 120px; }
+		.hero-moremi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.hero h1 { font-size: 2.4em; color: #FFFFFF; text-shadow: 0 0 6px #C8262F, 0 3px 0 #9E1B23, 0 0 24px rgba(255, 214, 120, 0.5); }
+		.badge { background: #C8262F; color: #FFFFFF; border: 2px solid #FFE29A; box-shadow: 0 0 14px rgba(255, 226, 154, 0.35); }
+
+		/* 제목: 양옆 호랑가시나무 */
+		.section { border-top: 0; padding-top: 14px; }
+		.inner { padding-bottom: 20px; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto; padding: 34px 22px 16px; border: 2px solid rgba(255, 226, 154, 0.55); border-radius: 18px; background: rgba(9, 24, 40, 0.62); }
+		.panel::before { /* 윗변에 쌓인 눈: 양 끝은 둥근 모서리를 따라 얇아진다 */
+			content: ""; position: absolute; left: -3px; right: -3px; top: -11px; height: 34px;
+			background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 34' preserveAspectRatio='none'%3E%3Cpath fill='%23FFFFFF' d='M1 33C1 20 8 11 28 10C50 9 62 3 96 4C128 5 140 11 176 10C212 9 232 2 274 3C312 4 326 11 366 10C408 9 424 3 468 4C506 5 524 12 562 11C602 10 620 3 664 3C702 3 718 11 756 10C796 9 812 4 852 4C888 4 902 10 934 9C964 8 999 15 999 33C996 25 988 20 974 19C956 18 948 25 930 23C914 21 908 17 888 18C864 19 856 27 832 25C812 23 804 17 778 18C748 19 738 24 710 23C686 22 674 17 646 18C616 19 606 28 580 26C558 24 548 18 518 18C486 18 474 23 444 22C418 21 406 17 378 18C346 19 336 27 310 25C290 23 280 17 252 18C222 19 210 24 182 23C158 22 146 17 118 18C94 19 86 26 66 24C52 22 46 18 30 19C14 20 5 25 1 33Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+			filter: drop-shadow(0 2px 2px rgba(150, 190, 230, 0.45)); pointer-events: none;
+		}
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; }
+		.section h2::before, .section h2::after {
+			content: ""; flex: 0 0 34px; width: 34px; height: 24px;
+			background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 24'%3E%3Cpath fill='%232E9B5B' d='M17 12C13 2 6 5 1 3c3 4 0 8 3 10 3 1 2 5 6 5 1-4 5-2 7-6zM17 12c4-10 11-7 16-9-3 4 0 8-3 10-3 1-2 5-6 5-1-4-5-2-7-6z'/%3E%3Ccircle cx='17' cy='11' r='4' fill='%23D9363E'/%3E%3Ccircle cx='13' cy='17' r='3.5' fill='%23E84B52'/%3E%3Ccircle cx='21' cy='17' r='3.5' fill='%23C8262F'/%3E%3C/svg%3E") center / contain no-repeat;
+		}
+
+		/* 보상 카드: 선물처럼 빨강·초록 리본 */
+		.card { position: relative; overflow: hidden; border: 2px solid #C8262F; }
+		.card:nth-child(even) { border-color: #1F7A46; }
+		.card::after { content: ""; position: absolute; top: 9px; right: -24px; width: 76px; height: 9px; transform: rotate(45deg); background: #C8262F; }
+		.card:nth-child(even)::after { background: #1F7A46; }
+
+		/* 바닥에 쌓인 눈과 작은 트리 */
+		.closing { border-top: 0; padding-bottom: 14px; }
+		.ground { position: relative; z-index: 1; display: block; width: 100%; height: 130px; }
+
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.75em; }
+			.hero-moremi { width: 84px; height: 84px; }
+			.hero-scene .hero-tree { width: 140px; height: 156px; }
+			.panel { padding: 28px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { gap: 6px; }
+			.lights i:nth-child(n+17) { display: none; }
+			.ground { height: 90px; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.snow-near, .snow-far, .lights i, .xmas-name label { animation: none; }
+		}
+	</style>
+</head>
+
+<body>
+	<div class="bg"></div>
+	<div class="snow snow-far" aria-hidden="true"></div>
+	<div class="snow snow-near" aria-hidden="true"></div>
+	<div class="stripe"></div>
+	<div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+	<header class="hero">
+		<div class="hero-scene">
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/santa_cloth.png" alt=""><img src="/img/kkutu/moremi/head/santa_hat.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/gift_box.png" alt=""></div>
+			<svg class="hero-tree" viewBox="0 0 180 200" aria-hidden="true">
+			<rect x="78" y="164" width="24" height="26" fill="#7A4A23"/>
+			<path fill="#2E8B57" d="M90 30 L130 82 L112 80 L148 126 L126 124 L164 170 L16 170 L54 124 L32 126 L68 80 L50 82 Z"/>
+			<path fill="none" stroke="#FFD75E" stroke-width="3" stroke-linecap="round" d="M66 80 Q92 98 116 80 M52 124 Q96 148 128 122"/>
+			<circle cx="82" cy="64" r="6" fill="#D63A3A"/><circle cx="110" cy="106" r="6" fill="#4DA3FF"/><circle cx="68" cy="108" r="6" fill="#FFC93C"/>
+			<circle cx="46" cy="156" r="6" fill="#D63A3A"/><circle cx="94" cy="154" r="6" fill="#B07CFF"/><circle cx="136" cy="154" r="6" fill="#D63A3A"/>
+			<path fill="#FFC93C" d="M90 6 L96 21 L112 22 L100 32 L104 48 L90 39 L76 48 L80 32 L68 22 L84 21 Z"/>
+		</svg>
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/deer_headband.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/rudolph_nose.png" alt=""><img src="/img/kkutu/moremi/hand/candy_cane.png" alt=""></div>
+		</div>
+		<h1>우리의 트리를 꾸며줘!</h1>
+		<h3>모두의 빛이 모이면 트리가 반짝여요</h3>
+		<p class="event-sub">이벤트 기간: 2026.12.16 ~ 2027.01.15</p>
+		<div class="hero-summary">
+			게임을 하면서 <strong>빛</strong>을 모아 함께 꾸미는 트리에 달아 주세요.
+			이벤트는 로비의 <strong>이벤트</strong> 단추로 여는 창에서 확인할 수 있어요.
+			이벤트 기간에는 게임으로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge">경험치 1.5배 · 핑 1.5배</div>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>빛 모으기</h2>
+			<ul class="rules">
+				<li>게임이 끝나면 빛을 받아 <strong>저절로 트리에 달아요.</strong> 경험치를 많이 벌수록 빛이 더 많이 나와요.</li>
+				<li>언노운 워드 방, 바보 모드, 혼자 하는 방(봇과 하는 방, 연습 포함)에서는 빛이 <strong>아주 조금</strong>만 나와요. 그러니 친구들과 함께 해 보세요!</li>
+				<li>게임이 끝나기 전에 방을 나가면 그 판의 빛은 받지 못해요.</li>
+			</ul>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>트리 단계 보상</h2>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/rudolph_nose.png" alt=""></div>
+					<div class="card-info"><div class="card-step">1단계 · 빛 25</div><div class="card-name">루돌프 코</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/gingerbread.png" alt=""></div>
+					<div class="card-info"><div class="card-step">2단계 · 빛 50</div><div class="card-name">진저브레드</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/deer_headband.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">3단계 · 빛 100</div><div class="card-name">사슴 머리띠</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon name-icon"><div class="xmas-name"><label>끄</label><label>투</label><label>엔</label></div></div>
+					<div class="card-info"><div class="card-step">4단계 · 빛 200</div><div class="card-name">성탄 이름</div><div class="card-desc">이름 글자가 빨강·초록으로 번갈아 반짝여요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/xmas_bg.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">5단계 · 빛 300</div><div class="card-name">성탄 배경</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/snowfall_front.gif" alt=""></div>
+					<div class="card-info"><div class="card-step">6단계 · 빛 500</div><div class="card-name">내리는 눈</div></div>
+				</div>
+			</div>
+
+			<h3>보상 받는 방법</h3>
+			<ul class="rules">
+				<li>모두가 단 빛이 단계 기준을 넘으면 선물상자가 생겨요. <strong>상자를 눌러</strong> 보상을 받아요.</li>
+				<li>보상은 <strong>내가 단 빛이 5개 이상</strong>이어야 받을 수 있어요. 별가루를 기부해서 단 빛도 포함돼요.</li>
+			</ul>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>1주년 이벤트와 이어져요</h2>
+
+			<h3>남은 별가루 기부</h3>
+			<p>1주년 이벤트에서 남은 별가루도 트리에 보탤 수 있어요. 색은 상관없고, 이벤트 창에서 기부해요.</p>
+			<ul class="rules">
+				<li>별가루 <strong>50개</strong>마다 <strong>빛 2개</strong>를 달아요. 많이 가진 색부터 사용돼요.</li>
+				<li>남은 별가루가 50개보다 적으면, <strong>남은 것을 모두 내고 빛 1개</strong>로 바꿀 수 있어요.</li>
+				<li>기부한 별가루는 돌려받을 수 없어요.</li>
+			</ul>
+
+			<h3>밤하늘의 소원</h3>
+			<p>트리를 6단계까지 모두 꾸미면 밤하늘에 별이 떠올라요. 별을 누르면 1주년 때 <strong>별에게 빈 소원</strong>을 다시 만날 수 있어요. 소원은 익명이에요.</p>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>성탄 신상품</h2>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/candy_cane.png" alt=""></div>
+					<div class="card-info"><div class="card-name">지팡이 사탕</div><div class="card-desc">달콤한 박하 맛 지팡이입니다. 짚으려고 했다가는 부러져요.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/gift_box.png" alt=""></div>
+					<div class="card-info"><div class="card-name">선물 상자</div><div class="card-desc">리본을 곱게 맨 선물 상자입니다. 흔들기는 반칙이에요!</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/shoes/santa_boots.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">산타 부츠</div><div class="card-desc">굴뚝도 미끄러지지 않는 털 달린 빨간 부츠입니다.</div><div class="card-price">400핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/santa_hat.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">산타 모자</div><div class="card-desc">쓰기만 해도 선물을 나눠 주고 싶어지는 빨간 모자입니다.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/santa_cloth.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">산타 옷</div><div class="card-desc">올해 선물은 모레미가 직접 배달할게요!</div><div class="card-price">700핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/gifts.png" alt=""></div>
+					<div class="card-info"><div class="card-name">선물 앞배경</div><div class="card-desc">모레미 앞에 선물 상자가 차곡차곡 놓였어요. 어느 것부터 열어 볼까요?</div><div class="card-price">1,000핑</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>유의사항</h2>
+			<ul class="rules">
+				<li>모든 이벤트는 <strong>로그인한 플레이어만</strong> 참여할 수 있어요.</li>
+				<li>단계 보상은 아이템마다 <strong>한 개</strong>만 가질 수 있어요. 되팔았다면 <strong>이벤트 기간 중에는 다시 받을 수 있어요.</strong> 보상 아이템은 되팔아도 핑을 받지 못해요.</li>
+				<li>게임 플레이 중에는 이벤트 창이 닫혀요. 보상 받기와 별가루 기부는 게임을 하지 않을 때 해 주세요.</li>
+				<li>부당하게 아이템을 획득한 경우, 아이템이 회수되고 제재를 받을 수 있습니다.</li>
+			</ul>
+		</div>
+	</section>
+
+	<div class="closing">즐거운 성탄절 보내시고, 새해 복 많이 받으세요!</div>
+	<svg class="ground" viewBox="0 0 1200 130" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#BFD4E8" d="M0 70Q200 30 420 66T820 56T1200 62V130H0Z"/><path transform="translate(150,62) scale(1)" fill="#1F6B45" d="M0-52L16-26H9L24-6H15L30 16H-30L-15-6H-24L-9-26H-16Z"/><path transform="translate(205,74) scale(0.7)" fill="#1F6B45" d="M0-52L16-26H9L24-6H15L30 16H-30L-15-6H-24L-9-26H-16Z"/><path transform="translate(1010,58) scale(1.1)" fill="#1F6B45" d="M0-52L16-26H9L24-6H15L30 16H-30L-15-6H-24L-9-26H-16Z"/><path transform="translate(950,76) scale(0.65)" fill="#1F6B45" d="M0-52L16-26H9L24-6H15L30 16H-30L-15-6H-24L-9-26H-16Z"/><path transform="translate(470,66) scale(0.55)" fill="#1F6B45" d="M0-52L16-26H9L24-6H15L30 16H-30L-15-6H-24L-9-26H-16Z"/><path fill="#F4F9FF" d="M0 100Q240 62 520 94T900 86T1200 96V130H0Z"/></svg>
+	<div class="stripe"></div>
+</body>
+
+</html>

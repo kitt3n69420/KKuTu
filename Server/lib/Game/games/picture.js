@@ -112,8 +112,14 @@ exports.roundReady = function () {
     }
 
     if (my.game.round <= my.round) {
+        // 크레이지 믹스: 앞 라운드에서 맞힌 사람 중 아직 방에 있는 사람 (2라운드부터 술래 후보, winner는 아래에서 비우기 전이라 앞 라운드 값)
+        var crazyWinners = my.crazy ? (my.game.winner || []).filter(function (id) { return my.game.seq.indexOf(id) !== -1; }) : [];
+
         // Select drawer based on active rule
-        if (my.opts.order) {
+        if (my.crazy && my.crazy.drawer && my.game.round === 1 && my.game.seq.indexOf(my.crazy.drawer) !== -1) {
+            // 크레이지 믹스: 1라운드 술래는 지금까지 PP 합 1등 (room.js crazyLeader). 2라운드부터는 아래 기존 동작 안에서 맞힌 사람 중 무작위
+            my.game.drawer = my.crazy.drawer;
+        } else if (my.opts.order) {
             // 순서대로: seq 배열 순서대로 술래
             if (my.game.round === 1) {
                 my.game.drawerIndex = 0;
@@ -137,7 +143,10 @@ exports.roundReady = function () {
             if (my.game.round === 1) {
                 var playerIdx = Math.floor(Math.random() * my.game.seq.length);
                 my.game.drawer = my.game.seq[playerIdx];
-            } else if (my.game.nextDrawer) {
+            } else if (crazyWinners.length) {
+                // 크레이지 믹스: 앞 라운드에서 맞힌 사람 중 무작위 (일반 방은 처음 맞힌 사람)
+                my.game.drawer = crazyWinners[Math.floor(Math.random() * crazyWinners.length)];
+            } else if (my.game.nextDrawer && !my.crazy) {
                 my.game.drawer = my.game.nextDrawer;
             } else {
                 // No winner - pick random player EXCLUDING previous drawer
@@ -269,7 +278,8 @@ function sendRoundLog(drawerId) {
     if (typeof my.sendQuizRoundEnd !== 'function') return;
     var winners = (my.game.winner || []).slice();
     var giveup = (my.game.giveup || []).slice();
-    var missed = (my.game.seq || []).filter(function (id) {
+    // seq의 봇은 객체라 id로 바꿔서 비교 (그림퀴즈는 지금 봇이 없지만 다른 퀴즈 로그와 같게)
+    var missed = (my.game.seq || []).map(function (s) { return (s && typeof s === 'object') ? s.id : s; }).filter(function (id) {
         return id !== drawerId && winners.indexOf(id) === -1 && giveup.indexOf(id) === -1;
     });
     my.sendQuizRoundEnd(my.game.answer ? my.game.answer._id : "", winners, missed, giveup, my.game.round, null, null, drawerId);

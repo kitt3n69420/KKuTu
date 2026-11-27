@@ -129,6 +129,14 @@ function isMannerLike(opts) {
 	return opts.manner || opts.gentle || opts.shield || opts.etiquette || opts._chaosHyperManner;
 }
 
+// 매너 표(단어 통계)를 보지 않는 모드: 영어 끝말잇기·앞말잇기는 알파벳 한 글자로 잇고 글자마다 단어가 많아
+// 첫 턴 한방·매너·한방 표시 없이 어떤 글자든 통과 (사용자 결정 2026-11-27). 매너 계열 규칙을 켜도 효과 없음.
+// (영어 통계 표에는 count_* 칸만 있어 장문 금지 등이 없는 칸을 읽으면 이을 단어가 0개로 보여 첫 턴이 전부 막혔음)
+var NO_MANNER_TABLE_MODES = ['ESH', 'EAP'];
+function skipsMannerTable(my) {
+	return NO_MANNER_TABLE_MODES.indexOf(Const.GAME_TYPE[my.mode]) !== -1;
+}
+
 // 매너 최소 남은 단어 수 (하이퍼 매너=CHAOS_HYPER_MANNER_MIN, gentle=5, 나머지=1)
 function getMannerMinRemaining(opts) {
 	if (opts._chaosHyperManner) return Const.CHAOS_HYPER_MANNER_MIN;
@@ -1501,8 +1509,8 @@ function getRandomChar(text) {
 			return resolve({ index: randIdx, char: text.charAt(randIdx) });
 		}
 
-		// 매너 모드가 아니고 첫 턴도 아닌 경우: 랜덤 선택
-		if (!isMannerLike(my.opts) && !firstMove) {
+		// 매너 모드가 아니고 첫 턴도 아닌 경우, 매너 표를 보지 않는 모드(영어 끝말잇기·앞말잇기): 랜덤 선택
+		if (skipsMannerTable(my) || (!isMannerLike(my.opts) && !firstMove)) {
 			if (indices.length > 0) {
 				var randIdx = Math.floor(Math.random() * indices.length);
 				return resolve({ index: indices[randIdx], char: getCharFromIndex(indices[randIdx]) });
@@ -1689,6 +1697,7 @@ exports.getStatsDoc = getStatsDoc;
 exports.getAllStatsDocs = getAllStatsDocs;
 exports.getPlayerId = getPlayerId;
 exports.isMannerLike = isMannerLike;
+exports.skipsMannerTable = skipsMannerTable;
 exports.getMannerMinRemaining = getMannerMinRemaining;
 exports.shouldDeepCheck = shouldDeepCheck;
 exports.getMannerState = getMannerState;

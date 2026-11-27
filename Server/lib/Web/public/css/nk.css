@@ -2698,6 +2698,12 @@ html[data-ui="new"][data-nk-device="phone"][data-nk-place="gaming"]:is([data-nk-
 	background: var(--nk-surface-2); box-shadow: 0 0 0 1px var(--nk-line), 0 8px 24px rgb(0 0 0 / .14);
 }
 
+/* 단어 모으기 가운데 판: 기본 UI는 어두운 판 위의 노랑·주황·연빨강이라 신 UI의 옅은 판에서 안 보임 → 신 UI 색으로 (사용자 요청).
+   (난이도)·(시간 보너스)와 "성공!" = 강조 글자색, "실패…" = 위험색. 진행 막대는 차례 시간 막대라 신 UI 막대 규칙을 그대로 따름 */
+html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .wg-board .jjo-display-word-length { color: var(--nk-accent-ink); font-weight: 700; }
+html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .wg-success .wg-state { color: var(--nk-accent-ink); }
+html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .wg-fail .wg-state { color: var(--nk-danger); }
+
 /* 판 뒤집기(정사각 판 안 가로 5 × 세로 10)·땅따먹기·중심 찾기 칸 (nk.js paintColorBoard가 인라인 색을 고침) — 칸 사이는 투명 테두리로 띄움 */
 /* 기존 칸의 색 전환(0.3초)은 끔 — 판을 다시 그릴 때마다 새 칸이 기존 색에서 기본 칸 색으로 깜빡였음 */
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoriping.cw :is(.flip-cell, .landgrab-cell) { border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; transition: none; }

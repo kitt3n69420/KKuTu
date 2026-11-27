@@ -165,6 +165,13 @@
 .x-gradientname_moonlight{ background-image: linear-gradient(30deg, #fed039, #755600,#fed039, #755600, #fed039); }
 .x-rainbow_nick{ background-image: linear-gradient(90deg, #ff4479, #fecb12, #39b83d, #339fe2, #ad58e6, #ff4479); }
 .x-shine_nick{ background-image: linear-gradient(70deg, #707070, #707070, #707070, #8daf9e, #8EE6F2, #8FB6FF, #B9A2FF, #F2A0E6, #FFB3C1, #FFD9A0, #E8F59A, #9FF0C8, #89bec5, #707070, #707070, #707070); }
+/* 성탄 이벤트: 성탄 이름 (마일스톤 4단계). 글자마다 빨강·초록을 번갈아 칠하고 둘이 서로 바뀌며 깜빡인다.
+   글자는 body.js xmasNickLetters가 label.xmas-ch로 하나씩 감싼다 (감싸지 않은 곳은 빨강 한 색) */
+.x-xmas_nick{ color: #E0302E; }
+.xmas-ch{ animation: xmas-nick-a 1.6s steps(1) infinite; }
+.xmas-ch:nth-child(even){ animation-name: xmas-nick-b; }
+@keyframes xmas-nick-a{ 0%{ color: #E0302E; } 50%{ color: #24A148; } }
+@keyframes xmas-nick-b{ 0%{ color: #24A148; } 50%{ color: #E0302E; } }
 
 
 /* Crafting Workshop UI */
@@ -328,8 +335,119 @@ body.dark-mode .anniv-dust-G { color: #3CCB7F; }
 body.dark-mode .anniv-dust-B { color: #4DA3FF; }
 body.dark-mode .anniv-dust-P { color: #B07CFF; }
 
+/* ===== 성탄 이벤트 창 (body-render.js drawXmasPanel): 다 함께 트리 꾸미기. PC·모바일 공용
+   밤하늘(.anniv-sky)·말풍선(.anniv-wish-bubble)·보상 칸(.anniv-cell)은 1주년 것을 그대로 쓴다 ===== */
+#event-xmas-panel { display: flex; flex-direction: column; }
+.xmas-scene { height: 210px; }
+.xmas-tree-svg { display: block; width: 100%; height: 100%; }
+/* 나무·땅·별의 색은 JS가 만든 그라데이션(xmas-g-*)으로 칠하고, 여기서는 나머지만 */
+.xmas-moon { fill: #FFF7DC; }
+.xmas-hill { fill: #C9D6EE; fill-opacity: 0.25; }
+.xmas-shadow { fill: #1E2E5A; fill-opacity: 0.2; }
+.xmas-leaf { stroke: #164F35; stroke-width: 0.8; stroke-linejoin: round; }
+.xmas-leaf-shadow { fill: #0B3322; fill-opacity: 0.45; }
+.xmas-wire { fill: none; stroke: #13241B; stroke-width: 0.7; stroke-opacity: 0.75; }
+.xmas-light { filter: drop-shadow(0 0 2px currentColor); animation: xmas-twinkle 1.6s ease-in-out infinite; }
+@keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.xmas-ball-cap { fill: #C9A227; }
+.xmas-garland { fill: none; stroke: #E2B21E; stroke-width: 2.4; stroke-linecap: round; }
+.xmas-garland-shine { fill: none; stroke: #FFF4BF; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 0.5 3.5; }
+.xmas-top-star { stroke: #FFF6CF; stroke-width: 0.8; filter: drop-shadow(0 0 3px rgba(255, 214, 90, 0.95)); }
+.xmas-wish-star { cursor: pointer; filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.85)); animation: xmas-twinkle 3s ease-in-out infinite; }
+.xmas-gift { cursor: pointer; }
+.xmas-gift-ready { animation: xmas-gift-glow 1.8s ease-in-out infinite; }
+.xmas-scene .xmas-bubble-top { top: 32px; bottom: auto; } /* 선물상자 이야기는 위에 (상자가 밑에 있어서) */
+.xmas-snow { fill: #FFFFFF; opacity: 0.85; animation: xmas-snow linear infinite; }
+@keyframes xmas-snow { from { transform: translateY(0); } to { transform: translateY(290px); } }
+@keyframes xmas-gift-glow { 0%, 100% { filter: drop-shadow(0 0 1px rgba(255, 240, 170, 0.6)); } 50% { filter: drop-shadow(0 0 5px rgba(255, 240, 170, 1)); } }
+.xmas-stage { position: absolute; top: 6px; left: 8px; padding: 1px 8px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.15); color: #FFFFFF; font-size: 11px; font-weight: bold; }
+.xmas-total { margin-top: 8px; text-align: center; font-size: 15px; font-weight: bold; }
+.xmas-bar { height: 10px; margin: 4px 6px 2px; overflow: hidden; border-radius: 5px; background-color: var(--color-border, #DDDDDD); }
+/* 빨강·초록 대각선 줄무늬 (지팡이 사탕처럼 천천히 흐름) */
+.xmas-bar-fill {
+	height: 100%; border-radius: 5px;
+	background: repeating-linear-gradient(-45deg, #D63A3A 0, #D63A3A 6px, #2E8B57 6px, #2E8B57 12px);
+	background-size: 17px 17px; animation: xmas-bar-flow 1s linear infinite;
+}
+@keyframes xmas-bar-flow { from { background-position: 0 0; } to { background-position: 17px 0; } }
+.xmas-next, .xmas-mine { text-align: center; font-size: 11px; opacity: 0.8; }
+.xmas-mine { margin-top: 2px; font-weight: bold; }
+.xmas-mine-short { color: #D63A3A; opacity: 1; }
+
+/* ===== 겨울 간식 상점 (body-render.js drawWinterShop·drawWinterStall). PC·모바일 공용
+   그림은 모두 SVG(코드). 칸 하나에 뒤 그림 → 모레미 → 앞 그림(계산대)을 겹쳐서 모레미가 계산대 뒤에 서 있게 한다 ===== */
+#event-winter-panel, #winter-stall-panel { display: flex; flex-direction: column; }
+.winter-shop, .winter-stall { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.winter-scene { position: relative; width: 100%; overflow: hidden; border-radius: 10px; } /* 가로세로 비율은 JS가 viewBox와 같게 */
+.winter-svg { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; }
+.winter-scene .winter-svg:last-child { pointer-events: none; } /* 앞 그림이 모레미 클릭을 가리지 않게 */
+.winter-moremi { position: absolute; }
+.winter-outside .winter-moremi { cursor: pointer; transition: transform 0.15s; }
+.winter-outside .winter-moremi:hover { transform: translateY(-3px); }
+.winter-talk {
+	position: absolute; left: 58%; top: 30%; padding: 3px 8px; border-radius: 10px; background-color: #FFFFFF; color: #3A2412;
+	font-size: 11px; font-weight: bold; white-space: nowrap; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); animation: winter-bob 1.6s ease-in-out infinite;
+}
+.winter-talk::after { content: ""; position: absolute; left: 6px; bottom: -5px; border: 5px solid transparent; border-top-color: #FFFFFF; border-bottom: 0; }
+@keyframes winter-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.winter-star { fill: #FFFFFF; opacity: 0.8; }
+.winter-building { fill: #16213C; }
+.winter-window { fill: #FFD66B; opacity: 0.8; }
+.winter-ground { fill: #E8EEF7; }
+.winter-pole { fill: #8C96A3; }
+.winter-pole-band { fill: #F2C230; }
+.winter-pole-arm { fill: none; stroke: #8C96A3; stroke-width: 3; }
+.winter-lamp { fill: #FFE48A; }
+.winter-snowman { fill: #FFFFFF; stroke: #C9D6E8; stroke-width: 0.6; }
+.winter-wall { fill: #E2602A; }
+.winter-wall-fold { stroke: #B9481C; stroke-width: 1; stroke-opacity: 0.45; }
+.winter-note { fill: #FFE16B; }
+.winter-note-line { stroke: #9A7B10; stroke-width: 1; }
+.winter-steel { fill: #B9C2CB; stroke: #8E98A3; stroke-width: 0.8; }
+.winter-steel-dot { fill: #8E98A3; }
+.winter-broth { fill: #8A5A2B; }
+.winter-case { fill: #CFD6DD; }
+.winter-glass { fill: #DDF0FA; fill-opacity: 0.28; stroke: #9AA6B1; stroke-width: 1.5; }
+.winter-fish-eye { fill: #3A2412; } /* 눈사람 눈 */
+.winter-counter { fill: #9AA3AD; }
+.winter-cart { fill: #F26B38; }
+.winter-cart-shade { fill: #000000; fill-opacity: 0.15; }
+.winter-panel { fill: #FFFFFF; stroke: #E0C9A6; stroke-width: 1.5; }
+.winter-wheel { fill: #2B2E33; }
+.winter-hub { fill: #9AA3AD; }
+.winter-curtain { fill: #2E9B5B; stroke: #1F7A44; stroke-width: 1; }
+.winter-curtain-tie { fill: none; stroke: #F2C230; stroke-width: 2.4; stroke-linecap: round; }
+.winter-awning-r { fill: #D93B30; }
+.winter-awning-y { fill: #F6C944; }
+.winter-awning-top { fill: #A52A22; }
+.winter-vinyl { fill: #CFE6F5; fill-opacity: 0.35; stroke: #FFFFFF; stroke-opacity: 0.5; }
+.winter-grill { fill: #5B6168; }
+.winter-grill-bar { stroke: #8E959D; stroke-width: 1.2; }
+/* 내 간식 줄·메뉴판·도움말 (테마와 상관없이 같은 색) */
+.winter-have { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background-color: #FFF4E2; color: #3A2412; }
+.winter-have-title { flex-shrink: 0; font-size: 12px; font-weight: bold; }
+.winter-snack { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.winter-snack-image { width: 28px; height: 28px; }
+.winter-snack-count { font-size: 12px; font-weight: bold; }
+.winter-menu { margin-top: 6px; overflow: hidden; border-radius: 8px; background-color: #FFF4E2; color: #3A2412; }
+.winter-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px dashed rgba(58, 36, 18, 0.25); cursor: pointer; }
+.winter-row:last-child { border-bottom: none; }
+.winter-row:hover { background-color: rgba(255, 214, 140, 0.45); }
+.winter-row-short { cursor: default; opacity: 0.55; }
+.winter-row-short:hover { background-color: transparent; }
+.winter-row-image, .winter-row .anniv-cell-icon { width: 40px; height: 40px; margin: 0; flex-shrink: 0; }
+.winter-row-name { flex: 1; min-width: 0; font-size: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.winter-need { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 6px; max-width: 55%; }
+.winter-need-item { display: flex; align-items: center; font-size: 11px; font-weight: bold; }
+.winter-need-image { width: 18px; height: 18px; }
+.winter-need-short { color: #C62828; }
+.winter-help { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; background-color: #FFF4E2; color: #3A2412; font-size: 11px; line-height: 1.5; }
+
 @media (max-width: 400px) {
 	.anniv-star-sky { height: 190px; }
 	.anniv-wish-sky { height: 220px; }
 	.anniv-cell-icon { width: 38px; height: 38px; }
+	.xmas-scene { height: 190px; }
+	.winter-snack-image { width: 24px; height: 24px; }
+	.winter-row-image, .winter-row .anniv-cell-icon { width: 34px; height: 34px; }
 }

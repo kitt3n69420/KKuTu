@@ -788,9 +788,11 @@ var NK = (function () {
 	// 라운드 또는 HP 표시 (기존 roomListBar·setRoomHead와 같은 판정)
 	function roundInfo(o) {
 		var rule = RULE[MODE[o.mode]];
-		var isSurvival = !!(rule && rule.survival) || !!(o.opts && o.opts.survival);
-		var isCoop = !!(rule && rule.coop);
-		var displayRound = (o.coopTarget !== undefined) ? o.coopTarget : o.round;
+		// 크레이지 믹스 게임 중에는 방 모드가 라운드 모드라서, 그 모드의 서바이벌 HP·협동 목표·라운드 수 대신 전체 라운드 수를 보여 줌
+		var crazy = !!(o.opts && o.opts.crazy);
+		var isSurvival = (!crazy && !!(rule && rule.survival)) || !!(o.opts && o.opts.survival);
+		var isCoop = !crazy && !!(rule && rule.coop);
+		var displayRound = crazy ? o.opts.crazy.total : (o.coopTarget !== undefined) ? o.coopTarget : o.round;
 
 		return isSurvival
 			? { icon: 'heart', text: (o.opts && o.opts.surHP || 500) + " HP" }

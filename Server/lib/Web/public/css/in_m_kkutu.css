@@ -1130,6 +1130,58 @@ body {
 	transition: transform 0.6s ease, opacity 0.6s ease;
 }
 
+/* 단어 모으기 (KGC): 큰 판 가운데 칸 (rule_wordgather.js drawDisplay). 자리만 잡고 모양은 기존 부품을 씀 (in_kkutu.css와 같음).
+   모바일 판은 높이가 내용에 맞춰지므로 최소 높이로 가운데 맞춤 */
+/* 진행 막대: 일반 쪼리핑처럼 라운드 시간 막대 위의 차례 시간 막대를 씀. 큰 판 모드는 원래 숨기므로 다시 보이고,
+   막대 높이(20px)만큼 가운데 판 최소 높이를 줄여 쪼리핑 크기(.cw .jjoDisplayBar 330px)는 그대로 */
+.cw.wordgather .jjo-turn-time {
+	display: block;
+}
+
+.cw.wordgather .jjo-display {
+	min-height: 278px;
+}
+
+.GameBox .wg-board {
+	float: none;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	width: 100%;
+	min-height: 268px;
+	white-space: normal;
+}
+
+.GameBox .wg-board div {
+	float: none;
+}
+
+.wg-cond {
+	padding: 0 8px;
+	line-height: 1.4;
+	word-break: keep-all;
+}
+
+.wg-score {
+	margin-top: 20px;
+	font-size: 26px;
+	font-weight: bold;
+}
+
+.wg-state {
+	margin-top: 16px;
+	font-weight: bold;
+}
+
+.wg-success .wg-state {
+	color: #FFFF44;
+}
+
+.wg-fail .wg-state {
+	color: #FF7777;
+}
+
 /* 추석 이벤트: 달가루 위상 + 마일스톤 (이벤트 기간 중 아이템 교환소 자리를 대신함) */
 .event-moon-wrap {
 	position: relative;
@@ -4100,4 +4152,127 @@ body.dark-mode .bonus {
 body.dark-mode .game-input .rtype-input {
 	color: var(--theme-text, #E0E0E0) !important;
 	box-shadow: inset 0 0 0 1px var(--color-border, #555) !important;
+}
+
+/* 크레이지 믹스: 라운드 안내판·라운드 끝 PP 표시 (PC는 in_kkutu.css와 같은 모양, 휴대폰은 글자를 줄이고 규칙을 한 줄씩) */
+.crazy-overlay {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 50;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 10px 12px;
+	box-sizing: border-box;
+	overflow-y: auto;
+	background-color: rgba(18, 18, 30, 0.92);
+	color: #FFFFFF;
+	text-align: center;
+}
+/* 게임 상자 안 div가 float: left인 화면이 있어 안내판 안은 풀어 줌 (데스크톱 .GameBox div와 같은 문제) */
+.crazy-overlay div {
+	float: none;
+}
+.crazy-overlay .crazy-round {
+	margin-bottom: 2px;
+	font-size: 13px;
+	font-weight: bold;
+	color: #FFD166;
+}
+.crazy-overlay .crazy-mode {
+	margin-bottom: 4px;
+	font-size: 22px;
+	font-weight: bold;
+}
+.crazy-overlay .crazy-desc {
+	margin-bottom: 6px;
+	font-size: 12px;
+	color: #DDDDDD;
+}
+.crazy-overlay .crazy-meta {
+	margin-bottom: 3px;
+	font-size: 12px;
+	color: #9EE6FF;
+}
+.crazy-overlay .crazy-warn {
+	margin-bottom: 3px;
+	font-size: 12px;
+	font-weight: bold;
+	color: #FF8A8A;
+}
+.crazy-overlay .crazy-rules-title {
+	margin: 6px 0 3px 0;
+	font-size: 12px;
+	color: #BBBBBB;
+}
+/* 규칙은 한 줄에 하나: 이름 칸(너비 고정) | 설명 (좁으면 설명만 줄바꿈) */
+.crazy-overlay .crazy-rules {
+	width: 100%;
+	text-align: left;
+}
+.crazy-overlay .crazy-rule {
+	display: flex;
+	align-items: baseline;
+}
+.crazy-overlay .crazy-rule + .crazy-rule {
+	margin-top: 4px;
+}
+.crazy-overlay .crazy-rule-name {
+	flex: 0 0 auto;
+	min-width: 72px;
+	margin-right: 8px;
+	font-size: 12px;
+	font-weight: bold;
+	color: #FFFFFF;
+}
+.crazy-overlay .crazy-rule-expl {
+	flex: 1 1 auto;
+	font-size: 11px;
+	color: #CCCCCC;
+}
+.crazy-overlay .crazy-rule-none {
+	font-size: 12px;
+	color: #CCCCCC;
+}
+/* 안내 시간 막대: 줄어드는 막대 위에 "7초 뒤 시작" (body.js crazyCountdown) */
+.crazy-overlay .crazy-bar {
+	position: relative;
+	flex: 0 0 auto;
+	width: 80%;
+	height: 16px;
+	margin-top: 10px;
+	border-radius: 8px;
+	overflow: hidden;
+	background-color: rgba(255, 255, 255, 0.15);
+}
+.crazy-overlay .crazy-bar-fill {
+	height: 100%;
+	background-color: #FFD166;
+	transition: width 0.1s linear;
+}
+.crazy-overlay .crazy-bar-text {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	line-height: 16px;
+	font-size: 11px;
+	font-weight: bold;
+	color: #FFFFFF;
+	text-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+.crazy-overlay .crazy-pp-label {
+	margin-top: 8px;
+	font-size: 13px;
+	color: #DDDDDD;
+}
+.crazy-overlay .crazy-pp {
+	font-size: 32px;
+	font-weight: bold;
+	color: #FFD166;
 }

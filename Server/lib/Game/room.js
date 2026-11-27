@@ -20,7 +20,7 @@ var Cluster = require("cluster");
 var JLog = require('../sub/jjlog');
 var Const = require('../const');
 // 중도 입장 스냅샷에 roundReady/turnStart 재생을 쓰지 않는 규칙 (전용 처리가 있거나 정답이 노출됨)
-var SPEC_REPLAY_SKIP = ["Crossword", "Landgrab", "Flip", "Center", "Sudoku", "Wordcollect", "Picture", "Rhythm", "Rtype"];
+var SPEC_REPLAY_SKIP = ["Crossword", "Landgrab", "Flip", "Center", "Sudoku", "Wordcollect", "Picture", "Rhythm", "Rtype", "Wordgather"];
 var DB, DIC, ROOM, CHAN, Rule, checkSwearWords, censorSwearWords, narrate, publish, Robot, getEventMults, isEventLive, DiscordRelay;
 
 Room.setContext = function(ctx) {
@@ -908,6 +908,11 @@ function Room(room, channel) {
 				// 퇴장자의 아이템 보유량/보너스 누적치도 정리 (게임이 끝날 때까지 키가 쌓이는 것 방지)
 				if (my.game.items) delete my.game.items[client.id];
 				if (my.game.bonusScore) delete my.game.bonusScore[client.id];
+				// 게임 중 참여 대기열에서도 뺀다 (안 빼면 관전으로만 다시 들어와도 같은 id라서 다음 라운드에 참가자로 끌려 들어감)
+				if (my.game.lateQueue) {
+					var lqIndex = my.game.lateQueue.indexOf(client.id);
+					if (lqIndex != -1) my.game.lateQueue.splice(lqIndex, 1);
+				}
 
 				var seqIndex = my.game.seq.indexOf(client.id);
 				if (seqIndex != -1) {
@@ -935,85 +940,47 @@ function Room(room, channel) {
 						}
 						// 남의 턴에 이탈한 경우: 기존 턴 타이머가 그대로 유지되어 남은 인원이 계속 진행됨
 					}
-					// 서바이벌 모드: 중도 퇴장 시 KO 처리 (seq에서 제거하지 않음)
+					// 서바이벌 모드: 중도 퇴장 = KO. 봇처럼 seq에서 뺀다.
+					// (예전에는 id로 남겨 뒀는데, 워커는 방에 들어올 때마다 Client를 새로 만들어서 그 id가 다시 관전으로 들어온 사람이나
+					//  같은 채널의 다른 방에 간 사람을 가리켰음 → 생존자로 순위에 오르고, 플레이 시간 기록이 NaN이 되고, 다른 방 체력까지 건드림)
 					else if (my.opts.survival || (my.gaming && my.rule && my.rule.survival)) {
-						if (_wasAlive === false) {
-							// 이미 KO된 플레이어 퇴장 (heartbeat 타임아웃 등):
-							// turnEnd()가 이미 KO/타이머를 처리했으므로 게임 흐름에 영향 없음
-						} else {
-							// 퇴장하는 플레이어 KO 처리
-							var leavingPlayer = my.game.seq[seqIndex];
-							var pObj = DIC[leavingPlayer] || leavingPlayer;
-							if (pObj && pObj.game) {
-								pObj.game.alive = false;
-								pObj.game.score = 0;
-							}
-
-							// 클라이언트에게 KO 알림
+						// 이미 KO된 사람(시간 초과 직후 등)이면 KO 알림은 다시 보내지 않는다
+						if (_wasAlive !== false) {
 							my.byMaster('survivalKO', {
 								target: client.id,
 								reason: 'leave'
 							}, true);
-
-							// 현재 턴인 경우 다음 턴으로 진행
-							var isTurn = my.game.turn == seqIndex;
-							// 다음 차례가 이미 예약됨: 정답 직후 틈, 또는 봇 일괄 제거(skipLeftTurn)로 차례가 퇴장자에게 넘어온 경우
-							var nextPending = my.game.late && my.game.inTurn;
-							if (isTurn && my.rule.ewq && !nextPending) {
-								clearTimeout(my.game._rrt);
-								my.game.loading = false;
-							}
-
-							// 남은 생존자 체크
-							var aliveCount = 0;
-							var aliveTeams = new Set();
-							var individualCount = 0;
-
-							for (var si in my.game.seq) {
-								var sp = DIC[my.game.seq[si]] || my.game.seq[si];
-								if (sp && sp.game && sp.game.alive) {
-									aliveCount++;
-									var team = sp.robot ? sp.game.team : sp.team;
-									// team이 1~4이면 팀전, 0이거나 undefined/null이면 개인전
-									if (team && team >= 1 && team <= Const.TEAM_MAX) {
-										aliveTeams.add(team);
-									} else {
-										individualCount++;
-									}
-								}
-							}
-
-							// 게임 종료 조건: 팀 + 개인전 합쳐서 1개체만 남을 때
-							var totalEntities = aliveTeams.size + individualCount;
-							var gameOver = totalEntities <= 1;
-							// 마스터는 IPC로 직렬화된 봇/플레이어 사본을 가질 뿐 게임 콜백 실행 권한이 없음
-							// (비서바이벌 분기는 이미 turnEnd를 Cluster.isWorker로 게이팅) — 동일하게 처리
-							if (gameOver) {
-								clearTimeout(my.game.turnTimer);
-								clearTimeout(my.game.robotTimer);
-								clearTimeout(my.game._rrt);
-								if (Cluster.isWorker) {
-									my.game._rrt = setTimeout(function () {
-										my.roundEnd();
-									}, 2000);
-								}
-							} else if (isTurn && !nextPending) {
-								// 다음 턴으로 진행 (이미 예약된 turnNext가 있으면 그게 KO된 퇴장자를 건너뛰므로 다시 예약하지 않는다)
-								clearTimeout(my.game.turnTimer);
-								clearTimeout(my.game.robotTimer);
-								clearTimeout(my.game._rrt);
-								if (Cluster.isWorker) {
-									my.game._rrt = setTimeout(function () {
-										try {
-											my.turnNext();
-										} catch (_e) {
-											JLog.error(`[diag#4] survival turnNext THREW: ${_e && _e.stack || _e}`);
-											throw _e;
-										}
-									}, 2000);
-								}
-							}
 						}
+						// 경험치는 예전처럼 나간 사람도 KO된 상대로 센다 (roundEnd의 humanCount에 더함)
+						my.game.survivalLeftHumans = (my.game.survivalLeftHumans || 0) + 1;
+						var isTurn = my.game.turn == seqIndex;
+						// 정답 직후 틈이면 이미 예약된 turnNext가 다음 차례를 정한다 (spliceSeq가 turn을 다음 사람에게 맞춰 둠).
+						// 턴제가 아닌 모드(비 게임·단어 쌓기)는 차례가 없으므로 turnNext를 부르지 않는다 (부르면 turnStart가 타이머를 또 띄움)
+						var liveTurn = isTurn && my.rule.ewq && !(my.game.late && my.game.inTurn);
+						my.spliceSeq(seqIndex, false);
+						if (!my.opts.survival) {
+							// 단어비·워드스택(늘 서바이벌, 차례 없음): 끝 판정은 규칙이 한다 (점수를 공격 점수로 바꾸고 타이머를 멈춤.
+							// 라운드 시작 전에는 생존 표시가 없어 판정하지 않음 — 공용 판정은 모두 탈락으로 보고 게임을 끝냈음)
+							if (Cluster.isWorker) my.route("checkGameOver");
+						}
+						// 마스터는 IPC로 직렬화된 사본만 가지므로 게임 콜백은 워커에서만 예약한다
+						else if (Const.checkSurvivalStatus(my, DIC).gameOver) {
+							clearTimeout(my.game.turnTimer);
+							clearTimeout(my.game.robotTimer);
+							clearTimeout(my.game._rrt);
+							if (Cluster.isWorker) {
+								my.game._rrt = setTimeout(function () {
+									my.roundEnd();
+								}, 2000);
+							}
+						} else if (liveTurn && Cluster.isWorker) {
+							// 차례 주인이 나감: 남은 타이머를 지우고 2초 뒤 다음 사람에게 넘긴다 (한방 글자였으면 시작 글자로 되돌림)
+							my.game.loading = false;
+							my.skipLeftTurn(seqIndex);
+						}
+					} else if (my.rule.rule === 'Wordgather') {
+						// 단어 모으기: 차례가 없는 협동 모드라 나간 사람만 빼고 남은 사람끼리 계속한다 (아래에서 아무도 없으면 끝냄)
+						my.game.seq.splice(seqIndex, 1);
 					} else {
 						// 비서바이벌 모드: 기존 로직
 						// 중퇴 플레이어의 pending item 정리 (stale _itemTurnActive 방지)
@@ -1055,7 +1022,9 @@ function Room(room, channel) {
 
 				// 코옵 모드는 자체 종료 조건(목표 턴 달성/실패/자기 턴 이탈)만으로 끝나야 하므로
 				// 인원이 줄었다는 이유만으로 강제 종료하지 않는다 (남의 턴 이탈 시 계속 진행).
-				if (my.gaming && !my.rule.coop && my.game.seq.length < 2) my.roundEnd();
+				// 단어 모으기는 혼자 남아도 계속한다.
+				// 크레이지 믹스는 협동 라운드여도 1명만 남으면 바로 끝낸다 (무효 처리)
+				if (my.gaming && (my.crazy || !my.rule.coop) && my.game.seq.length < (my.rule.rule === 'Wordgather' && !my.crazy ? 1 : 2)) my.roundEnd();
 			}
 
 		} else {
@@ -1337,7 +1306,7 @@ function Room(room, channel) {
 	};
 	// 관전자를 경기에 넣는다: seq 맨 끝(팀전이어도 개인 자격), 점수 0부터 (이번 게임에서 나갔던 사람은 보관한 점수로)
 	my.lateJoin = function (client) {
-		var id;
+		var id, returning = false;
 
 		client.cameWhenGaming = false;
 		client.setForm("J");
@@ -1346,13 +1315,15 @@ function Room(room, channel) {
 		if (my.game.leftScores && my.game.leftScores.hasOwnProperty(client.id)) {
 			client.game.score = my.game.leftScores[client.id];
 			delete my.game.leftScores[client.id];
+			returning = true;
 		}
 		// 2인 → 3인: 뒤로가기 아이템 칸이 새로 생김
 		if (my.game.seq.length === 3) {
 			for (id in my.game.items) if (my.game.items[id].reverse === undefined) my.game.items[id].reverse = 0;
 		}
 		if (my.opts.randomturn && my.game.randomTurnOrder) my.addToRandomBag(my.game.seq.length - 1);
-		if (typeof my.game.hum === 'number') my.game.hum++;
+		// 이번 게임에서 나갔다 돌아온 사람은 이미 센 사람이라 다시 올리지 않는다 (나갔다 들어오기를 되풀이해 자음퀴즈 점수를 부풀리는 것 방지)
+		if (typeof my.game.hum === 'number' && !returning) my.game.hum++;
 		my.byMaster('lateJoin', { id: client.id, seq: my.game.seq.map(filterRobot), score: client.game.score }, true);
 	};
 	// 대기열 반영: roundReady 첫머리에서, 다음 라운드가 있을 때만 호출
@@ -1517,6 +1488,48 @@ function Room(room, channel) {
 				my.game.seq = my.game.seq.slice(_startShift).concat(my.game.seq.slice(0, _startShift));
 			}
 		}
+		my.resetGameState();
+		for (i in my.game.seq) {
+			o = DIC[my.game.seq[i]] || my.game.seq[i];
+			if (!o) continue;
+			if (!o.game) continue;
+			my.initGamePlayer(o, now);
+		}
+		// 서바이벌/코옵 모드는 my.round를 강제로 바꾸므로, 게임 종료 후 방 설정에 원래 값을 되돌리기 위해 백업
+		if (my.opts.survival || my.rule.coop) {
+			my.originalRound = my.round;
+		}
+		// 서바이벌 모드는 1라운드만 진행
+		if (my.opts.survival) {
+			my.round = 1;
+			my.game.maxRound = 1;
+		}
+		// 코옵 모드: 라운드 수 입력값을 목표 턴 수로 전환하고 1라운드로 고정
+		if (my.rule.coop) {
+			my.game.coopTarget = my.round;
+			my.round = 1;
+			my.game.maxRound = 1;
+		}
+		my.game.hum = hum;
+		if (my.rule.rule === 'Crazy') {
+			// 크레이지 믹스: 'starting'을 먼저 보낸 뒤 첫 라운드 모드로 바꿔 끼운다 (안내판 10초 뒤 roundReady)
+			my.byMaster('starting', { target: my.id });
+			delete my._avTeam;
+			delete my._teams;
+			my.crazyBegin();
+			return;
+		}
+		my.getTitle().then(function (title) {
+			my.game.title = title;
+			my.export(null, null, true);  // spec=true로 점수 정보 포함 (서바이벌 HP 등)
+			setTimeout(my.roundReady, 2000);
+		});
+		my.byMaster('starting', { target: my.id });
+		delete my._avTeam;
+		delete my._teams;
+	};
+	// 게임 상태 중 규칙(opts)에 딸린 부분 초기화: 게임을 시작할 때, 그리고 크레이지 믹스가 라운드 모드를 바꿔 끼울 때
+	my.resetGameState = function () {
 		my.game.turn = 0;
 
 		my.game.mission = null;
@@ -1545,7 +1558,9 @@ function Room(room, channel) {
 			my.opts.return = false;
 		}
 		// 게임 중 참여 ↔ 쿵쿵따 체인지·서바이벌 상호 배제 (인원이 바뀌면 교대 주기와 생존 판정이 깨짐)
-		if (my.opts.latejoin && (my.opts.change || my.opts.survival)) {
+		// 카오스는 방 설정 창이 이미 막는 조합 (중도 참여자는 진행 중인 카오스 상태를 모름) — 서버도 같게.
+		// 솎솎 사과 모드는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음 (예전에는 대기열로 받았다가 판이 끝날 때 0점으로 결과에 끼워 넣었음)
+		if (my.opts.latejoin && (my.opts.change || my.opts.survival || my.opts.chaos || my.opts.apple)) {
 			my.opts.latejoin = false;
 		}
 		// 게임 중 참여 상태: 대기열(id만 저장)과 "라운드가 끝나 다음 라운드 준비 전" 여부
@@ -1580,40 +1595,11 @@ function Room(room, channel) {
 			// 셔플
 			my.game.randomTurnOrder = shuffle(my.game.randomTurnOrder);
 		}
-		for (i in my.game.seq) {
-			o = DIC[my.game.seq[i]] || my.game.seq[i];
-			if (!o) continue;
-			if (!o.game) continue;
-			my.initGamePlayer(o, now);
-		}
-		// 서바이벌/코옵 모드는 my.round를 강제로 바꾸므로, 게임 종료 후 방 설정에 원래 값을 되돌리기 위해 백업
-		if (my.opts.survival || my.rule.coop) {
-			my.originalRound = my.round;
-		}
-		// 서바이벌 모드는 1라운드만 진행
-		if (my.opts.survival) {
-			my.round = 1;
-			my.game.maxRound = 1;
-		}
-		// 코옵 모드: 라운드 수 입력값을 목표 턴 수로 전환하고 1라운드로 고정
-		if (my.rule.coop) {
-			my.game.coopTarget = my.round;
-			my.round = 1;
-			my.game.maxRound = 1;
-		}
-		my.game.hum = hum;
-		my.getTitle().then(function (title) {
-			my.game.title = title;
-			my.export(null, null, true);  // spec=true로 점수 정보 포함 (서바이벌 HP 등)
-			setTimeout(my.roundReady, 2000);
-		});
-		my.byMaster('starting', { target: my.id });
-		delete my._avTeam;
-		delete my._teams;
 	};
 	my.roundReady = function () {
 		clearTimeout(my.game._rrt);
 		if (!my.gaming) return;
+		if (my.crazyPaused()) return;
 
 		// 게임 중 참여: 새 라운드가 시작되면 즉시 참여 구간으로 돌아가고, 다음 라운드가 있으면 대기열을 반영한다
 		// (규칙 roundReady가 round++ 하기 전이므로 round < my.round면 다음 라운드가 있음. 카오스 재배치보다 먼저)
@@ -1790,10 +1776,10 @@ function Room(room, channel) {
 		if (target.profile) return target.profile.title || target.profile.name || '?';
 		return (typeof target === 'string') ? target : '?';
 	};
-	my.sendRoundEndNotification = function (round) {
+	my.sendRoundEndNotification = function (round, total) {
 		if (!my.game.chainLog || my.game.chainLog.length === 0) return;
 		var r = round || my.game.round || 0;
-		var totalRounds = my.round || 0;
+		var totalRounds = total || my.round || 0; // 크레이지 믹스는 크레이지 라운드 번호·수를 넘김
 		var logCopy = my.game.chainLog.slice();
 		if (Cluster.isMaster) {
 			DiscordRelay("round-end", { room: my.id, chainLog: logCopy, round: r, totalRounds: totalRounds });
@@ -1837,11 +1823,13 @@ function Room(room, channel) {
 			process.send({ type: "quiz-round-end", room: my.id, data: data });
 		}
 	};
-	// 이구동성: 질문·선택지와 누가 어느 쪽을 골랐는지 (봇은 들어올 수 없으므로 DIC만 본다)
-	my.sendUnisonRoundEnd = function (question, choices, picks, sides, tie) {
+	// 이구동성: 질문·선택지와 누가 어느 쪽을 골랐는지 (seq에 사람은 id, 봇은 객체로 들어 있음)
+	my.sendUnisonRoundEnd = function (question, choices, picks, sides, tie, alone) {
 		var groups = choices.map(function () { return []; }), none = [];
-		(my.game.seq || []).forEach(function (id) {
-			var name = my.getPlayerName(DIC[id]);
+		(my.game.seq || []).forEach(function (item) {
+			var o = (typeof item === 'string') ? DIC[item] : item;
+			var id = (typeof item === 'string') ? item : (item && item.id);
+			var name = my.getPlayerName(o) + ((o && o.robot) ? "(봇)" : "");
 			if (picks[id]) groups[picks[id] - 1].push(name);
 			else none.push(name);
 		});
@@ -1851,6 +1839,7 @@ function Room(room, channel) {
 			groups: groups,
 			none: none,
 			tie: tie,
+			alone: alone,
 			sides: sides,
 			minority: !!my.opts.minority,
 			round: my.game.round || 0,
@@ -1907,35 +1896,15 @@ function Room(room, channel) {
 			}
 		});
 	}
-	my.roundEnd = function (data) {
-		if (my._roundEnding) return;
-		if (!my.gaming) return;
-		my._roundEnding = true;
-
-		var i, o, rw;
+	// 결과 목록과 순위: 게임 끝(roundEnd)과 크레이지 믹스 라운드 정산(crazyAccount)이 같이 쓴다
+	my.buildRoundResult = function () {
+		var i, o;
 		var res = [];
-		var users = {};
-		var rl;
 		var pv = -1;
-		var suv = [];
 		var teams = [null]; for (i = 1; i <= Const.TEAM_MAX; i++) teams.push([]);
 		var sumScore = 0;
-		var now = (new Date()).getTime();
+		var userRankMap = {};
 
-		my.interrupt();
-		for (i in my.players) {
-			o = DIC[my.players[i]];
-			if (!o) continue;
-			if (o.cameWhenGaming) {
-				o.cameWhenGaming = false;
-				if (o.form == "O") {
-					o.sendError(428);
-					o.leave();
-					continue;
-				}
-				o.setForm("J");
-			}
-		}
 		for (i in my.game.seq) {
 			o = DIC[my.game.seq[i]] || my.game.seq[i];
 			if (!o) continue;
@@ -1958,6 +1927,8 @@ function Room(room, channel) {
 			if (!o) continue;
 			if (!o.robot) humanCount++;
 		}
+		// 서바이벌에서 나간 사람은 seq에서 빠지지만, 경험치는 예전처럼 KO된 상대로 보고 센다
+		humanCount += my.game.survivalLeftHumans || 0;
 
 		// 2. Build Result List (Including Bots)
 		for (i in my.game.seq) {
@@ -1986,7 +1957,9 @@ function Room(room, channel) {
 				dim: (actualTeam && Array.isArray(teams[actualTeam]) && teams[actualTeam].length === 2) ? teams[actualTeam][0] : 1,
 				robot: o.robot,
 				team: actualTeam,
-				alive: o.game.alive
+				alive: o.game.alive,
+				// 서바이벌 결과창 "공격: n": 서바이벌 옵션은 준 데미지 합, 항상 서바이벌 모드(단어비·워드스택)는 공격 점수
+				attack: my.opts.survival ? (o.game.survivalDamageDealt || 0) : my.rule.survival ? (o.game.attackScore || 0) : undefined
 			});
 		}
 
@@ -2017,11 +1990,6 @@ function Room(room, channel) {
 			if (tA != tB) return tB - tA;
 			return bScore - aScore;
 		});
-		rl = res.length;
-
-
-		var currentHumanRank = 0;
-		var userRankMap = {};
 
 		for (i in res) {
 
@@ -2034,48 +2002,69 @@ function Room(room, channel) {
 			pv = key;
 		}
 
+		var humanRes = res.filter(function (r) { return !r.robot; });
+		var h_pv = -1;
+		for (i in humanRes) {
+			// Fix: i가 0일 때 humanRes[-1] 접근 방지
+			var h_key = survivalGroupKey(humanRes[i]) + humanRes[i].score;
+			if (Number(i) > 0 && h_pv == h_key) {
+				humanRes[i].humanRank = humanRes[Number(i) - 1].humanRank;
+			} else {
+				humanRes[i].humanRank = Number(i);
+			}
+			h_pv = h_key;
+			userRankMap[humanRes[i].id] = humanRes[i].humanRank;
+		}
+		return { res: res, humanCount: humanCount, sumScore: sumScore, userRankMap: userRankMap };
+	};
+	my.roundEnd = function (data) {
+		// 게임은 워커에서만 돈다. master의 방은 IPC로 받은 사본이라 차례 목록이 늦게 맞춰질 수 있다
+		// (예: 게임 중 참여 직후). 그 사본으로 판을 끝내면 가짜 결과창·낡은 사본 저장·이벤트 중복 집계가 생긴다
+		if (Cluster.isMaster) return;
+		if (my._roundEnding) return;
+		if (!my.gaming) return;
+		// 크레이지 믹스: 남은 라운드가 있고 2명 이상이면 게임을 끝내지 않고 다음 라운드로 넘긴다.
+		// 아니면(마지막 라운드·인원 부족) 이번 라운드를 정산하고 원래 설정으로 되돌린 뒤 아래에서 PP 순위로 게임을 끝낸다
+		if (my.crazy) {
+			if (my.game.seq && my.game.seq.length >= 2 && my.crazy.index + 1 < my.crazy.total) {
+				if (my.crazy.phase === 'play') my.crazySegmentEnd(data);
+				return;
+			}
+			data = my.crazyFinish(data);
+		}
+		my._roundEnding = true;
 
-		// 코옵 모드: 개별 기본 보상(아이템효과 적용 전)을 풀링해서 턴 수 비율로 재분배
-		var coopRewardMap = null;
-		if (my.rule.coop) {
-			coopRewardMap = {};
-			// 봇의 존재가 보상 곡선에 영향을 주지 않도록, 인원수(all)와 총점(ss) 모두 사람 기준으로만 계산한다.
-			// "실인간 1명" 솔로 페널티는 getRewards 내부의 all<2 컷이 아니라 아래에서 실인간 수 기준으로 직접 적용한다.
-			var coopFormulaAll = Math.max(2, humanCount);
-			var coopHumanSumScore = 0;
-			for (i in res) {
-				if (!res[i].robot) coopHumanSumScore += res[i].score;
-			}
-			var coopActive = [];
-			for (i in res) {
-				if (res[i].robot) continue;
-				var co = DIC[res[i].id];
-				if (!co || !co.game) continue;
-				var crw = getRewards(my.mode, res[i].score / res[i].dim, co.game.bonus, 1, coopFormulaAll, coopHumanSumScore, my.opts);
-				var centry = { rw: crw, turns: co.game.coopTurns || 0 };
-				coopRewardMap[co.id] = centry;
-				coopActive.push(centry);
-			}
-			var coopPoolScore = 0, coopPoolMoney = 0, coopTurnDenom = 0;
-			for (i in coopActive) {
-				coopPoolScore += coopActive[i].rw.score;
-				coopPoolMoney += coopActive[i].rw.money;
-				coopTurnDenom += coopActive[i].turns;
-			}
-			var coopPoolScorePreSolo = coopPoolScore; // 1주년 별가루 기준값용 (혼자 감산 전)
-			if (coopActive.length === 1) {
-				coopPoolScore *= 0.05;
-				coopPoolMoney *= 0.5;
-			}
-			var coopSuccessMult = (data && data.coopSuccess) ? 1 : 0.1;
-			for (i in coopActive) {
-				var coopShare = coopTurnDenom > 0 ? coopActive[i].turns / coopTurnDenom : 0;
-				coopActive[i].rw.score = Math.round(coopPoolScore * coopShare * coopSuccessMult);
-				coopActive[i].rw.money = Math.round(coopPoolMoney * coopShare * coopSuccessMult);
-				coopActive[i].rw.annivBase = coopPoolScorePreSolo * coopShare * coopSuccessMult;
-				coopActive[i].rw.together = coopActive.length >= 2;
+		var i, o, rw;
+		var res;
+		var users = {};
+		var suv = [];
+		var sumScore;
+		var now = (new Date()).getTime();
+
+		my.interrupt();
+		for (i in my.players) {
+			o = DIC[my.players[i]];
+			if (!o) continue;
+			if (o.cameWhenGaming) {
+				o.cameWhenGaming = false;
+				if (o.form == "O") {
+					o.sendError(428);
+					o.leave();
+					continue;
+				}
+				o.setForm("J");
 			}
 		}
+		var built = my.buildRoundResult();
+		var humanCount = built.humanCount;
+		var userRankMap = built.userRankMap;
+		res = built.res;
+		sumScore = built.sumScore;
+		if (my.crazy) my.crazyRestoreScores(); // 순위·결과창은 위 res(PP 합)로, 카드 점수는 그대로
+
+
+		// 코옵 모드: 개별 기본 보상(아이템효과 적용 전)을 풀링해서 턴 수 비율로 재분배
+		var coopRewardMap = my.rule.coop ? getCoopRewards(my, res, humanCount, data && data.coopSuccess) : null;
 
 		// 달가루 모으기: 봇을 뺀 사람(손님 포함) 플레이어가 2명 이상 참여 시, 손님을 제외한 점수 합을 서버 전역 달가루 카운터에 누적
 		if (my.rule.rule === 'Wordcollect') {
@@ -2100,26 +2089,12 @@ function Room(room, channel) {
 		}
 
 		// 1주년 이벤트 1(파티): 게임이 끝날 때 방에 남아 있는 사람(봇 제외, 손님 포함)만 센다.
-		// 서바이벌에서 나간 사람은 KO로 seq에 남아 humanCount에 들어가므로 따로 센다.
-		// (경험치는 서바이벌 퇴장자를 KO된 상대로 보고 humanCount 그대로 계산 — 기존 동작)
+		// 서바이벌에서 나간 사람은 humanCount에는 KO된 상대로 더해 세므로(survivalLeftHumans) 파티 인원은 따로 센다.
 		var annivCount = 0;
+		var xmasLightSum = 0; // 성탄 이벤트: 이번 판에 모두가 단 빛 (아래 반복이 끝난 뒤 서버 전체 합에 한 번에 더함)
 		for (i in my.game.seq) {
 			o = my.game.seq[i];
 			if (typeof o === 'string' && DIC[o] && my.players.indexOf(o) !== -1) annivCount++;
-		}
-
-		var humanRes = res.filter(function (r) { return !r.robot; });
-		var h_pv = -1;
-		for (i in humanRes) {
-			// Fix: i가 0일 때 humanRes[-1] 접근 방지
-			var h_key = survivalGroupKey(humanRes[i]) + humanRes[i].score;
-			if (Number(i) > 0 && h_pv == h_key) {
-				humanRes[i].humanRank = humanRes[Number(i) - 1].humanRank;
-			} else {
-				humanRes[i].humanRank = Number(i);
-			}
-			h_pv = h_key;
-			userRankMap[humanRes[i].id] = humanRes[i].humanRank;
 		}
 
 		for (i in res) {
@@ -2146,41 +2121,25 @@ function Room(room, channel) {
 				noReward = true;
 			} else if (coopRewardMap) {
 				rw = coopRewardMap[o.id] ? coopRewardMap[o.id].rw : { score: 0, money: 0, _score: 0, _money: 0, _blog: [] };
+			} else if (my.crazy) {
+				// 크레이지 믹스: 라운드마다 쌓은 원 경험치·원 핑 합계 (모드별 보정은 라운드마다 이미 넣음)
+				rw = my.crazyReward(o, humanCount);
 			} else {
 				rw = getRewards(my.mode, res[i].score / res[i].dim, o.game.bonus, myHumanRank, humanCount, sumScore, my.opts);
 			}
 
 			rw.playTime = now - o.playAt;
 			if (!noReward) o.applyEquipOptions(rw); // 착용 아이템 보너스 적용 (무행동 시 미적용)
-			if (my.opts.unknown) {
-				if (rw.score > 100) rw.score = 100;
-				if (rw.money > 10) rw.money = 10;
-			}
-			// 바보 모드: 보상 항상 0 (착용 아이템 보너스 포함)
-			if (Const.GAME_TYPE[my.mode] === 'XBB') {
-				rw.score = 0;
-				rw.money = 0;
-			}
-			// 슉슉/양말대전: 보드가 고갈되지 않아 누적 점수가 무제한으로 커질 수 있어 라운드당 소프트 트랜지션을 둔다
-			// 참고: 클로드가 양말대전이라 한건 사실 솎솎(sock)이다
-			if (['KSK', 'ESK', 'KSS', 'ESS', 'JSS'].indexOf(Const.GAME_TYPE[my.mode]) !== -1) rw.score = softTransition(rw.score);
-			// 스피드퀴즈: 2만 부근에 소프트 상한
-			if (['KQZ', 'EQZ'].indexOf(Const.GAME_TYPE[my.mode]) !== -1) rw.score = softTransition(rw.score, QUIZ_SOFT_CAP);
-			if (my.opts.stop) rw.score = Math.round(rw.score * 0.4);
-			// 카오스 플러스: 인플레이션으로 부푼 점수 보정 (최종 보상 경험치·핑 0.6배)
-			if (my.opts.chaosplus) {
-				rw.score = Math.round(rw.score * Const.CHAOS_PLUS_REWARD_MUL);
-				rw.money = Math.round(rw.money * Const.CHAOS_PLUS_REWARD_MUL);
-			}
-			if (my.opts.big) {
-				rw.score = Math.round(rw.score / 2);
-				rw.money = Math.round(rw.money / 2);
-			}
+			applyModeCaps(my, rw);
 			// 1주년 이벤트: 2-1 이 모드 색의 별가루 지급(아이템 효과·혼자 감산 전 경험치 기준), 1 파티 최고 인원 기록.
 			// 손님과, 게임 중에 나간 사람(서바이벌 KO로 seq에 남은 경우)은 받지 않는다.
 			if (!o.guest && my.players.indexOf(o.id) !== -1 && isEventLive && isEventLive(Const.ANNIV.EVENT_ID)) {
 				giveAnnivStars(my, o, noReward ? 0 : rw.annivBase, rw.together);
 				recordAnnivParty(o, annivCount);
+			}
+			// 성탄 이벤트: 트리에 다는 빛 (받는 사람 조건은 1주년 별가루와 같음)
+			if (!o.guest && my.players.indexOf(o.id) !== -1 && isEventLive && isEventLive(Const.XMAS.EVENT_ID)) {
+				xmasLightSum += giveXmasLight(my, o, noReward ? 0 : rw.annivBase, rw.together);
 			}
 			var _em = getEventMults();
 			if (rw.together) {
@@ -2212,6 +2171,11 @@ function Room(room, channel) {
 			users[o.id] = o.getData();
 
 			suv.push(withTimeout(o.flush(true), 5000, { id: o.id, prev: 0 }));
+		}
+		if (xmasLightSum > 0) {
+			DB.shared_collecting.direct("UPDATE shared_collecting SET amount = amount + $1 WHERE id = $2", [xmasLightSum, Const.XMAS.COUNTER_ID], function (err) {
+				if (err) JLog.error("[XMAS] counter " + err);
+			});
 		}
 		// 봇 결과 참조 캡처 (비동기 콜백 안에서 사용)
 		var botResults = [];
@@ -2322,6 +2286,7 @@ function Room(room, channel) {
 			my.round = my.originalRound;
 			delete my.originalRound;
 		}
+		delete my.crazy; // 크레이지 믹스: 원래 설정은 crazyFinish에서 이미 되돌렸음
 		my.gaming = false;
 		my.checkJamsu();
 		my.export();
@@ -2382,6 +2347,287 @@ function Room(room, channel) {
 		delete my.game.reversed;
 		delete my.game.linkOverride;
 		my.setAutoDelete();
+	};
+	// ========== 크레이지 믹스 (XCT·XCM·XCB, CRAZY_MIX_PLAN.md) ==========
+	// 게임 중에는 mode/rule/opts/time/round를 라운드 모드 값으로 바꿔 끼우고(crazyNext), 모드 규칙이 게임을 끝내려고 부르는
+	// roundEnd를 가로채 다음 라운드로 넘긴다(crazySegmentEnd). 마지막에는 원래 설정으로 되돌려(crazyFinish) roundEnd가 PP 순위로 끝낸다.
+	// phase: 'play' 라운드 진행 중 / 'end' 라운드가 끝나 자기 PP를 보여 주는 중 / 'intro' 다음 라운드 안내판
+	my.crazyPaused = function () {
+		return !!(my.crazy && my.crazy.phase !== 'play');
+	};
+	my.crazyBegin = function () {
+		var hasBots = my.game.seq.some(function (o) { return o && typeof o === 'object' && o.robot; });
+
+		my.crazy = {
+			base: { mode: my.mode, rule: my.rule, opts: my.opts, time: my.time, round: my.round },
+			key: Const.GAME_TYPE[my.mode],
+			total: my.round,
+			index: -1,
+			cands: Rule.Crazy.candidates(my.rule.crazy, !!my.opts.koreanonly, hasBots, my.time),
+			bag: { bag: [], last: null },
+			// id → { pp, expT, expS, monT, monS, anniv }. T: 2명 이상이 한 라운드, S: 혼자 감산이 이미 걸린 라운드
+			totals: {},
+			phase: 'intro',
+			token: 0
+		};
+		my.crazyNext();
+	};
+	// 다음 라운드 모드를 뽑아 바꿔 끼우고 안내판을 띄운다
+	my.crazyNext = function () {
+		var C = my.crazy;
+		var key, rule, codes, topic, i, o;
+
+		my.interrupt(); // 라운드 끝 표시 중에 예약된 타이머(퇴장 처리의 turnNext 등)는 my.game을 바꾸기 전에 지움
+		C.index++;
+		key = Rule.Crazy.drawMode(C.bag, C.cands, null, C.total - C.index - 1); // 마지막 인자: 이번 뒤에 남은 라운드 수
+		rule = Const.RULE[key];
+		codes = Rule.Crazy.pickRules(key);
+		topic = Rule.Crazy.pickTopic(key);
+		C.codes = codes;
+		my.mode = Const.GAME_TYPE.indexOf(key);
+		my.rule = rule;
+		my.opts = Rule.Crazy.buildOpts(codes, topic);
+		// 로비 목록·방 머리줄이 크레이지 믹스로 보이게 (클라이언트 getOptions)
+		my.opts.crazy = { key: C.key, index: C.index, total: C.total };
+		my.round = Rule.Crazy.innerRound(key);
+		my.time = C.base.time * rule.time;
+		// 게임 상태를 새로 만든다: 앞 모드의 값(예: 쿵쿵따 wordLength)이 다음 모드로 새지 않게. 차례·봇·사람 수만 넘긴다
+		my.game = { late: true, round: 0, turn: 0, seq: my.game.seq, robots: my.game.robots, hum: my.game.hum };
+		// 협동 릴레이(K4R·CRL): 일반 방은 라운드 수 설정이 목표 문제 수인데, 크레이지 믹스는 정해 둔 수로 (라운드는 1)
+		if (rule.coop) my.game.coopTarget = Rule.Crazy.coopTarget(my.game.seq.length);
+		my.resetGameState();
+		for (i in my.game.seq) {
+			o = DIC[my.game.seq[i]] || my.game.seq[i];
+			if (o && o.game) my.crazyResetPlayer(o);
+		}
+		// 클래식 묶음: 앞 라운드에서 시간 초과된 사람이 첫 차례 (나갔으면 맨 앞부터). 미니·보드는 차례가 없어 그대로
+		if (C.base.rule.crazy === 'classic' && C.timedOut && (i = my.game.seq.indexOf(C.timedOut)) !== -1) my.game.turn = i;
+		C.timedOut = null;
+		// 그림퀴즈 1라운드 술래: 지금까지 PP 합 1등 (picture.js, 2라운드부터는 앞 라운드에서 맞힌 사람 중 무작위)
+		C.drawer = rule.rule === 'Picture' ? my.crazyLeader() : null;
+		my.crazyIntro();
+	};
+	// 라운드마다 플레이어 상태를 비운다 (initGamePlayer와 같되, 글자 조각 wpc와 분당 아이템 효과용 시작 시각 playAt은 게임 끝까지 남김)
+	my.crazyResetPlayer = function (o) {
+		var wpc = o.game.wpc || [];
+		var team = o.game.team;
+		var k, itemObj;
+
+		for (k in o.game) delete o.game[k];
+		if (team !== undefined) o.game.team = team;
+		o.game.score = 0;
+		o.game.bonus = 0;
+		o.game.survivalKOOrder = 0;
+		o.game.survivalDamageDealt = 0;
+		o.game.coopTurns = 0;
+		o.game.item = [];
+		o.game.wpc = wpc;
+		o.game.straightStreak = 0;
+		itemObj = { skip: 0, pass: 0, random: 0 };
+		if (my.game.seq.length > 2) itemObj.reverse = 0;
+		if (my.rule.rule === 'Classic') itemObj.linkChange = 0;
+		my.game.items[o.id] = itemObj;
+		my.game.bonusScore[o.id] = 0;
+	};
+	// 지금까지 PP 합이 가장 높은 사람 (봇 제외, 동률이면 무작위)
+	my.crazyLeader = function () {
+		var best = -1, list = [];
+		var i, id, pp;
+
+		for (i in my.game.seq) {
+			id = my.game.seq[i];
+			if (typeof id !== 'string') continue;
+			pp = (my.crazy.totals[id] || {}).pp || 0;
+			if (pp > best) {
+				best = pp;
+				list = [id];
+			} else if (pp === best) list.push(id);
+		}
+		return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+	};
+	// 안내판 내용 (ms = 남은 시간: 안내판 도중에 들어온 관전자용)
+	my.crazyIntroData = function () {
+		var C = my.crazy;
+
+		return {
+			index: C.index,
+			total: C.total,
+			key: C.key,
+			mode: my.mode,
+			rules: C.codes.map(function (c) { return Const.OPTIONS[c].name; }),
+			injpick: my.opts.injpick,
+			quizpick: my.opts.quizpick,
+			drawer: C.drawer,
+			// 이 모드 안 라운드 수 (퀴즈류 5문제 등, crazyNext가 innerRound로 넣음). 협동 릴레이는 목표 문제 수
+			questions: my.rule.coop ? my.game.coopTarget : my.round,
+			kind: Rule.Crazy.kind(Const.GAME_TYPE[my.mode]), // 'survival' 서바이벌 게임 / 'coop' 협동 게임
+			ms: Math.max(0, (C.introEnd || 0) - Date.now()),
+			introMs: Const.CRAZY.INTRO_MS // 막대 전체 길이 (도중에 들어온 관전자는 ms만큼 남은 막대부터)
+		};
+	};
+	// 안내판 10초 동안 다음 모드를 준비(getTitle)하고, 둘 다 끝나면 라운드를 시작한다
+	my.crazyIntro = function () {
+		var C = my.crazy;
+		var token = ++C.token;
+		var titleReady = false, timeUp = false;
+
+		function alive() {
+			return my.gaming && my.crazy === C && C.token === token && !C.finished;
+		}
+		function go() {
+			if (!titleReady || !timeUp || !alive()) return;
+			C.phase = 'play';
+			my.roundReady();
+		}
+		C.phase = 'intro';
+		C.introEnd = Date.now() + Const.CRAZY.INTRO_MS;
+		my.export(null, null, true);
+		my.byMaster('crazyIntro', my.crazyIntroData(), true);
+		C.timer = setTimeout(function () {
+			timeUp = true;
+			go();
+		}, Const.CRAZY.INTRO_MS);
+		my.getTitle().then(function (title) {
+			if (!alive()) return;
+			my.game.title = title;
+			my.export(null, null, true);
+			titleReady = true;
+			go();
+		});
+	};
+	// 라운드 끝 (남은 라운드가 있을 때): 정산하고 각자에게 자기 PP만 보낸 뒤, 잠시 후 다음 라운드 안내판.
+	// data = 모드 규칙이 roundEnd에 넘긴 값 (협동 모드의 coopSuccess)
+	my.crazySegmentEnd = function (data) {
+		var C = my.crazy;
+		var token = ++C.token;
+		var success = !!(data && data.coopSuccess);
+		var pp, none, i, id;
+
+		my.interrupt();
+		C.phase = 'end';
+		my.game.late = true; // 다음 라운드 전까지 입력은 채팅으로
+		pp = my.crazyAccount(data);
+		none = !Object.keys(pp).length;
+		my.sendRoundEndNotification(C.index + 1, C.total);
+		for (i in my.game.seq) {
+			id = my.game.seq[i];
+			if (typeof id !== 'string' || !DIC[id]) continue;
+			DIC[id].send('crazyRoundEnd', { index: C.index, total: C.total, pp: pp[id] || 0, none: none, coopSuccess: success });
+		}
+		C.timer = setTimeout(function () {
+			if (!my.gaming || my.crazy !== C || C.token !== token || C.finished) return;
+			my.crazyNext();
+		}, Const.CRAZY.END_MS);
+	};
+	// 이번 라운드 정산: 사람마다 원 경험치·원 핑을 쌓고 PP를 나눠 준다. 돌려주는 값 = { id: 이번 라운드 PP }
+	// data = 모드 규칙이 roundEnd에 넘긴 값 (협동 모드의 coopSuccess)
+	my.crazyAccount = function (data) {
+		var C = my.crazy;
+		var type = Const.GAME_TYPE[my.mode];
+		var built = my.buildRoundResult();
+		var res = built.res;
+		var coop = Rule.Crazy.kind(type) === 'coop';
+		// 협동 릴레이(K4R·CRL)의 원 경험치: 일반 게임처럼 모아서 턴 수 비율로 나눔 (못 채우면 0.1배)
+		var coopRw = my.rule.coop ? getCoopRewards(my, res, built.humanCount, data && data.coopSuccess) : null;
+		var bases = {};
+		var i, r, o, rw, vrw, t, pp, id;
+
+		for (i in res) {
+			r = res[i];
+			o = DIC[r.id] || my.game.seq.find(function (p) { return p && typeof p === 'object' && p.id === r.id; });
+			if (!o || !o.game) continue;
+			t = C.totals[r.id] || (C.totals[r.id] = { pp: 0, expT: 0, expS: 0, monT: 0, monS: 0, anniv: 0 });
+			if (coop) {
+				// 협동 게임 PP 기준값: 이번 라운드에 낸 점수(기여분). 봇도 같은 기준
+				bases[r.id] = Math.max(0, r.score || 0);
+			} else if (type === 'XBB') {
+				// 바보 모드 PP 기준값: ln(이번 라운드 점수 + 100) (사용자 요청 2026-11-28). 점수 -99 이하는 0. 경험치는 원래대로 없음
+				bases[r.id] = Math.log(Math.max(1, r.score / r.dim + 100));
+			} else {
+				// PP 기준값: 봇과 똑같이 견주도록 전체 참가자(봇 포함) 순위·인원으로 계산한 원 경험치 (봇이 없으면 실제 원 경험치와 같음)
+				vrw = getRewards(my.mode, r.score / r.dim, o.game.bonus || 0, r.rank, res.length, built.sumScore, my.opts);
+				applyModeCaps(my, vrw);
+				bases[r.id] = vrw.score;
+			}
+			if (r.robot) continue;
+			// 사람이 실제로 쌓는 원 경험치·원 핑: 일반 게임처럼 사람끼리의 순위·인원 (아이템 효과는 게임 끝에 합계로 한 번)
+			if (coopRw) rw = coopRw[r.id] ? coopRw[r.id].rw : { score: 0, money: 0 };
+			else rw = getRewards(my.mode, r.score / r.dim, o.game.bonus, built.userRankMap[r.id], built.humanCount, built.sumScore, my.opts);
+			t.anniv += eventBaseExp(my, type, rw.annivBase || 0);
+			applyModeCaps(my, rw);
+			if (rw.together) {
+				t.expT += rw.score;
+				t.monT += rw.money;
+			} else {
+				t.expS += rw.score;
+				t.monS += rw.money;
+			}
+		}
+		pp = Rule.Crazy.calcPP(bases);
+		for (id in pp) C.totals[id].pp += pp[id];
+		return pp;
+	};
+	// 게임 끝 (마지막 라운드가 끝났거나 1명만 남음): 진행 중인 라운드를 정산하고 원래 설정으로 되돌린다.
+	// 점수 칸에 PP 합을 넣어 roundEnd의 기존 순위 계산이 PP 순위가 되게 한다. 돌려주는 값은 결과창용 data
+	// data = 모드 규칙이 roundEnd에 넘긴 값 (협동 모드의 coopSuccess: 마지막 라운드를 성공했으면 결과창에도 "성공!")
+	my.crazyFinish = function (data) {
+		var C = my.crazy;
+		var out = { crazy: {} };
+		var i, o, t;
+
+		clearTimeout(C.timer);
+		C.token++;
+		C.finished = true;
+		C.void = !(my.game.seq && my.game.seq.length >= 2);
+		if (C.phase === 'play') {
+			my.interrupt();
+			my.crazyAccount(data);
+			my.sendRoundEndNotification(C.index + 1, C.total);
+			if (data && data.coopSuccess) out.coopSuccess = true;
+		}
+		my.game.chainLog = [];          // 디스코드 라운드 로그는 위에서 크레이지 라운드 번호로 보냈음
+		my.game.survivalLeftHumans = 0; // 최종 인원은 지금 남은 사람으로 (단어비·워드스택 라운드에서 나간 사람을 세지 않게)
+		my.mode = C.base.mode;
+		my.rule = C.base.rule;
+		my.opts = C.base.opts;
+		my.time = C.base.time;
+		my.round = C.base.round;
+		C.lastScore = {}; // 카드에 보이던 마지막 라운드 점수 (순위를 낸 뒤 crazyRestoreScores가 되돌림)
+		for (i in my.game.seq) {
+			o = DIC[my.game.seq[i]] || my.game.seq[i];
+			if (!o || !o.game) continue;
+			t = C.totals[o.id];
+			C.lastScore[o.id] = o.game.score;
+			o.game.score = t ? t.pp : 0;
+			o.game.bonus = 0;
+			o.game.alive = true;
+		}
+		out.crazy.void = C.void;
+		return out;
+	};
+	// 게임 끝 순위(결과창 PP)를 낸 뒤 점수 칸을 마지막 라운드 점수로 되돌림: 결과와 함께 가는 사람·봇 정보(getData)에
+	// PP 합이 실려 게임 화면 카드 점수가 PP로 바뀌던 것 (어느 정보로 다시 그리느냐에 따라 바뀌기도 안 바뀌기도 했음)
+	my.crazyRestoreScores = function () {
+		var last = my.crazy.lastScore || {};
+		var i, o;
+
+		for (i in my.game.seq) {
+			o = DIC[my.game.seq[i]] || my.game.seq[i];
+			if (o && o.game && last.hasOwnProperty(o.id)) o.game.score = last[o.id];
+		}
+	};
+	// 게임 끝 보상 (아이템 효과 전): 라운드마다 쌓은 원 경험치·원 핑의 합.
+	// 무효(1명만 남아 끝남)면 혼자 감산(경험치 ×0.05, 핑 ×0.5)을 아직 안 걸린 라운드 몫에만 한 번 건다
+	my.crazyReward = function (o, humanCount) {
+		var C = my.crazy;
+		var t = C.totals[o.id] || { expT: 0, expS: 0, monT: 0, monS: 0, anniv: 0 };
+		var rw = C.void
+			? { score: t.expT * 0.05 + t.expS, money: t.monT * 0.5 + t.monS }
+			: { score: t.expT + t.expS, money: t.monT + t.monS };
+
+		rw.annivBase = t.anniv;
+		if (!C.void && humanCount >= 2) rw.together = true;
+		return rw;
 	};
 	my.byMaster = function (type, data, nob) {
 		// 중도 입장 관전자에게 현재 라운드/차례 정보를 다시 보여주기 위해 마지막 페이로드를 보관
@@ -2453,6 +2699,9 @@ function Room(room, channel) {
 						obj.roundTime = Math.max(0, my.game.roundTime - ((new Date()).getTime() - my.game.roundAt));
 					}
 				}
+			} else if (my.rule.rule == "Wordgather") {
+				var wgState = Rule.Wordgather.getSpecState.call(my);
+				if (wgState) obj.wordgather = wgState;
 			}
 			if (my.rule.rule == "Rhythm" && my.game.chart) {
 				obj.round = my.game.round;
@@ -2492,6 +2741,8 @@ function Room(room, channel) {
 			if (my.opts.item && my.game.pendingItems) {
 				obj.pendingItems = my.game.pendingItems;
 			}
+			// 크레이지 믹스: 안내판 도중에 들어온 관전자도 남은 시간만큼 안내판을 보게
+			if (my.crazy && my.crazy.phase === 'intro') obj.crazyIntro = my.crazyIntroData();
 		}
 		if (my.practice) {
 			if (DIC[my.master || target]) DIC[my.master || target].send('room', obj);
@@ -2501,6 +2752,7 @@ function Room(room, channel) {
 	};
 	my.turnStart = function (force) {
 		if (!my.gaming) return;
+		if (my.crazyPaused()) return;
 
 		// 차례 진행 중 표시: 정답 처리 후 turnNext 예약까지의 틈(late && inTurn)을 라운드 사이(late && !inTurn)와 구분한다
 		my.game.inTurn = true;
@@ -2751,8 +3003,8 @@ function Room(room, channel) {
 			notice('chaosBbg');
 		} });
 		// 하이퍼 매너(레어 토글): 켜지면 이을 단어가 CHAOS_HYPER_MANNER_MIN개 이상 남는 단어로만 이을 수 있음, 꺼지면 원래 매너 규칙.
-		// 매너 판정이 있는 Classic만 (자모·일본어 모드는 매너 판정 자체가 없고, 언노운은 이을 단어 수를 세지 않음)
-		if (my.rule.rule === 'Classic' && !my.opts.unknown && ['KJM', 'JSH', 'JAP', 'JKT'].indexOf(Const.GAME_TYPE[my.mode]) === -1) events.push({ id: 'hyperManner', chance: P.hyperManner, fire: function () {
+		// 매너 판정이 있는 Classic만 (자모·일본어 모드는 매너 판정 자체가 없고, 영어 끝말잇기·앞말잇기는 매너 표를 보지 않고, 언노운은 이을 단어 수를 세지 않음)
+		if (my.rule.rule === 'Classic' && !my.opts.unknown && ['KJM', 'JSH', 'JAP', 'JKT', 'ESH', 'EAP'].indexOf(Const.GAME_TYPE[my.mode]) === -1) events.push({ id: 'hyperManner', chance: P.hyperManner, fire: function () {
 			my.setChaosHyperManner(!g.chaosHyperManner);
 			notice(g.chaosHyperManner ? 'chaosHyperMannerOn' : 'chaosHyperMannerOff', Const.CHAOS_HYPER_MANNER_MIN);
 		} });
@@ -2878,6 +3130,12 @@ function Room(room, channel) {
 		var gap = isTurn && my.game.late && my.game.inTurn;
 		my.game.seq.splice(seqIndex, 1);
 		if (my.opts.randomturn) my.removeFromRandomBag(seqIndex);
+		// 서바이벌 데미지가 정해 둔 다음 차례(seq 인덱스)도 같이 당긴다 (안 당기면 정답 직후 틈에 앞사람이 빠질 때 다음 사람이 건너뛰어짐).
+		// 그 사람이 빠졌으면 지워서 turnNext가 남은 사람 중에서 다시 정하게 한다
+		if (my.game.hasOwnProperty('_survivalCachedTarget')) {
+			if (my.game._survivalCachedTarget === seqIndex) delete my.game._survivalCachedTarget;
+			else if (my.game._survivalCachedTarget > seqIndex) my.game._survivalCachedTarget--;
+		}
 		if (my.game.turn > seqIndex) {
 			my.game.turn--;
 			if (my.game.turn < 0) my.game.turn = my.game.seq.length - 1;
@@ -2900,8 +3158,17 @@ function Room(room, channel) {
 		clearTimeout(my.game.robotTimer);
 		clearTimeout(my.game._rrt);
 		my.game.late = true; // 다음 turnStart 전까지 제출을 막아 turnNext가 두 번 실행되지 않게 함
+		my.resetLeftHanbangChar();
 		my.setTurnAfterLeft(seqIndex);
 		my.game._rrt = setTimeout(function () { if (my.gaming) my.turnNext(); }, 2000);
+	};
+	// 서바이벌 끝말잇기: 한방 글자를 받은 차례 주인이 자기 차례에 나가면 시간 초과 KO(classic turnEnd)와 같게 라운드 시작 글자로 되돌린다.
+	// (예전에는 이을 수 없는 글자가 그대로 다음 사람에게 넘어가 다음 사람까지 KO됨 — 한방을 받고 분노 퇴장하는 봇에서 자주 생김)
+	// originalChar는 클래식 서바이벌만 저장하므로 다른 규칙에서는 아무 일도 하지 않는다.
+	my.resetLeftHanbangChar = function () {
+		if (!my.opts.survival || !my.game.isHanbang || !my.game.originalChar) return;
+		my.game.char = my.game.originalChar;
+		my.game.subChar = my.game.originalSubChar;
 	};
 	// 차례 주인 seq[seqIndex]가 빠진 직후(spliceSeq 뒤) 다음 turnNext가 원래 다음 사람에게 가도록 turn을 그 사람에게 두고 표시한다.
 	// (예전에는 turn이 다음 사람을 가리킨 채 turnNext가 한 칸 더 넘겨서, 정답 직후 나가면 다음 사람이 건너뛰어졌음)
@@ -3071,6 +3338,7 @@ function Room(room, channel) {
 	my.turnNext = function (force) {
 		if (!my.gaming) return;
 		if (!my.game.seq) return;
+		if (my.crazyPaused()) return;
 		var ownerLeft = my.game.turnOwnerLeft;
 		delete my.game.turnOwnerLeft;
 
@@ -3168,6 +3436,9 @@ function Room(room, channel) {
 		my.turnStart(force);
 	};
 	my.turnEnd = function () {
+		if (my.crazyPaused()) return;
+		// 크레이지 믹스 (클래식): 턴제 규칙의 turnEnd는 시간 초과 → 이 사람이 다음 라운드 첫 차례 (crazyNext)
+		if (my.crazy && my.game.seq) my.crazy.timedOut = my.game.seq[my.game.turn];
 		// 서바이벌 모드: 타임아웃 시 KO 처리는 각 게임 규칙 파일에서 처리
 		// 여기서는 route만 호출
 		my.game.inTurn = false;
@@ -3470,6 +3741,9 @@ function getRewards(mode, score, bonus, rank, all, ss, opts) {
 		case 'XIG':
 			rw.score += score * 0.4;
 			break;
+		case 'KGC':
+			rw.score += score * 0.7;
+			break;
 		default:
 			rw.score += score * 1.25;
 			break;
@@ -3499,18 +3773,94 @@ function getRewards(mode, score, bonus, rank, all, ss, opts) {
 	// applyEquipOptions에서 반올림한다.
 	return rw;
 }
+// 코옵 모드 보상: 사람마다 기본 보상(아이템 효과 전)을 모아 턴 수 비율로 다시 나눈다. 돌려주는 값 = { id: { rw, turns } } (사람만).
+// 게임 끝(roundEnd)과 크레이지 믹스 라운드 정산(crazyAccount)이 같이 쓴다. success: 목표를 채웠는지 (못 채우면 0.1배)
+function getCoopRewards(my, res, humanCount, success) {
+	var coopRewardMap = {};
+	// 봇의 존재가 보상 곡선에 영향을 주지 않도록, 인원수(all)와 총점(ss) 모두 사람 기준으로만 계산한다.
+	// "실인간 1명" 솔로 페널티는 getRewards 내부의 all<2 컷이 아니라 아래에서 실인간 수 기준으로 직접 적용한다.
+	var coopFormulaAll = Math.max(2, humanCount);
+	var coopHumanSumScore = 0;
+	var i;
+	for (i in res) {
+		if (!res[i].robot) coopHumanSumScore += res[i].score;
+	}
+	var coopActive = [];
+	for (i in res) {
+		if (res[i].robot) continue;
+		var co = DIC[res[i].id];
+		if (!co || !co.game) continue;
+		var crw = getRewards(my.mode, res[i].score / res[i].dim, co.game.bonus, 1, coopFormulaAll, coopHumanSumScore, my.opts);
+		var centry = { rw: crw, turns: co.game.coopTurns || 0 };
+		coopRewardMap[co.id] = centry;
+		coopActive.push(centry);
+	}
+	var coopPoolScore = 0, coopPoolMoney = 0, coopTurnDenom = 0;
+	for (i in coopActive) {
+		coopPoolScore += coopActive[i].rw.score;
+		coopPoolMoney += coopActive[i].rw.money;
+		coopTurnDenom += coopActive[i].turns;
+	}
+	var coopPoolScorePreSolo = coopPoolScore; // 1주년 별가루 기준값용 (혼자 감산 전)
+	if (coopActive.length === 1) {
+		coopPoolScore *= 0.05;
+		coopPoolMoney *= 0.5;
+	}
+	var coopSuccessMult = success ? 1 : 0.1;
+	for (i in coopActive) {
+		var coopShare = coopTurnDenom > 0 ? coopActive[i].turns / coopTurnDenom : 0;
+		coopActive[i].rw.score = Math.round(coopPoolScore * coopShare * coopSuccessMult);
+		coopActive[i].rw.money = Math.round(coopPoolMoney * coopShare * coopSuccessMult);
+		coopActive[i].rw.annivBase = coopPoolScorePreSolo * coopShare * coopSuccessMult;
+		coopActive[i].rw.together = coopActive.length >= 2;
+	}
+	return coopRewardMap;
+}
+// 경험치·핑에 거는 모드별 보정: 게임 끝(roundEnd, 아이템 효과 뒤)과 크레이지 믹스 라운드 정산(crazyAccount, 원 경험치)이 같이 쓴다
+function applyModeCaps(room, rw) {
+	var type = Const.GAME_TYPE[room.mode];
+
+	if (room.opts.unknown) {
+		if (rw.score > 100) rw.score = 100;
+		if (rw.money > 10) rw.money = 10;
+	}
+	// 바보 모드: 보상 항상 0 (착용 아이템 보너스 포함)
+	if (type === 'XBB') {
+		rw.score = 0;
+		rw.money = 0;
+	}
+	// 슉슉/양말대전: 보드가 고갈되지 않아 누적 점수가 무제한으로 커질 수 있어 라운드당 소프트 트랜지션을 둔다
+	// 참고: 클로드가 양말대전이라 한건 사실 솎솎(sock)이다
+	if (['KSK', 'ESK', 'KSS', 'ESS', 'JSS'].indexOf(type) !== -1) rw.score = softTransition(rw.score);
+	// 스피드퀴즈·단어 모으기: 2만 부근에 소프트 상한
+	if (['KQZ', 'EQZ', 'KGC'].indexOf(type) !== -1) rw.score = softTransition(rw.score, QUIZ_SOFT_CAP);
+	if (room.opts.stop) rw.score = Math.round(rw.score * 0.4);
+	// 카오스 플러스: 인플레이션으로 부푼 점수 보정 (최종 보상 경험치·핑 0.6배)
+	if (room.opts.chaosplus) {
+		rw.score = Math.round(rw.score * Const.CHAOS_PLUS_REWARD_MUL);
+		rw.money = Math.round(rw.money * Const.CHAOS_PLUS_REWARD_MUL);
+	}
+	if (room.opts.big) {
+		rw.score = Math.round(rw.score / 2);
+		rw.money = Math.round(rw.money / 2);
+	}
+}
+// 이벤트 보상(별가루·빛)의 기준 경험치: 경험치에 거는 방 보정과 같은 규칙 (슉슉·솎솎 완만화, 스피드퀴즈 상한, 스톱, 카오스 플러스, 큰 방)
+function eventBaseExp(room, type, exp) {
+	if (['KSK', 'ESK', 'KSS', 'ESS', 'JSS'].indexOf(type) !== -1) exp = softTransition(exp);
+	if (['KQZ', 'EQZ', 'KGC'].indexOf(type) !== -1) exp = softTransition(exp, QUIZ_SOFT_CAP);
+	if (room.opts.stop) exp *= 0.4;
+	if (room.opts.chaosplus) exp *= Const.CHAOS_PLUS_REWARD_MUL;
+	if (room.opts.big) exp /= 2;
+	return exp;
+}
 // 1주년 이벤트: 판이 끝날 때 이 모드 색의 별가루를 준다. exp는 아이템 효과·혼자 감산 전 경험치.
 // 획득 팝업 대신 그 사람에게만 채팅 알림을 보낸다. box는 바로 뒤의 flush(true)에서 저장된다.
 function giveAnnivStars(room, o, exp, together) {
 	var type = Const.GAME_TYPE[room.mode];
 	var color = Const.ANNIV.MODE_COLOR[type];
 	if (!color) return;
-	// 경험치에 거는 방 보정과 같은 규칙 (슉슉·솎솎 완만화, 스피드퀴즈 상한, 스톱, 카오스 플러스, 큰 방)
-	if (['KSK', 'ESK', 'KSS', 'ESS', 'JSS'].indexOf(type) !== -1) exp = softTransition(exp);
-	if (['KQZ', 'EQZ'].indexOf(type) !== -1) exp = softTransition(exp, QUIZ_SOFT_CAP);
-	if (room.opts.stop) exp *= 0.4;
-	if (room.opts.chaosplus) exp *= Const.CHAOS_PLUS_REWARD_MUL;
-	if (room.opts.big) exp /= 2;
+	exp = eventBaseExp(room, type, exp);
 	// 혼자 비율은 경험치 계산(getRewards·코옵의 together)과 같은 판정을 따른다
 	var solo = !together;
 	var n = Const.annivStarCount(Const.ANNIV, { exp: exp, type: type, unknown: !!room.opts.unknown, solo: solo });
@@ -3520,6 +3870,23 @@ function giveAnnivStars(room, o, exp, together) {
 	var item = Const.ANNIV.ITEM[color];
 	o.box[item] = (o.box[item] || 0) + n;
 	o.send('chat', { notice: true, code: 'annivStarGet_' + color, v1: n });
+}
+// 성탄 이벤트: 판이 끝날 때 이 사람이 트리에 단 빛을 계산해 내 기여에 더하고, 그 수를 돌려준다 (서버 전체 합은 부르는 쪽에서 한 번에 더함).
+// 모든 모드가 대상이고, 식은 1주년 별가루와 같다 (exp는 아이템 효과·혼자 감산 전 경험치).
+function giveXmasLight(room, o, exp, together) {
+	var type = Const.GAME_TYPE[room.mode];
+	var solo = !together;
+	var n = Const.annivStarCount(Const.XMAS, { exp: eventBaseExp(room, type, exp), type: type, unknown: !!room.opts.unknown, solo: solo });
+
+	JLog.log(`[XMAS] ${o.id} ${type} exp=${Math.round(exp) || 0}${solo ? " solo" : ""}${room.opts.unknown ? " unknown" : ""} -> ${n}`);
+	if (n <= 0) return 0;
+	DB.event_contrib.direct("INSERT INTO event_contrib (uid, eventid, amount, updated_at) VALUES ($1, $2, $3, $4) "
+		+ "ON CONFLICT (uid, eventid) DO UPDATE SET amount = event_contrib.amount + EXCLUDED.amount, updated_at = EXCLUDED.updated_at",
+		[o.id, Const.XMAS.EVENT_ID, n, Date.now()], function (err) {
+			if (err) JLog.error("[XMAS] " + o.id + " " + err);
+		});
+	o.send('chat', { notice: true, code: 'xmasLightGet', v1: n });
+	return n;
 }
 // 1주년 이벤트 1(파티): 게임이 끝날 때 함께한 인원(봇 제외, 손님 포함)으로 개인 최고 기록을 갱신한다.
 // 첫 단계(3명) 미만은 기록하지 않고, 이번 접속 중 이미 그 이상을 기록했으면 DB에 다시 쓰지 않는다.

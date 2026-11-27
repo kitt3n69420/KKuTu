@@ -240,7 +240,8 @@ exports.turnEnd = function () {
 		if (o.robot) clearTimeout(o.game.typingTimer);
 		sv = (o.game.semi + o.game.index - o.game.miss) / my.time * 60;
 		spl[o.id] = Math.round(sv);
-		o.game.spl += sv;
+		// 게임 중 참여자는 getTitle의 spl = 0 초기화를 못 받았으므로 0부터 (안 그러면 결과창 평균 타수가 NaN)
+		o.game.spl = (o.game.spl || 0) + sv;
 	});
 	my.byMaster('turnEnd', {
 		ok: false,

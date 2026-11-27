@@ -181,7 +181,8 @@ exports.turnEnd = function () {
 		});
 		if (typeof my.sendQuizRoundEnd === 'function') {
 			var _winners = (my.game.winner || []).slice();
-			var _missed = (my.game.seq || []).filter(function (id) {
+			// seq의 봇은 객체라 id로 바꿔서 비교 (예전에는 맞힌 봇도 못 맞힌 사람에 "[object Object]"로 나왔음)
+			var _missed = (my.game.seq || []).map(function (s) { return (s && typeof s === 'object') ? s.id : s; }).filter(function (id) {
 				return _winners.indexOf(id) === -1;
 			});
 			my.sendQuizRoundEnd(my.game.centerChar, _winners, _missed, [], my.game.round, my.game.winnerWords);

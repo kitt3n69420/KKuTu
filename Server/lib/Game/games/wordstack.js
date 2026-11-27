@@ -284,9 +284,12 @@ function scanHP(my) {
 }
 
 function checkGameOver(my) {
+	// 이미 끝났거나(시간 종료·탈락) 라운드 시작 전(생존 표시가 아직 없어 모두 탈락으로 보임)이면 판정하지 않는다
+	if (my.game.ended || !my.game.round) return;
 	var aliveCount = 0;
 	traverse(my, function(o) { if (o.game.alive) aliveCount++; });
 	if (aliveCount <= 1) {
+		my.game.ended = true;
 		my.game.late = true;
 		stopTimers(my);
 		var scores = {};
@@ -419,6 +422,7 @@ exports.turnStart = function() {
 exports.turnEnd = function() {
 	var my = this;
 
+	my.game.ended = true;
 	my.game.late = true;
 	stopTimers(my);
 
@@ -428,6 +432,12 @@ exports.turnEnd = function() {
 	my.byMaster('turnEnd', { ok: false, timeUp: true, scores: scores }, true);
 	traverse(my, function(o) { o.game.score = o.game.attackScore || 0; });
 	my.game._rrt = setTimeout(my.roundEnd, 3000);
+};
+
+// 사람이 나가 seq에서 빠진 뒤 room.go가 부름: 서바이벌 공용 판정 대신 이 모드의 끝내기를 쓴다
+// (공용 판정은 점수를 공격 점수로 바꾸지 않고, 공격·자동 공격 타이머도 멈추지 않았음)
+exports.checkGameOver = function() {
+	checkGameOver(this);
 };
 
 exports.submit = function(client, text, data) {

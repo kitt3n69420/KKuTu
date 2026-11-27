@@ -538,11 +538,20 @@ KKuTu.onClientMessage = function ($c, msg) {
             msg.code = 433;
             stable = false;
           }
+        } else if (_coopRule && _coopRule.rule === "Crazy") {
+          // 크레이지 믹스: 라운드 2~10 (라운드마다 다른 모드). global.json에서 숨겼으면 만들 수 없음
+          if (!Const.CRAZY_MIX_ENABLED) stable = false;
+          else if (msg.round < 2 || msg.round > 10) {
+            msg.code = 433;
+            stable = false;
+          }
         } else if (msg.round < 1 || msg.round > 10) {
           msg.code = 433;
           stable = false;
         }
         if (ENABLE_ROUND_TIME.indexOf(msg.time) == -1) stable = false;
+        // 단어 모으기: 5초·10초 제한시간은 고를 수 없음 (방 설정 창에서도 숨김)
+        if (_coopRule && _coopRule.rule === "Wordgather" && msg.time < 30) stable = false;
       }
       if (msg.type == "enter") {
         if (msg.id || stable) $c.enter(msg, msg.spectate);

@@ -198,6 +198,7 @@ $(document).ready(function () {
 			craftWorkshop: $("#CraftingDiag"),
 			craftCompose: $("#craft-compose"),
 			exchangeWorkshop: $("#ExchangeDiag"),
+			winterStall: $("#WinterStallDiag"), // 겨울 간식 상점 안 (포장마차의 모레미를 누르면 열림)
 			injPick: $("#InjPickDiag"),
 			injPickAll: $("#injpick-all"),
 			injPickNo: $("#injpick-no"),
@@ -280,6 +281,8 @@ $(document).ready(function () {
 
 	$.get("/soundpacks", function (packs) {
 		var $sel = $("#sound-pack");
+		// 끄투여름은 폴더가 없음 (media/kkutu 바로 아래 파일이 끄투여름 소리)
+		$sel.append($("<option>").val("끄투여름").text("끄투여름"));
 		packs.forEach(function (pack) {
 			$sel.append($("<option>").val(pack.name).text(pack.name));
 		});
@@ -336,7 +339,7 @@ $(document).ready(function () {
 			});
 
 			// 사운드 리스트 초기화 후 로드
-			var currentPackName = savedSettings.soundPack !== null ? savedSettings.soundPack : ($data.opts && $data.opts.sp);
+			var currentPackName = effectiveSoundPackName(savedSettings.soundPack !== null ? savedSettings.soundPack : ($data.opts && $data.opts.sp));
 			var currentPack = packs.find(function (p) { return p.name === currentPackName; });
 
 			$data._soundList = [
@@ -396,6 +399,8 @@ $(document).ready(function () {
 	GAME_CATEGORIES = JSON.parse($("#GAME_CATEGORIES").html());
 	EVENT_ACTIVE_KWC = $("#EVENT_ACTIVE_KWC").html() == "true";
 	EVENT_ACTIVE_1ST = $("#EVENT_ACTIVE_1ST").html() == "true";
+	EVENT_ACTIVE_XMAS = $("#EVENT_ACTIVE_XMAS").html() == "true";
+	EVENT_ACTIVE_WINTER = $("#EVENT_ACTIVE_WINTER").html() == "true";
 	ANNIV_MODE_COLOR = JSON.parse($("#ANNIV_MODE_COLOR").html() || "{}");
 	KO_INJEONG = JSON.parse($("#KO_INJEONG").html() || "[]");
 	EN_INJEONG = JSON.parse($("#EN_INJEONG").html() || "[]");
@@ -1475,6 +1480,13 @@ $(document).ready(function () {
 		$("#room-time").children("option").each(function (i, o) {
 			$(o).html(Number($(o).val()) * rule.time + L['SECOND']);
 		});
+		// 단어 모으기: 5초·10초 제한시간은 숨기고 못 고르게 함 (서버 master.js/slave.js에서도 거부). 골라져 있었으면 60초로
+		var noShortTime = rule.rule === "Wordgather";
+		$("#room-time").children("option").each(function (i, o) {
+			var hide = noShortTime && Number($(o).val()) < 30;
+			$(o).prop('disabled', hide).toggle(!hide);
+		});
+		if (noShortTime && Number($("#room-time").val()) < 30) $("#room-time").val(60);
 
 		// 미션/뻥튀기/랜덤잇기 등 서로 종속된 규칙들의 disabled 표시를 현재 체크 상태에 맞게 동기화
 		syncRoomDialogDisabledStates();
@@ -1489,6 +1501,10 @@ $(document).ready(function () {
 			$("#room-round-label").text(L['coopTurns']);
 		} else if (rule.rule === "Jaqwi" || rule.rule === "Quiz") {
 			$("#room-round").attr({ min: 1, max: 20 }).val(Math.max(1, Math.min(20, Number($("#room-round").val()) || 5)));
+			$("#room-round-label").text(mobile ? L['numRound'] : L['roundSetting']);
+		} else if (rule.rule === "Crazy") {
+			// 크레이지 믹스: 라운드 2~10 (서버 master.js·slave.js도 검사)
+			$("#room-round").attr({ min: 2, max: 10 }).val(Math.max(2, Math.min(10, Number($("#room-round").val()) || 5)));
 			$("#room-round-label").text(mobile ? L['numRound'] : L['roundSetting']);
 		} else {
 			$("#room-round").attr({ min: 1, max: 10 });
@@ -1575,11 +1591,12 @@ $(document).ready(function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['return'].prop('checked', false);
 	});
 
-	// 게임 중 참여 - 쿵쿵따 체인지/서바이벌 상호배타 (인원이 바뀌면 교대 주기·생존 판정이 깨짐)
+	// 게임 중 참여 - 쿵쿵따 체인지/서바이벌/사과 상호배타 (인원이 바뀌면 교대 주기·생존 판정이 깨짐. 사과는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음)
 	window.RULE_CHECKBOXES['latejoin'].on('change', function () {
 		if ($(this).is(':checked')) {
 			window.RULE_CHECKBOXES['change'].prop('checked', false);
 			window.RULE_CHECKBOXES['survival'].prop('checked', false);
+			window.RULE_CHECKBOXES['apple'].prop('checked', false);
 			// 카오스: 중도 참여자는 진행 중인 카오스 상태(배율·단두대 등)를 알 수 없음. change를 일으켜 카오스 플러스도 함께 정리
 			if (window.RULE_CHECKBOXES['chaos'].first().is(':checked')) window.RULE_CHECKBOXES['chaos'].first().prop('checked', false).trigger('change');
 		}
@@ -1587,7 +1604,7 @@ $(document).ready(function () {
 	window.RULE_CHECKBOXES['chaos'].on('change', function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['latejoin'].prop('checked', false);
 	});
-	['change', 'survival'].forEach(function (opt) {
+	['change', 'survival', 'apple'].forEach(function (opt) {
 		window.RULE_CHECKBOXES[opt].on('change', function () {
 			if ($(this).is(':checked')) window.RULE_CHECKBOXES['latejoin'].prop('checked', false);
 		});
@@ -1763,8 +1780,8 @@ $(document).ready(function () {
 				var max = Number($("#room-round").attr('max')) || 10;
 				$("#room-round").val(min + Math.floor(Math.random() * (max - min + 1)));
 			}
-			// 라운드 시간도 랜덤으로 선택
-			var $timeOptions = $("#room-time option");
+			// 라운드 시간도 랜덤으로 선택 (모드가 막아 둔 시간은 제외)
+			var $timeOptions = $("#room-time option:not(:disabled)");
 			var timeVal = $timeOptions.eq(Math.floor(Math.random() * $timeOptions.length)).val();
 			$("#room-time").val(timeVal);
 		}
@@ -2182,7 +2199,8 @@ $(document).ready(function () {
 				// '기본' 선택됨 -> 사운드팩의 BGM 또는 기본 BGM 사용
 				// 사운드팩 정보를 가져와야 함.
 				$.get("/soundpacks", function (packs) {
-					var pack = packs.find(function (p) { return p.name === packName; });
+					var effName = effectiveSoundPackName(packName);
+					var pack = packs.find(function (p) { return p.name === effName; });
 					url = "/media/kkutu/LobbyBGM.mp3"; // Default fallback
 					var packLobby = pack && resolvePackSoundPath(packs, pack, "LobbyBGM.mp3");
 					if (packLobby) url = packLobby;
@@ -2883,6 +2901,9 @@ $(document).ready(function () {
 			if (EVENT_ACTIVE_KWC) drawMoonPanel();
 			// 1주년 기간에는 별가루·소원·파티 탭이 있는 1주년 창
 			else if (EVENT_ACTIVE_1ST) drawAnnivPanel();
+			// 성탄 기간에는 트리 꾸미기 창, 겨울 간식 기간에는 간식 상점
+			else if (EVENT_ACTIVE_XMAS) drawXmasPanel();
+			else if (EVENT_ACTIVE_WINTER) drawWinterShop();
 			else drawExchangeWorkshop();
 		}
 	});

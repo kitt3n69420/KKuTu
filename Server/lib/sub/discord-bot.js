@@ -2988,15 +2988,15 @@ exports.notifyQuizRoundEnd = function (roomId, data) {
 /**
  * Notify unison(이구동성) round end with the question and who picked which side
  * @param {number} roomId - Room ID
- * @param {object} data - { question, choices, groups, none, tie, sides, minority, round, totalRounds } (sides: 점수를 받은 선택지 번호들, 삼지선다면 둘일 수 있음)
+ * @param {object} data - { question, choices, groups, none, tie, alone, sides, minority, round, totalRounds } (sides: 점수를 받은 선택지 번호들, 삼지선다면 둘일 수 있음)
  */
 exports.notifyUnisonRoundEnd = function (roomId, data) {
     if (!data) return;
-    const { question, choices, groups, none, tie, sides, minority, round, totalRounds } = data;
+    const { question, choices, groups, none, tie, alone, sides, minority, round, totalRounds } = data;
     const roundText = (round && totalRounds) ? ` (${round}/${totalRounds})` : '';
     const resultText = sides.length
         ? `${sides.map(s => `${s}번 ${choices[s - 1]}`).join(', ')} 승리${minority ? ' (소수결)' : ''}`
-        : (tie ? '동률이라 아무도 점수를 얻지 못함' : '모두 같은 쪽을 골라 아무도 점수를 얻지 못함');
+        : (tie ? '동률이라 아무도 점수를 얻지 못함' : alone ? '같은 쪽을 고른 사람이 없어 아무도 점수를 얻지 못함' : '모두 같은 쪽을 골라 아무도 점수를 얻지 못함');
 
     if (!isBotAvailable()) {
         const parts = [`질문: ${question}`];

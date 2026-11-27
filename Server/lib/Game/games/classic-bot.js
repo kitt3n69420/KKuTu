@@ -14,6 +14,7 @@ var getMannerState = util.getMannerState;
 var getMannerCacheKey = util.getMannerCacheKey;
 var getAttackChars = util.getAttackChars;
 var isMannerLike = util.isMannerLike;
+var skipsMannerTable = util.skipsMannerTable;
 var getStatsDoc = util.getStatsDoc;
 var getMannerMinRemaining = util.getMannerMinRemaining;
 var shouldDeepCheck = util.shouldDeepCheck;
@@ -65,6 +66,8 @@ exports.readyRobot = function (robot) {
 	function countNextWords(char) {
 		return new Promise(function (resolve, reject) {
 			if (!char) return resolve(0);
+			// 영어 끝말잇기·앞말잇기: 매너 표를 보지 않음 — 어떤 글자든 이을 단어가 넉넉하다고 봄 (서버도 한방·매너 판정 없음)
+			if (skipsMannerTable(my)) return resolve(Infinity);
 
 			// Determine State Index (0-15, bit3=allpos, 에티켓: 항상 injeong OFF 강제)
 			var state = getMannerState(my.opts);
@@ -1461,8 +1464,8 @@ exports.readyRobot = function (robot) {
 					}
 
 					var isEKT = Const.GAME_TYPE[my.mode] === 'EKT';
-					// 일본어는 매너 통계 테이블이 없고 매너/한방 개념 자체가 없으므로 매너 필터를 적용하지 않음
-					var needsMannerFilter = my.rule.lang !== 'ja' && (isMannerLike(my.opts) || isNextTeammate);
+					// 일본어는 매너 통계 테이블이 없고 매너/한방 개념 자체가 없으므로 매너 필터를 적용하지 않음 (영어 끝말잇기·앞말잇기도 매너 표를 보지 않음)
+					var needsMannerFilter = my.rule.lang !== 'ja' && !skipsMannerTable(my) && (isMannerLike(my.opts) || isNextTeammate);
 					var useEKTManner = needsMannerFilter && isEKT && my.game.ektTrigramMode;
 					var useGeneralManner = needsMannerFilter && !useEKTManner;
 

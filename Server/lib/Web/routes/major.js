@@ -220,7 +220,8 @@ exports.run = function (Server, page) {
       .find()
       .limit(["cost", true], ["term", true], ["group", true], ["options", true], ["updatedAt", true])
       .on(function ($goods) {
-        res.json({ goods: $goods });
+        // now: updatedAt이 이보다 뒤인 상품은 아직 판매 전 (사용자 PC 시계 대신 서버 시각으로 판단)
+        res.json({ goods: $goods, now: Date.now() });
       });
     // res.json({ error: 555 });
   });
@@ -398,6 +399,7 @@ exports.run = function (Server, page) {
       MainDB.kkutu_shop.findOne(["_id", gid]).on(function ($item) {
         if (!$item) return res.json({ error: 400 });
         if ($item.cost < 0) return res.json({ error: 400 });
+        if (Number($item.updatedAt) > Date.now()) return res.json({ error: 400 }); // 판매 시작 전
         MainDB.users
           .findOne(["_id", uid])
           .limit(["money", true], ["box", true])
@@ -1138,7 +1140,7 @@ exports.run = function (Server, page) {
       var validRecipes = (_recipes || []).filter(function (r) {
         return r.eventid === null || activeEventIds.indexOf(r.eventid) !== -1;
       });
-      var offers = validRecipes.filter(function (r) {
+      function affordable(r) {
         var keys = Object.keys(r.recipe);
         for (var i = 0; i < keys.length; i++) {
           var bd = _user.box[keys[i]];
@@ -1146,7 +1148,16 @@ exports.run = function (Server, page) {
           if (have < r.recipe[keys[i]]) return false;
         }
         return true;
-      }).map(function (r) { return { recipe: r.recipe, result: r.result }; });
+      }
+      // ?event=이벤트ID: 그 이벤트의 교환 목록 전부와 지금 바꿀 수 있는지 (겨울 간식 상점처럼 메뉴판을 다 보여 줄 때)
+      if (req.query.event) {
+        return res.json({
+          offers: validRecipes.filter(function (r) { return r.eventid === req.query.event; })
+            .sort(function (a, b) { return a._id - b._id; }) // SQL에 넣은 순서 = 메뉴 순서
+            .map(function (r) { return { recipe: r.recipe, result: r.result, can: affordable(r) }; })
+        });
+      }
+      var offers = validRecipes.filter(affordable).map(function (r) { return { recipe: r.recipe, result: r.result }; });
 
       res.json({ offers: offers });
     }
@@ -1184,7 +1195,10 @@ exports.run = function (Server, page) {
         return r.eventid === null || activeEventIds.indexOf(r.eventid) !== -1;
       });
       var match = null;
+      // 재료가 같은 레시피가 여럿일 수 있어서(겨울 간식 포장마차·간식 꾸러미) 받을 아이템(result)이 오면 그것까지 맞춘다
+      var wantResult = typeof req.body.result === 'string' ? req.body.result : null;
       for (var i = 0; i < validRecipes.length; i++) {
+        if (wantResult && validRecipes[i].result !== wantResult) continue;
         var recipe = validRecipes[i].recipe;
         var recipeKeys = Object.keys(recipe);
         if (recipeKeys.length !== trayKeys.length) continue;
@@ -1436,6 +1450,128 @@ exports.run = function (Server, page) {
         })
       });
     }, null, function () { res.json({ error: 500 }); });
+  });
+
+  // ===== 성탄 이벤트: 우리의 트리를 꾸며줘! (Const.XMAS) =====
+  // 게임 빛은 게임 서버(room.js giveXmasLight)가 판이 끝날 때 쌓는다. 여기서는 보여 주기, 별가루 기부, 단계 보상(선물상자) 받기를 한다.
+  var XMAS = Const.XMAS;
+  // 진행 중인 성탄 이벤트(없으면 null), 서버 전체 빛, 내가 단 빛, 유저 box를 함께 읽는다
+  function xmasLoad(req, res, cb) {
+    if (!req.session.profile) return res.json({ error: 400 });
+    var uid = req.session.profile.id;
+    var _ev = null, _total = null, _mine = null, _user = null, _left = 4, _failed = false;
+    function fail() { if (_failed) return; _failed = true; res.json({ error: 500 }); }
+    function done() {
+      if (_failed || --_left > 0) return;
+      if (!_user) return res.json({ error: 400 });
+      if (!_user.box) _user.box = {};
+      cb(uid, _ev, Number(_total && _total.amount) || 0, Number(_mine && _mine.amount) || 0, _user);
+    }
+    MainDB.event.findOne(["_id", XMAS.EVENT_ID]).on(function ($r) { _ev = ($r && Const.isEventActive($r)) ? $r : null; done(); }, null, fail);
+    MainDB.shared_collecting.findOne(["id", XMAS.COUNTER_ID]).on(function ($r) { _total = $r; done(); }, null, fail);
+    MainDB.event_contrib.findOne(["uid", uid], ["eventid", XMAS.EVENT_ID]).on(function ($r) { _mine = $r; done(); }, null, fail);
+    MainDB.users.findOne(["_id", uid]).limit(["box", true], ["equip", true]).on(function ($r) { _user = $r; done(); }, null, fail);
+  }
+  // 지금 트리 단계 (넘은 단계 기준 수)
+  function xmasStage(total) {
+    return XMAS.TIERS.filter(function (t) { return total >= t; }).length;
+  }
+  // 내 1주년 별가루 (색 상관없이 합)
+  function xmasDustOf(box) {
+    return XMAS.ANNIV_DUST.reduce(function (s, id) { return s + annivHave(box, id); }, 0);
+  }
+  // 지금 가지고 있는(가방 + 착용 중) 단계 보상의 단계 번호
+  function xmasOwnedTiers(user) {
+    return XMAS.REWARDS.map(function (id, i) { return getMoonOwnedCount(user, id) > 0 ? i + 1 : 0; }).filter(Boolean);
+  }
+  Server.get("/event/xmas/status", function (req, res) {
+    xmasLoad(req, res, function (uid, ev, total, mine, user) {
+      if (!ev) return res.json({ active: false });
+      var full = xmasStage(total) >= XMAS.TIERS.length; // 다 꾸미면 밤하늘 별에 1주년 소원
+      var _wishes = [], _failed = false;
+      function fail() { if (_failed) return; _failed = true; res.json({ error: 500 }); }
+      function done() {
+        res.json({
+          active: true, start: Number(ev.start), end: Number(ev.end),
+          total: total, mine: mine, claimMin: XMAS.CLAIM_MIN, tiers: XMAS.TIERS, rewards: XMAS.REWARDS,
+          claimed: xmasOwnedTiers(user),
+          dust: xmasDustOf(user.box), dustPerBundle: XMAS.STARDUST_PER_BUNDLE, lightPerBundle: XMAS.LIGHT_PER_BUNDLE,
+          wishes: full ? _wishes : null
+        });
+      }
+      // 1주년 소원 벽과 같은 내용 (승인된 것만, 오래된 순, 작성자 정보는 응답에 넣지 않음)
+      if (full) MainDB.event_wish.find(["eventid", XMAS.WISH_EVENT_ID], ["status", "approved"]).sort(["id", 1]).on(function ($r) {
+        _wishes = ($r || []).map(function (w) {
+          return { id: w.id, date: new Date(w.day * 86400000).toISOString().slice(0, 10), text: w.text };
+        });
+        done();
+      }, null, fail);
+      else done();
+    });
+  });
+  // 별가루 기부 (짬처리): 색 상관없이 STARDUST_PER_BUNDLE개(한 묶음)당 빛 LIGHT_PER_BUNDLE. 많이 가진 색부터 뺀다
+  // rest=1이면 별가루가 한 묶음도 안 남았을 때(1~49개) 남은 별가루를 모두 내고 빛 1을 받는다.
+  Server.post("/event/xmas/donate", function (req, res) {
+    var rest = String(req.body.rest) === "1";
+    var n = /^\d{1,4}$/.test(String(req.body.n)) ? Number(req.body.n) : 0; // 묶음 수
+    if (!rest && (n < 1 || n > XMAS.DONATE_MAX)) return res.json({ error: 400 });
+    if (!req.session.profile) return res.json({ error: 400 });
+    var lockKey = "xmas:" + req.session.profile.id;
+    if (!cfAutoLock(lockKey)) return res.json({ error: 479 }); // 연타로 별가루를 한 번만 빼고 빛을 두 번 받는 일 방지
+
+    xmasLoad(req, res, function (uid, ev, total, mine, user) {
+      var have = xmasDustOf(user.box);
+      var need = rest ? have : n * XMAS.STARDUST_PER_BUNDLE, left = need;
+      var light = rest ? 1 : n * XMAS.LIGHT_PER_BUNDLE;
+      if (!ev) { delete _cfAutoBusy[lockKey]; return res.json({ error: 473 }); }
+      if (rest ? (have < 1 || have >= XMAS.STARDUST_PER_BUNDLE) : have < need) { delete _cfAutoBusy[lockKey]; return res.json({ error: 474 }); }
+      XMAS.ANNIV_DUST.slice().sort(function (a, b) { return annivHave(user.box, b) - annivHave(user.box, a); }).forEach(function (id) {
+        var take = Math.min(left, annivHave(user.box, id));
+        if (take > 0) consume(user, id, take, true);
+        left -= take;
+      });
+      MainDB.users.update(["_id", uid]).set(["box", user.box]).on(function () {
+        // 별가루를 뺀 뒤에 빛을 더한다 (게임 빛과 같은 곳: 내 기여 + 서버 전체 합)
+        MainDB.event_contrib.direct("INSERT INTO event_contrib (uid, eventid, amount, updated_at) VALUES ($1, $2, $3, $4) "
+          + "ON CONFLICT (uid, eventid) DO UPDATE SET amount = event_contrib.amount + EXCLUDED.amount, updated_at = EXCLUDED.updated_at",
+          [uid, XMAS.EVENT_ID, light, Date.now()], function (err) {
+            if (err) JLog.error("[XMAS_DONATE] contrib " + uid + " " + err);
+            MainDB.shared_collecting.direct("UPDATE shared_collecting SET amount = amount + $1 WHERE id = $2", [light, XMAS.COUNTER_ID], function (err2) {
+              delete _cfAutoBusy[lockKey];
+              if (err2) JLog.error("[XMAS_DONATE] counter " + err2);
+              res.json({ result: 200, box: user.box, light: light });
+              JLog.log("[XMAS_DONATE] " + need + " stardust -> " + light + " light" + (rest ? " (rest)" : "") + " by " + uid);
+            });
+          });
+      }, null, function () { delete _cfAutoBusy[lockKey]; res.json({ error: 500 }); });
+    });
+  });
+  // 단계 보상 받기 (트리 밑 선물상자): 서버 전체 빛이 그 단계 기준 이상이고, 내 빛이 CLAIM_MIN 이상.
+  // 받은 기록이 아니라 지금 가진 수로 판단한다 (추석과 같은 방식): 한 번에 1개까지, 되팔았으면 이벤트 중에는 다시 받을 수 있다.
+  // 보상 아이템은 cost -1이라 되팔아도 핑을 받지 않는다.
+  Server.post("/event/xmas/claim", function (req, res) {
+    var tier = parseInt(req.body.tier, 10);
+    var need = XMAS.TIERS[tier - 1];
+    var reward = XMAS.REWARDS[tier - 1];
+    if (!need || !reward) return res.json({ error: 400 });
+    if (!req.session.profile) return res.json({ error: 400 });
+    var lockKey = "xmas:" + req.session.profile.id; // 기부와 같은 잠금: 겹친 요청으로 두 개를 받거나 가방을 덮어쓰지 않게
+
+    if (!cfAutoLock(lockKey)) return res.json({ error: 479 });
+
+    xmasLoad(req, res, function (uid, ev, total, mine, user) {
+      function reply(body) { delete _cfAutoBusy[lockKey]; res.json(body); }
+
+      if (!ev) return reply({ error: 473 });
+      if (total < need) return reply({ error: 464 });
+      if (mine < XMAS.CLAIM_MIN) return reply({ error: 480 });
+      if (getMoonOwnedCount(user, reward) > 0) return reply({ error: 466 });
+      obtain(user, reward, 1);
+      MainDB.users.update(["_id", uid]).set(["box", user.box]).on(function () {
+        reply({ result: 200, box: user.box, obtained: reward });
+        JLog.log("[XMAS_CLAIM] tier " + tier + " (" + reward + ") by " + uid);
+      }, null, function () { reply({ error: 500 }); });
+    });
   });
   Server.get("/dict/:word", function (req, res) {
     var word = req.params.word;

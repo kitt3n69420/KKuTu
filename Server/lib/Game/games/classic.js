@@ -39,6 +39,7 @@ var applyAlternating = util.applyAlternating;
 var predictNextAlternating = util.predictNextAlternating;
 var getPlayerId = util.getPlayerId;
 var isMannerLike = util.isMannerLike;
+var skipsMannerTable = util.skipsMannerTable;
 var getMannerMinRemaining = util.getMannerMinRemaining;
 var shouldDeepCheck = util.shouldDeepCheck;
 var getMannerState = util.getMannerState;
@@ -254,6 +255,11 @@ exports.getTitle = function () {
 				return R;
 			}
 			R.go(_jaTitle);
+			return R;
+		}
+		// 영어 끝말잇기·앞말잇기: 매너 표를 보지 않으므로 연결 가능 단어 수도 검증하지 않음 (알파벳마다 단어가 많음)
+		if (skipsMannerTable(my)) {
+			R.go(title);
 			return R;
 		}
 
@@ -518,7 +524,9 @@ exports.turnStart = function (force) {
 		// 매너 체크에서 저장된 값이 있으면 재사용 (중복 쿼리 방지)
 		// 일본어(JSH/JAP)는 한방 개념이 없음
 		var isJa = Const.GAME_TYPE[my.mode] === 'JSH' || Const.GAME_TYPE[my.mode] === 'JAP' || Const.GAME_TYPE[my.mode] === 'JKT';
-		var isHanbang = !isJa && (my.game.nextCharWordCount === 0);
+		// 제출 쪽(finishTurn)과 같게 0 이하를 한방으로 본다 (통계보다 쓴 단어가 많으면 음수 — 예전에는 === 0이라
+		// 제출 쪽은 한방으로 알렸는데 받는 차례는 한방이 아니어서, 서바이벌에서 KO 뒤에도 같은 글자가 계속 넘어갔음)
+		var isHanbang = !isJa && (my.game.nextCharWordCount <= 0);
 		my.game.isHanbang = isHanbang; // 억까 방지용 저장
 		delete my.game.nextCharWordCount; // 사용 후 삭제
 
@@ -552,6 +560,9 @@ exports.turnStart = function (force) {
 	} else {
 		// 저장된 값이 없으면 새로 계산 (첫 턴 등)
 		getAuto.call(my, my.game.char, my.game.subChar, 1).then(function (w) {
+			// 사전을 보는 사이 이 차례가 끝났으면(차례 주인 퇴장 등) 차례를 시작하지 않는다.
+			// 예전에는 여기서 시간 초과 타이머를 다시 걸어, 다음 라운드 준비 전에 터지면 다음 사람이 억울한 벌점을 받고 시간 초과가 두 번 났음
+			if (!my.gaming || my.game.late) return;
 			var count = (typeof w === 'number') ? w : (w ? 1 : 0);
 			var used = 0;
 
@@ -577,9 +588,9 @@ exports.turnStart = function (force) {
 				});
 			}
 
-			// 남은 단어가 0개면 한방 (일본어(JSH/JAP)는 한방 개념이 없음)
+			// 남은 단어가 0개 이하면 한방 (음수일 수도 있음. 일본어(JSH/JAP)·영어 끝말잇기·앞말잇기는 한방 개념이 없음)
 			var isJa = Const.GAME_TYPE[my.mode] === 'JSH' || Const.GAME_TYPE[my.mode] === 'JAP' || Const.GAME_TYPE[my.mode] === 'JKT';
-			var isHanbang = !isJa && (count - used === 0);
+			var isHanbang = !isJa && !skipsMannerTable(my) && (count - used <= 0);
 			my.game.isHanbang = isHanbang; // 억까 방지용 저장
 
 			my.byMaster('turnStart', {
@@ -1118,8 +1129,8 @@ exports.submit = function (client, text) {
 					// 최적화: 매너 체크에서 저장된 nextCharWordCount를 재사용하여 중복 쿼리 방지
 					// 매너 모드 활성화 시 한방 단어는 이미 거부되었으므로 isHanbang = false
 
-					if (my.opts.unknown || gameType === 'KJM' || gameType === 'JSH' || gameType === 'JAP' || gameType === 'JKT') {
-						// Unknown 모드, KJM(자모이어가기), 일본어(끝말잇기/앞말잇기/쿵쿵따)는 한방 개념이 없음
+					if (my.opts.unknown || gameType === 'KJM' || gameType === 'JSH' || gameType === 'JAP' || gameType === 'JKT' || skipsMannerTable(my)) {
+						// Unknown 모드, KJM(자모이어가기), 일본어(끝말잇기/앞말잇기/쿵쿵따), 영어 끝말잇기·앞말잇기는 한방 개념이 없음
 						finalizeTurn(false);
 						return;
 					}
@@ -1403,6 +1414,10 @@ exports.submit = function (client, text) {
 								my.game.char = my.game.originalChar;
 								my.game.subChar = my.game.originalSubChar;
 								my.game.hanbangRecovery = true;
+								// 한방 글자 기준으로 잰 남은 단어 수·공격 방어 기회는 되돌린 글자에 맞지 않으므로 버린다
+								// (남겨 두면 다음 turnStart가 시작 글자를 한방으로 표시하고, 시작 글자를 이은 사람이 공격 방어 보너스를 받음)
+								delete my.game.nextCharWordCount;
+								my.game.nextAttackDefense = null;
 							}
 
 							// 미션 처리
@@ -1566,8 +1581,8 @@ exports.submit = function (client, text) {
 					}
 				});
 			}
-			// 비랜덤 모드: 기존 매너 체크
-			else if (!my.opts.unknown) getAuto.call(my, preChar, preSubChar, 1).then(function (w) {
+			// 비랜덤 모드: 기존 매너 체크 (영어 끝말잇기·앞말잇기는 매너 표 없이 통과 → 아래 approved)
+			else if (!my.opts.unknown && !skipsMannerTable(my)) getAuto.call(my, preChar, preSubChar, 1).then(function (w) {
 				var count = (typeof w === 'number') ? w : (w ? 1 : 0);
 				var used = 0;
 				var checkChars = [preChar];
