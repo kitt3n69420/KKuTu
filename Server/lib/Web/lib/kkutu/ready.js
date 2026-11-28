@@ -383,6 +383,8 @@ $(document).ready(function () {
 				if (lobbySound) {
 					lobbySound.value = "/media/bgm/" + savedSettings.lobbyBGM;
 				}
+			} else if (isXmasLobbyBGMDay()) {
+				$data._soundList.find(function (s) { return s.key === "lobby"; }).value = (currentPack && resolvePackSoundPath(packs, currentPack, "LobbyXmasBGM.mp3")) || "/media/kkutu/LobbyXmasBGM.mp3";
 			}
 
 			loadSounds($data._soundList, function () {
@@ -2201,8 +2203,9 @@ $(document).ready(function () {
 				$.get("/soundpacks", function (packs) {
 					var effName = effectiveSoundPackName(packName);
 					var pack = packs.find(function (p) { return p.name === effName; });
-					url = "/media/kkutu/LobbyBGM.mp3"; // Default fallback
-					var packLobby = pack && resolvePackSoundPath(packs, pack, "LobbyBGM.mp3");
+					var lobbyFile = isXmasLobbyBGMDay() ? "LobbyXmasBGM.mp3" : "LobbyBGM.mp3";
+					url = "/media/kkutu/" + lobbyFile; // Default fallback
+					var packLobby = pack && resolvePackSoundPath(packs, pack, lobbyFile);
 					if (packLobby) url = packLobby;
 					reloadBGM(url);
 				});

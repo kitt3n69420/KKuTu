@@ -979,8 +979,10 @@ function Room(room, channel) {
 							my.skipLeftTurn(seqIndex);
 						}
 					} else if (my.rule.rule === 'Wordgather') {
-						// 단어 모으기: 차례가 없는 협동 모드라 나간 사람만 빼고 남은 사람끼리 계속한다 (아래에서 아무도 없으면 끝냄)
+						// 단어 모으기: 차례가 없는 협동 모드라 나간 사람만 빼고 남은 사람끼리 계속한다.
+						// 혼자 남으면 실패로 끝낸다 (크레이지 믹스는 아래 공용 처리가 끝냄. 마스터는 사본이라 워커에서만)
 						my.game.seq.splice(seqIndex, 1);
+						if (!my.crazy && my.game.seq.length === 1 && Cluster.isWorker) my.route("endAlone");
 					} else {
 						// 비서바이벌 모드: 기존 로직
 						// 중퇴 플레이어의 pending item 정리 (stale _itemTurnActive 방지)
@@ -1022,7 +1024,7 @@ function Room(room, channel) {
 
 				// 코옵 모드는 자체 종료 조건(목표 턴 달성/실패/자기 턴 이탈)만으로 끝나야 하므로
 				// 인원이 줄었다는 이유만으로 강제 종료하지 않는다 (남의 턴 이탈 시 계속 진행).
-				// 단어 모으기는 혼자 남아도 계속한다.
+				// 단어 모으기는 혼자 남으면 위 퇴장 처리에서 실패로 끝내므로 여기서는 아무도 없을 때만 끝낸다.
 				// 크레이지 믹스는 협동 라운드여도 1명만 남으면 바로 끝낸다 (무효 처리)
 				if (my.gaming && (my.crazy || !my.rule.coop) && my.game.seq.length < (my.rule.rule === 'Wordgather' && !my.crazy ? 1 : 2)) my.roundEnd();
 			}

@@ -278,6 +278,12 @@ function effectiveSoundPackName(packName) {
 	return (month >= 11 || month <= 3) ? '끄투겨울' : '끄투여름';
 }
 
+// 로비 BGM '기본'("")은 매년 12/13~12/25에 크리스마스 BGM (팩에 LobbyXmasBGM.mp3가 있으면 그것, 없으면 media/kkutu 것)
+function isXmasLobbyBGMDay() {
+	var now = new Date();
+	return now.getMonth() == 11 && now.getDate() >= 13 && now.getDate() <= 25;
+}
+
 function resolveActiveBeat(beatMode, packName) {
 	if (beatMode === 'mid') return BEAT_Mid;
 	if (beatMode === 'default') return BEAT;

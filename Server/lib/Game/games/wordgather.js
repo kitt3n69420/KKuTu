@@ -96,7 +96,6 @@ function isHanbang(w) {
 // 주제 코드: 430 지명, 190 동물, 270 식물, 360 음악, 350 운동, 490 컴퓨터, 240 수학, 530 화학, 310 언어
 var CONDITIONS = [
 	{ code: 'THEME_PLACE', diff: 0, test: hasTheme('430') },
-	{ code: 'THEME_ANIMAL', diff: 0, test: hasTheme('190') },
 	{ code: 'INIT_M', diff: 0, test: initial('ㅁ') },
 	{ code: 'INIT_H', diff: 0, test: initial('ㅎ') },
 	{ code: 'HEAD_I', diff: 0, test: head('이') },
@@ -116,6 +115,7 @@ var CONDITIONS = [
 
 		{ code: 'THEME_COMPUTER', diff: 2, test: hasTheme('490') },
 	{ code: 'THEME_PLANT', diff: 2, test: hasTheme('270') },
+	{ code: 'THEME_ANIMAL', diff: 2, test: hasTheme('190') },
 	{ code: 'THEME_SPORTS', diff: 2, test: hasTheme('350') },
 	{ code: 'THEME_MATH', diff: 2, test: hasTheme('240') },
 	{ code: 'THEME_CHEM', diff: 2, test: hasTheme('530') },
@@ -264,6 +264,17 @@ exports.turnEnd = function () {
 	my.game._rrt = setTimeout(function () {
 		my.roundEnd();
 	}, 3000);
+};
+// 혼자 남음 (room.js 퇴장 처리가 워커에서 부름): 실패로 게임 끝.
+// 라운드 중이면 시간 초과와 같이 이번 라운드 점수는 1/10만 남긴다. 혼자 감산(경험치 0.05배)은 getRewards가 인원 1명으로 건다
+exports.endAlone = function () {
+	var my = this;
+
+	if (!my.game.late) return my.turnEnd();
+	// 이미 끝내는 중 (실패 화면 뒤, 마지막 라운드 성공 뒤 roundEnd가 예약돼 있음)
+	if (my.game.wgState === 'fail' || (my.game.wgState === 'success' && my.game.round >= my.round)) return;
+	// 라운드 사이 (성공 직후·조건 안내 중): 깎을 이번 라운드 점수가 없으니 바로 끝낸다
+	my.roundEnd();
 };
 exports.submit = function (client, text) {
 	var my = this;

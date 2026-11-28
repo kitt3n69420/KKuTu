@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Rule the words! KKuTu Online
  * Copyright (C) 2017 JJoriping(op@jjo.kr)
  * 
@@ -525,6 +525,8 @@ $(document).ready(function () {
 				if (lobbySound) {
 					lobbySound.value = "/media/bgm/" + savedSettings.lobbyBGM;
 				}
+			} else if (isXmasLobbyBGMDay()) {
+				$data._soundList.find(function (s) { return s.key === "lobby"; }).value = (currentPack && resolvePackSoundPath(packs, currentPack, "LobbyXmasBGM.mp3")) || "/media/kkutu/LobbyXmasBGM.mp3";
 			}
 
 			loadSounds($data._soundList, function () {
@@ -2343,8 +2345,9 @@ $(document).ready(function () {
 				$.get("/soundpacks", function (packs) {
 					var effName = effectiveSoundPackName(packName);
 					var pack = packs.find(function (p) { return p.name === effName; });
-					url = "/media/kkutu/LobbyBGM.mp3"; // Default fallback
-					var packLobby = pack && resolvePackSoundPath(packs, pack, "LobbyBGM.mp3");
+					var lobbyFile = isXmasLobbyBGMDay() ? "LobbyXmasBGM.mp3" : "LobbyBGM.mp3";
+					url = "/media/kkutu/" + lobbyFile; // Default fallback
+					var packLobby = pack && resolvePackSoundPath(packs, pack, lobbyFile);
 					if (packLobby) url = packLobby;
 					reloadBGM(url);
 				});
@@ -11030,7 +11033,7 @@ $lib.Rtype.cleanup = function () {
 	s.$msg.remove();
 };
 
-/**
+﻿/**
  * Rule the words! KKuTu Online
  * Copyright (C) 2017 JJoriping(op@jjo.kr)
  * 
@@ -13805,7 +13808,7 @@ function changeSoundPack(newPackName, callback) {
 		}, true);
 	});
 }
-/**
+﻿/**
  * Rule the words! KKuTu Online
  * Copyright (C) 2017 JJoriping(op@jjo.kr)
  * 
@@ -14083,6 +14086,12 @@ function effectiveSoundPackName(packName) {
 	if (packName && packName !== '기본') return packName;
 	var month = new Date().getMonth() + 1;
 	return (month >= 11 || month <= 3) ? '끄투겨울' : '끄투여름';
+}
+
+// 로비 BGM '기본'("")은 매년 12/13~12/25에 크리스마스 BGM (팩에 LobbyXmasBGM.mp3가 있으면 그것, 없으면 media/kkutu 것)
+function isXmasLobbyBGMDay() {
+	var now = new Date();
+	return now.getMonth() == 11 && now.getDate() >= 13 && now.getDate() <= 25;
 }
 
 function resolveActiveBeat(beatMode, packName) {
