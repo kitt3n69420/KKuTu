@@ -91,6 +91,7 @@ block Jungle
 	span#EVENT_ACTIVE_1ST= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_1st') !== -1) ? "true" : "false"
 	span#EVENT_ACTIVE_XMAS= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_26xmas') !== -1) ? "true" : "false"
 	span#EVENT_ACTIVE_WINTER= (locals.activeEventIds && locals.activeEventIds.indexOf('kkn_27winter') !== -1) ? "true" : "false"
+	span#EVENT_NONE= (locals.activeEventIds && locals.activeEventIds.length) ? "false" : "true"
 	span#ANNIV_MODE_COLOR= JSON.stringify(locals.ANNIV_MODE_COLOR || {})
 	span#KO_INJEONG= JSON.stringify(locals.KO_INJEONG)
 	span#EN_INJEONG= JSON.stringify(locals.EN_INJEONG)
@@ -1018,7 +1019,9 @@ block Middle
 	//- 성탄 기간에는 트리 창(drawXmasPanel), 겨울 간식 기간에는 간식 상점(drawWinterShop)
 	- var xmasLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_26xmas') !== -1;
 	- var winterLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_27winter') !== -1;
-	- var bigLive = annivLive || xmasLive || winterLive;
+	//- 진행 중인 이벤트가 하나도 없으면 미니게임 네 가지 중 하나(minigame.js drawMiniGame). 손님도 할 수 있음
+	- var noneLive = !(locals.activeEventIds && locals.activeEventIds.length);
+	- var bigLive = annivLive || xmasLive || winterLive || noneLive;
 	+Dialog('ExchangeDiag', bigLive ? 360 : 330, bigLive ? 480 : 420, chuseokLive ? 'eventMoonTab' : (annivLive ? 'annivTitle' : (xmasLive ? 'xmasTitle' : (winterLive ? 'winterTitle' : 'excWorkshop'))))
 		div.dialog-bar(style='padding: 5px;')
 			div#exc-list(style=`height: 380px; overflow-y: auto; ${chuseokLive || bigLive ? 'display: none;' : ''}`)
@@ -1029,6 +1032,8 @@ block Middle
 				div#event-xmas-panel(style='height: 440px;')
 			if winterLive
 				div#event-winter-panel(style='height: 440px;')
+			if noneLive
+				div#event-mini-panel(style='height: 440px;')
 	if winterLive
 		+Dialog('WinterStallDiag', 360, 480, 'winterStallTitle')
 			div.dialog-bar(style='padding: 5px;')

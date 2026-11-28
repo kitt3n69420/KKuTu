@@ -158,6 +158,19 @@
 		.card::after { content: ""; position: absolute; top: 9px; right: -24px; width: 76px; height: 9px; transform: rotate(45deg); background: #C8262F; }
 		.card:nth-child(even)::after { background: #1F7A46; }
 
+		/* 사진과 설명을 나란히 (추석 이벤트 페이지와 같은 짜임, reverse는 사진이 오른쪽) */
+		.mech-block { display: flex; align-items: center; gap: 28px; margin: 24px 0; }
+		.mech-block.reverse { flex-direction: row-reverse; }
+		.mech-image { flex: 0 0 44%; min-width: 0; text-align: center; }
+		.mech-image img { display: block; width: 100%; border-radius: 12px; border: 2px solid rgba(255, 226, 154, 0.35); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+		.mech-image .caption { margin-top: 8px; font-size: 0.9em; font-weight: bold; color: var(--gold); }
+		.mech-text { flex: 1; min-width: 0; }
+		.section .mech-text h3 { margin-top: 0; }
+		@media (max-width: 760px) {
+			.mech-block, .mech-block.reverse { flex-direction: column; gap: 16px; }
+			.mech-image { flex-basis: auto; width: 100%; max-width: 360px; }
+		}
+
 		/* 바닥에 쌓인 눈과 작은 트리 */
 		.closing { border-top: 0; padding-bottom: 14px; }
 		.ground { position: relative; z-index: 1; display: block; width: 100%; height: 130px; }
@@ -219,12 +232,35 @@
 				<li>언노운 워드 방, 바보 모드, 혼자 하는 방(봇과 하는 방, 연습 포함)에서는 빛이 <strong>아주 조금</strong>만 나와요. 그러니 친구들과 함께 해 보세요!</li>
 				<li>게임이 끝나기 전에 방을 나가면 그 판의 빛은 받지 못해요.</li>
 			</ul>
+
+			<div class="mech-block">
+				<div class="mech-image">
+					<img src="xmastree0.png" alt="이벤트 창의 트리 (꾸미기 전)">
+					<div class="caption">꾸미기 전 (0단계)</div>
+				</div>
+				<div class="mech-text">
+					<h3>이벤트 창에서 확인해요</h3>
+					<p>로비의 <strong>이벤트</strong> 단추를 누르면 모두가 함께 꾸미는 트리를 볼 수 있어요.</p>
+					<p>트리 아래에는 지금까지 <strong>트리에 달린 빛</strong>과 <strong>다음 단계까지 남은 빛</strong>, 그리고 <strong>내가 단 빛</strong>이 나와요.</p>
+				</div>
+			</div>
 		</div>
 	</section>
 
 	<section class="section">
 		<div class="inner panel">
 			<h2>트리 단계 보상</h2>
+			<div class="mech-block reverse">
+				<div class="mech-image">
+					<img src="xmastree1.png" alt="1단계를 넘은 트리: 전구, 선물상자, 소원 별">
+					<div class="caption">1단계(빛 25) 달성 후</div>
+				</div>
+				<div class="mech-text">
+					<h3>단계를 넘으면 트리가 꾸며져요</h3>
+					<p>모두가 단 빛이 단계 기준을 넘을 때마다 트리에 장식이 하나씩 더해져요. 1단계에서는 트리에 <strong>전구</strong>가 켜져요.</p>
+					<p>트리 밑에는 그 단계의 <strong>선물상자</strong>가 생기고, 밤하늘에는 1주년 때 빈 <strong>소원 별</strong>이 떠올라요.</p>
+				</div>
+			</div>
 			<div class="board">
 				<div class="card">
 					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/rudolph_nose.png" alt=""></div>
@@ -273,7 +309,11 @@
 			</ul>
 
 			<h3>밤하늘의 소원</h3>
-			<p>트리를 6단계까지 모두 꾸미면 밤하늘에 별이 떠올라요. 별을 누르면 1주년 때 <strong>별에게 빈 소원</strong>을 다시 만날 수 있어요. 소원은 익명이에요.</p>
+			<p>트리를 꾸미면 밤하늘에 별이 떠올라요. 별을 누르면 1주년 때 <strong>별에게 빈 소원</strong>을 다시 만날 수 있어요. 소원은 익명이에요.</p>
+			<ul class="rules">
+				<li>1단계에서는 <strong>먼저 빈 소원부터</strong> 전체의 1/6이 보이고, 단계가 오를 때마다 1/6씩 늘어나요.</li>
+				<li>6단계까지 모두 꾸미면 <strong>모든 소원</strong>이 밤하늘에 떠요.</li>
+			</ul>
 		</div>
 	</section>
 

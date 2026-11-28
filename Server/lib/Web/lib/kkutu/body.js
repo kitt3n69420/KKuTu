@@ -793,7 +793,8 @@ function onMessage(data) {
 			break;
 		case 'starting':
 			// 1주년 창은 보상 받기·바꾸기가 box를 바꾸므로 게임이 시작되면 닫는다 (게임이 끝날 때 게임 서버가 box를 덮어씀)
-			if (EVENT_ACTIVE_1ST || EVENT_ACTIVE_XMAS || EVENT_ACTIVE_WINTER) {
+			// 미니게임도 닫음 (미로의 방향키·WASD가 게임 중 키 입력을 가로채지 않게)
+			if (EVENT_ACTIVE_1ST || EVENT_ACTIVE_XMAS || EVENT_ACTIVE_WINTER || EVENT_NONE) {
 				$stage.dialog.exchangeWorkshop.hide();
 				$stage.dialog.winterStall.hide();
 			}
@@ -1853,6 +1854,8 @@ function updateUI(myRoom, refresh) {
 		updateRoom(false);
 		updateMe();
 	} else if (only == "for-gaming") {
+		// 미니게임 창: 'starting'을 못 받는 중도 참여·관전 입장도 게임 화면이 되면 닫음
+		if (EVENT_NONE) $stage.dialog.exchangeWorkshop.hide();
 		if ($data._gAnim) {
 			$stage.box.room.show();
 			$data._gAnim = false;

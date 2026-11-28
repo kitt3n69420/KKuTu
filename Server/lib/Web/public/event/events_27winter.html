@@ -70,6 +70,20 @@
 		.step p { font-size: 0.88em; line-height: 1.55; color: #CFD8F6; }
 		.step strong { color: var(--gold); }
 
+		/* 간식집 가는 길: 게임 화면 사진 + 설명 (서리 낀 유리 카드, 두 번째 줄은 사진이 오른쪽) */
+		.guide { margin: 40px 0 0; }
+		.guide-title { margin-bottom: 18px; text-align: center; font-size: 1.4em; color: #FFFFFF; text-shadow: 0 0 10px rgba(255, 170, 90, 0.6); }
+		.guide-row { display: flex; align-items: center; gap: 26px; margin-bottom: 18px; padding: 18px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 16px; background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(6px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+		.guide-row.reverse { flex-direction: row-reverse; }
+		.guide-shot { flex: 0 0 46%; min-width: 0; text-align: center; }
+		.guide-shot img { display: inline-block; max-width: 100%; max-height: 440px; border-radius: 12px; border: 2px solid rgba(255, 217, 138, 0.45); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); vertical-align: top; }
+		.guide-shot .caption { margin-top: 8px; font-size: 0.88em; font-weight: bold; color: var(--gold); }
+		.guide-text { flex: 1; min-width: 0; }
+		.guide-text h3 { margin-bottom: 8px; font-size: 1.15em; color: #FFFFFF; }
+		.guide-text p { margin-bottom: 8px; line-height: 1.7; color: #CFD8F6; word-break: keep-all; }
+		.guide-text p:last-child { margin-bottom: 0; }
+		.guide-text strong { color: var(--gold); }
+
 		/* 눈 덮인 동네 (하늘과 포장마차 사이) */
 		.town { position: relative; display: block; width: 100%; height: 150px; margin-top: 18px; }
 		.town .house { fill: #1B2049; }
@@ -177,6 +191,10 @@
 			.step + .step::before { content: none; }
 			.step .ico { grid-row: 1 / 3; width: 56px; height: 56px; margin: 0; }
 			.town { height: 96px; }
+			.guide-title { font-size: 1.2em; }
+			.guide-row, .guide-row.reverse { flex-direction: column; gap: 14px; padding: 14px; }
+			.guide-shot { flex-basis: auto; width: 100%; }
+			.guide-shot img { max-height: 400px; }
 			.plank { padding: 20px 16px 14px; }
 			.inside { margin: 0 6px; padding: 44px 10px 24px; border-left-width: 7px; border-right-width: 7px; }
 			.menu .note, .menu.special .note { width: 100%; max-width: 330px; }
@@ -234,6 +252,32 @@
 				<li class="step"><b>2</b><div class="ico"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/snack_bundle.png" alt=""></div><h2>간식 모으기</h2><p>5종 중 하나가 랜덤으로 나와요. 글자 조각의 <strong>1.2배</strong>쯤!</p></li>
 				<li class="step"><b>3</b><div class="ico"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/head/hotteok_hat.png" alt=""><img src="/img/kkutu/moremi/front/pojangmacha.png" alt=""></div><h2>메뉴로 바꾸기</h2><p><strong>이벤트</strong> 단추 → 포장마차의 <strong>모레미</strong>를 누르면 메뉴판이 열려요.</p></li>
 			</ol>
+
+			<div class="guide">
+				<h2 class="guide-title">모레미 간식집 가는 길</h2>
+				<div class="guide-row">
+					<div class="guide-shot">
+						<img src="winter_stall_outside.png" alt="이벤트 창의 포장마차">
+						<div class="caption">이벤트 창의 포장마차</div>
+					</div>
+					<div class="guide-text">
+						<h3>포장마차를 찾아가요</h3>
+						<p>로비의 <strong>이벤트</strong> 단추를 누르면 모레미가 지키는 간식 포장마차가 나와요.</p>
+						<p>계산대 뒤의 <strong>모레미</strong>나 &lsquo;어서 와!&rsquo; 말풍선을 누르면 가게 안으로 들어가요.</p>
+					</div>
+				</div>
+				<div class="guide-row reverse">
+					<div class="guide-shot">
+						<img src="winter_stall_inside.png" alt="가게 안의 내 간식과 메뉴판">
+						<div class="caption">가게 안</div>
+					</div>
+					<div class="guide-text">
+						<h3>메뉴판에서 바꿔요</h3>
+						<p>가게 안에서는 지금 가진 <strong>내 간식</strong> 개수와 메뉴판이 보여요. 메뉴마다 필요한 간식과 개수가 오른쪽에 적혀 있어요.</p>
+						<p>간식이 넉넉한 메뉴를 누르고 확인하면 바로 바꿔 드려요. 간식이 모자란 메뉴는 흐리게 보이고 누를 수 없어요.</p>
+					</div>
+				</div>
+			</div>
 		</div>
 		<svg class="town" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g class="house"><rect x="0" y="90" width="120" height="70"/><path d="M99 65L150 35L201 65Z"/><rect x="105" y="65" width="90" height="95"/><rect x="190" y="102" width="150" height="58"/><path d="M324 76L370 46L416 76Z"/><rect x="330" y="76" width="80" height="84"/><rect x="400" y="50" width="140" height="110"/><path d="M524 88L580 58L636 88Z"/><rect x="530" y="88" width="100" height="72"/><rect x="620" y="68" width="160" height="92"/><path d="M764 96L815 66L866 96Z"/><rect x="770" y="96" width="90" height="64"/><rect x="850" y="56" width="130" height="104"/><path d="M964 82L1025 52L1086 82Z"/><rect x="970" y="82" width="110" height="78"/><rect x="1070" y="64" width="140" height="96"/></g><g class="smoke" style="animation-delay:-0s"><circle cx="150" cy="85" r="7"/><circle cx="156" cy="69" r="9"/><circle cx="152" cy="49" r="11"/></g><rect class="chimney" x="144" y="91" width="14" height="22"/><g class="smoke" style="animation-delay:-1.3s"><circle cx="565" cy="62" r="7"/><circle cx="571" cy="46" r="9"/><circle cx="567" cy="26" r="11"/></g><rect class="chimney" x="559" y="68" width="14" height="22"/><g class="smoke" style="animation-delay:-2.6s"><circle cx="1010" cy="68" r="7"/><circle cx="1016" cy="52" r="9"/><circle cx="1012" cy="32" r="11"/></g><rect class="chimney" x="1004" y="74" width="14" height="22"/><g class="cap"><rect x="-3" y="86" width="126" height="7" rx="3.5"/><path d="M99 65L150 35L201 65L193 68L150 41L107 68Z"/><rect x="187" y="98" width="156" height="7" rx="3.5"/><path d="M324 76L370 46L416 76L408 79L370 52L332 79Z"/><rect x="397" y="46" width="146" height="7" rx="3.5"/><path d="M524 88L580 58L636 88L628 91L580 64L532 91Z"/><rect x="617" y="64" width="166" height="7" rx="3.5"/><path d="M764 96L815 66L866 96L858 99L815 72L772 99Z"/><rect x="847" y="52" width="136" height="7" rx="3.5"/><path d="M964 82L1025 52L1086 82L1078 85L1025 58L972 85Z"/><rect x="1067" y="60" width="146" height="7" rx="3.5"/></g><g class="win"><rect x="12" y="104" width="10" height="12" rx="2"/><rect x="84" y="104" width="10" height="12" rx="2"/><rect x="36" y="126" width="10" height="12" rx="2"/><rect x="84" y="126" width="10" height="12" rx="2"/><rect x="36" y="148" width="10" height="12" rx="2"/><rect x="141" y="79" width="10" height="12" rx="2"/><rect x="141" y="101" width="10" height="12" rx="2"/><rect x="165" y="123" width="10" height="12" rx="2"/><rect x="117" y="145" width="10" height="12" rx="2"/><rect x="165" y="145" width="10" height="12" rx="2"/><rect x="250" y="116" width="10" height="12" rx="2"/><rect x="298" y="116" width="10" height="12" rx="2"/><rect x="202" y="138" width="10" height="12" rx="2"/><rect x="250" y="138" width="10" height="12" rx="2"/><rect x="322" y="138" width="10" height="12" rx="2"/><rect x="366" y="90" width="10" height="12" rx="2"/><rect x="366" y="112" width="10" height="12" rx="2"/><rect x="390" y="134" width="10" height="12" rx="2"/><rect x="412" y="64" width="10" height="12" rx="2"/><rect x="460" y="64" width="10" height="12" rx="2"/><rect x="412" y="86" width="10" height="12" rx="2"/><rect x="484" y="86" width="10" height="12" rx="2"/><rect x="436" y="108" width="10" height="12" rx="2"/><rect x="484" y="108" width="10" height="12" rx="2"/><rect x="436" y="130" width="10" height="12" rx="2"/><rect x="508" y="130" width="10" height="12" rx="2"/><rect x="542" y="102" width="10" height="12" rx="2"/><rect x="590" y="102" width="10" height="12" rx="2"/><rect x="542" y="124" width="10" height="12" rx="2"/><rect x="614" y="124" width="10" height="12" rx="2"/><rect x="566" y="146" width="10" height="12" rx="2"/><rect x="614" y="146" width="10" height="12" rx="2"/><rect x="632" y="82" width="10" height="12" rx="2"/><rect x="704" y="82" width="10" height="12" rx="2"/><rect x="752" y="82" width="10" height="12" rx="2"/><rect x="656" y="104" width="10" height="12" rx="2"/><rect x="704" y="104" width="10" height="12" rx="2"/><rect x="656" y="126" width="10" height="12" rx="2"/><rect x="728" y="126" width="10" height="12" rx="2"/><rect x="680" y="148" width="10" height="12" rx="2"/><rect x="728" y="148" width="10" height="12" rx="2"/><rect x="782" y="110" width="10" height="12" rx="2"/><rect x="806" y="132" width="10" height="12" rx="2"/><rect x="886" y="70" width="10" height="12" rx="2"/><rect x="934" y="70" width="10" height="12" rx="2"/><rect x="886" y="92" width="10" height="12" rx="2"/><rect x="958" y="92" width="10" height="12" rx="2"/><rect x="910" y="114" width="10" height="12" rx="2"/><rect x="958" y="114" width="10" height="12" rx="2"/><rect x="862" y="136" width="10" height="12" rx="2"/><rect x="910" y="136" width="10" height="12" rx="2"/><rect x="982" y="96" width="10" height="12" rx="2"/><rect x="1054" y="96" width="10" height="12" rx="2"/><rect x="1006" y="118" width="10" height="12" rx="2"/><rect x="1054" y="118" width="10" height="12" rx="2"/><rect x="1006" y="140" width="10" height="12" rx="2"/><rect x="1106" y="78" width="10" height="12" rx="2"/><rect x="1178" y="78" width="10" height="12" rx="2"/><rect x="1130" y="100" width="10" height="12" rx="2"/><rect x="1178" y="100" width="10" height="12" rx="2"/><rect x="1082" y="122" width="10" height="12" rx="2"/><rect x="1130" y="122" width="10" height="12" rx="2"/><rect x="1082" y="144" width="10" height="12" rx="2"/><rect x="1154" y="144" width="10" height="12" rx="2"/></g></svg>
 	</header>

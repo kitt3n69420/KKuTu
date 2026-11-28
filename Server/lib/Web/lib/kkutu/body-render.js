@@ -1139,7 +1139,7 @@ function annivClaim(track, tier) {
 
 // ===== 성탄 이벤트 창: 우리의 트리를 꾸며줘! =====
 // 서버 전체 빛이 단계 기준을 넘을 때마다 트리에 한 겹씩 더 그리고(그림은 모두 코드, SVG) 트리 밑에 선물상자를 하나씩 놓는다.
-// 선물상자를 누르면 그 단계 보상을 받는다. 6단계를 다 꾸미면 밤하늘에 별이 떠서, 누르면 1주년 때 별에게 빈 소원이 보인다.
+// 선물상자를 누르면 그 단계 보상을 받는다. 1단계부터 밤하늘에 별이 떠서, 누르면 1주년 때 별에게 빈 소원이 보인다 (오래된 순으로 단계/6만, 6단계는 모두).
 // 나무 네 겹: [꼭대기 y, 밑단 y, 밑단 반폭, 밑단 물결 수]. 위 겹이 아래 겹을 덮는다
 var XMAS_TREE = { cx: 160, tiers: [[30, 70, 25, 3], [48, 98, 40, 4], [70, 128, 56, 5], [94, 160, 73, 6]] };
 // 선물상자 자리: [가운데 x, 바닥 y, 폭, 높이, 색]. n단계 상자 = n번째 자리. 트리 양옆 바닥에 무리 지어 놓는다
@@ -1196,7 +1196,7 @@ function xmasRender($panel, res) {
 		$("<div>").addClass("xmas-next").text(next ? L['xmasNext'].replace("{V1}", commify(next - res.total)) : L['xmasDone']),
 		$("<div>").addClass("xmas-mine" + (res.mine < res.claimMin ? " xmas-mine-short" : ""))
 			.text(L['xmasMine'].replace("{V1}", commify(res.mine)) + (res.mine < res.claimMin ? " · " + L['xmasNeedMine'].replace("{V1}", res.claimMin) : "")),
-		$("<div>").addClass("anniv-help").text(L[res.wishes ? 'xmasWishHelp' : 'xmasGiftHelp']),
+		$("<div>").addClass("anniv-help").text(stage >= res.tiers.length ? L['xmasWishHelp'] : L['xmasGiftHelp'] + (res.wishes && res.wishes.length ? " " + L['xmasWishSome'] : "")),
 		xmasDonateBox(res),
 		$("<div>").addClass("anniv-help").text(L['xmasHelp'])
 	);
@@ -1260,8 +1260,8 @@ function xmasClaim(tier) {
 	});
 }
 // 트리 그림. 단계마다 한 겹씩 더한다
-// 0 나무 → 1 전구(겹마다 늘어진 전선) → 2 장식 구슬(가지 끝) → 3 금색 줄 → 4 꼭대기 별 → 5 내리는 눈 → 6 트리 뒤의 빛과 소원 별
-// gifts: [{tier, item, open}] 트리 밑 선물상자, wishes: 다 꾸몄을 때 밤하늘 별(1주년 소원), on: { gift(g), wish(w) } 눌렀을 때
+// 0 나무 → 1 전구(겹마다 늘어진 전선) → 2 장식 구슬(가지 끝) → 3 금색 줄 → 4 꼭대기 별 → 5 내리는 눈 → 6 트리 뒤의 빛
+// gifts: [{tier, item, open}] 트리 밑 선물상자, wishes: 밤하늘 별(1주년 소원, 단계마다 늘어남), on: { gift(g), wish(w) } 눌렀을 때
 function xmasDrawTree(stage, gifts, wishes, on) {
 	// 창 폭이 PC·모바일마다 달라서 칸을 꽉 채우고 넘치는 가장자리는 자른다 (땅·언덕은 양옆으로 넉넉히 그림)
 	var svg = annivSvg("svg", { "class": "xmas-tree-svg", viewBox: "0 0 320 210", preserveAspectRatio: "xMidYMid slice" });
@@ -1372,7 +1372,7 @@ function xmasDrawTree(stage, gifts, wishes, on) {
 		add("circle", { cx: cx, cy: 27, r: 22, fill: "url(#xmas-g-glow)" });
 		add("path", { d: annivStarPath(outline, [0, 2, 4, 6, 8], 13), transform: "translate(" + cx + ",27)", fill: "url(#xmas-g-star)", "class": "xmas-top-star" });
 	}
-	if (wishes && wishes.length) xmasDrawWishStars(svg, wishes, on.wish); // 6 다 꾸미면 밤하늘에 소원 별
+	if (wishes && wishes.length) xmasDrawWishStars(svg, wishes, on.wish); // 밤하늘에 소원 별 (1단계부터)
 	if (gifts.length) xmasDrawGifts(svg, gifts, on.gift);
 	if (stage >= 5) { // 5 내리는 눈 (맨 앞)
 		for (k = 0; k < 28; k++) {
@@ -1413,7 +1413,8 @@ function xmasDrawGifts(svg, gifts, onGift) {
 		svg.appendChild(g);
 	});
 }
-// 다 꾸민 트리 위 밤하늘의 소원 별. 자리·색·크기는 소원 id로 정해서 열 때마다 같다 (트리와 달은 피하고, 다른 별과 가장 먼 곳)
+// 트리 위 밤하늘의 소원 별. 자리·색·크기는 소원 id로 정해서 열 때마다 같다 (트리와 달은 피하고, 다른 별과 가장 먼 곳)
+// 오래된 소원부터 놓으므로 단계가 올라 별이 늘어도 먼저 뜬 별의 자리는 그대로다
 function xmasDrawWishStars(svg, wishes, onWish) {
 	var outline = [], placed = [], k;
 

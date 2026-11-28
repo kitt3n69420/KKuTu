@@ -1487,7 +1487,7 @@ exports.run = function (Server, page) {
   Server.get("/event/xmas/status", function (req, res) {
     xmasLoad(req, res, function (uid, ev, total, mine, user) {
       if (!ev) return res.json({ active: false });
-      var full = xmasStage(total) >= XMAS.TIERS.length; // 다 꾸미면 밤하늘 별에 1주년 소원
+      var stage = xmasStage(total); // 1단계부터 밤하늘 별에 1주년 소원 (단계만큼 늘어남)
       var _wishes = [], _failed = false;
       function fail() { if (_failed) return; _failed = true; res.json({ error: 500 }); }
       function done() {
@@ -1496,12 +1496,14 @@ exports.run = function (Server, page) {
           total: total, mine: mine, claimMin: XMAS.CLAIM_MIN, tiers: XMAS.TIERS, rewards: XMAS.REWARDS,
           claimed: xmasOwnedTiers(user),
           dust: xmasDustOf(user.box), dustPerBundle: XMAS.STARDUST_PER_BUNDLE, lightPerBundle: XMAS.LIGHT_PER_BUNDLE,
-          wishes: full ? _wishes : null
+          wishes: stage ? _wishes : null
         });
       }
       // 1주년 소원 벽과 같은 내용 (승인된 것만, 오래된 순, 작성자 정보는 응답에 넣지 않음)
-      if (full) MainDB.event_wish.find(["eventid", XMAS.WISH_EVENT_ID], ["status", "approved"]).sort(["id", 1]).on(function ($r) {
-        _wishes = ($r || []).map(function (w) {
+      // 단계 n에서는 오래된 소원부터 전체의 n/6만 보낸다 (올림이라 1단계에도 하나 이상, 6단계는 모두)
+      if (stage) MainDB.event_wish.find(["eventid", XMAS.WISH_EVENT_ID], ["status", "approved"]).sort(["id", 1]).on(function ($r) {
+        $r = $r || [];
+        _wishes = $r.slice(0, Math.ceil($r.length * stage / XMAS.TIERS.length)).map(function (w) {
           return { id: w.id, date: new Date(w.day * 86400000).toISOString().slice(0, 10), text: w.text };
         });
         done();

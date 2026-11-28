@@ -1473,13 +1473,13 @@ Object.keys(exports.ANNIV.MODES).forEach(function (c) {
 
 // 성탄 이벤트 (2026-12-16 00:00 ~ 2027-01-16 00:00 KST): 우리의 트리를 꾸며줘! (1주년 이벤트와 연동)
 // 빛을 모으는 길은 둘: (1, 주) 게임이 끝날 때 사람마다 빛을 얻는다 (2, 짬처리) 1주년 별가루를 색 상관없이 50개당 빛 2로 기부한다 (50개 미만이 남았으면 모두 내고 빛 1).
-// 게임 빛은 1주년 별가루 식(Const.annivStarCount)에 EXP_PER_STAR만 10배로 준다 (별가루 10개 분량 플레이 = 빛 1, 기부는 25개 = 빛 1이라 기부 쪽이 더 박하다).
+// 게임 빛은 1주년 별가루 식(Const.annivStarCount)에 EXP_PER_STAR만 3.2배로 준다 (별가루 3.2개 분량 플레이 = 빛 1, 기부는 25개 = 빛 1이라 기부 쪽이 더 박하다).
 // 얻은 빛은 내 기여(event_contrib)와 서버 전체 합(shared_collecting)에 더한다. 전체 합이 단계를 넘을 때마다
-// 트리가 한 단계 꾸며지고 트리 밑에 선물상자가 하나 생긴다 (누르면 그 단계 보상). 6단계를 다 꾸미면 밤하늘 별에서 1주년 소원을 볼 수 있다.
+// 트리가 한 단계 꾸며지고 트리 밑에 선물상자가 하나 생긴다 (누르면 그 단계 보상). 밤하늘 별에서 1주년 소원을 볼 수 있다 (오래된 순으로 단계/6만, 6단계는 모두).
 exports.XMAS = {
 	EVENT_ID: "kkn_26xmas",
 	COUNTER_ID: "xmas_tree", // shared_collecting.id
-	WISH_EVENT_ID: "kkn_1st", // 다 꾸민 뒤 밤하늘 별: 1주년 별에게 빈 소원 중 승인된 것 (작성자는 숨김)
+	WISH_EVENT_ID: "kkn_1st", // 밤하늘 별: 1주년 별에게 빈 소원 중 승인된 것 (작성자는 숨김)
 	// 서버 전체 빛 (사용자 확정 2026-11-20)
 	TIERS: [25, 50, 100, 200, 300, 500],
 	REWARDS: ["rudolph_nose", "gingerbread", "deer_headband", "xmas_nick", "xmas_bg", "snowfall_front"],
@@ -1489,7 +1489,7 @@ exports.XMAS = {
 	// 별가루가 한 묶음(50개)도 안 남았을 때는 남은 별가루를 모두 내고 빛 1을 받을 수 있다 (짬처리)
 	DONATE_MAX: 999, // 한 번에 기부할 수 있는 묶음
 	ANNIV_DUST: ["stardust_r", "stardust_y", "stardust_g", "stardust_b", "stardust_p"],
-	EXP_PER_STAR: 2000, // 1주년(200)의 10배
+	EXP_PER_STAR: 640, // 1주년(200)의 3.2배 (2026-11-28 2000에서 바꿈: 1만 경험치당 빛 1 → 약 3,200당 1)
 	MODE_MUL: {}, // 1주년과 달리 스피드퀴즈를 깎지 않음 (2026-11-26)
 	UNKNOWN_MUL: 0.1,
 	XBB_MUL: 0.02,

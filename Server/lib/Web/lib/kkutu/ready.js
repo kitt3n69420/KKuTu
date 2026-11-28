@@ -403,6 +403,7 @@ $(document).ready(function () {
 	EVENT_ACTIVE_1ST = $("#EVENT_ACTIVE_1ST").html() == "true";
 	EVENT_ACTIVE_XMAS = $("#EVENT_ACTIVE_XMAS").html() == "true";
 	EVENT_ACTIVE_WINTER = $("#EVENT_ACTIVE_WINTER").html() == "true";
+	EVENT_NONE = $("#EVENT_NONE").html() == "true";
 	ANNIV_MODE_COLOR = JSON.parse($("#ANNIV_MODE_COLOR").html() || "{}");
 	KO_INJEONG = JSON.parse($("#KO_INJEONG").html() || "[]");
 	EN_INJEONG = JSON.parse($("#EN_INJEONG").html() || "[]");
@@ -2898,7 +2899,7 @@ $(document).ready(function () {
 	});
 	$stage.menu.exchange.on('click', function (e) {
 		if ($data._gaming) return fail(438);
-		if ($data.guest) return fail(459);
+		if ($data.guest && !EVENT_NONE) return fail(459); // 이벤트가 없을 때의 미니게임은 손님도 할 수 있음
 		if (showDialog($stage.dialog.exchangeWorkshop)) {
 			// 추석 이벤트 기간에는 이 다이얼로그가 교환소 대신 달가루 패널을 보여준다 (아이템 교환소가 없는 이벤트라서)
 			if (EVENT_ACTIVE_KWC) drawMoonPanel();
@@ -2907,6 +2908,8 @@ $(document).ready(function () {
 			// 성탄 기간에는 트리 꾸미기 창, 겨울 간식 기간에는 간식 상점
 			else if (EVENT_ACTIVE_XMAS) drawXmasPanel();
 			else if (EVENT_ACTIVE_WINTER) drawWinterShop();
+			// 진행 중인 이벤트가 하나도 없으면 미니게임 (minigame.js)
+			else if (EVENT_NONE) drawMiniGame();
 			else drawExchangeWorkshop();
 		}
 	});
