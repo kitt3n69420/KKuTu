@@ -40,6 +40,7 @@ var PQ_CANVAS_W = 288;
 var PQ_CANVAS_H = 180;
 var MAX_STROKES = 500;
 var MAX_POINTS_PER_BATCH = 200;
+var PQ_UNDO_MAX = 10; // 사람들 화면의 되돌리기 칸 수 (rule_picture.js PQ_UNDO_MAX와 같게)
 
 function shuffleArray(arr) {
     for (var i = arr.length - 1; i > 0; i--) {
@@ -182,6 +183,7 @@ exports.roundReady = function () {
             my.game.scores = {};
             my.game.strokes = [];
             my.game._currentStroke = null;
+            my.game._undoable = 0;
 
             my.byMaster('roundReady', {
                 round: my.game.round,
@@ -202,6 +204,7 @@ exports.roundReady = function () {
                 my.game.scores = {}; // Track scores for average calculation
                 my.game.strokes = []; // Reset canvas strokes
                 my.game._currentStroke = null;
+                my.game._undoable = 0;
 
                 my.byMaster('roundReady', {
                     round: my.game.round,
@@ -272,11 +275,28 @@ exports.turnEnd = function () {
     my.game._rrt = setTimeout(my.roundReady, 3000);
 };
 
+// 디스코드 그림 로그(그림퀴즈 채널): 처음 맞힌 사람이 나온 순간의 그림, 아무도 못 맞혔으면 라운드가 끝난 순간의 그림.
+// winnerId가 없으면 아무도 못 맞힌 라운드. 그린 것이 없으면(빈 캔버스) 보내지 않는다
+function sendPictureLog(drawerId, winnerId) {
+    var my = this;
+    if (typeof my.sendPictureLog !== 'function') return;
+    var strokes = (my.game.strokes || []).slice();
+    var cur = my.game._currentStroke;
+    if (cur) strokes.push({ pts: cur.pts.slice(), c: cur.c, w: cur.w }); // 긋는 중인 선도 그 순간까지 넣는다
+    // 모두 지우기 앞은 그림에 안 남으므로 뺀다
+    for (var i = strokes.length - 1; i >= 0; i--) {
+        if (strokes[i].clear) { strokes = strokes.slice(i + 1); break; }
+    }
+    if (!strokes.length) return;
+    my.sendPictureLog(my.game.answer ? my.game.answer._id : "", drawerId, winnerId, my.game.round, strokes);
+}
+
 // 디스코드 라운드 로그: 정답·그린 사람·맞힌/못 맞힌/포기한 사람 (그린 사람은 못 맞힌 사람에서 뺀다)
 function sendRoundLog(drawerId) {
     var my = this;
     if (typeof my.sendQuizRoundEnd !== 'function') return;
     var winners = (my.game.winner || []).slice();
+    if (!winners.length) sendPictureLog.call(my, drawerId, null); // 아무도 못 맞혔으면 끝난 순간의 그림
     var giveup = (my.game.giveup || []).slice();
     // seq의 봇은 객체라 id로 바꿔서 비교 (그림퀴즈는 지금 봇이 없지만 다른 퀴즈 로그와 같게)
     var missed = (my.game.seq || []).map(function (s) { return (s && typeof s === 'object') ? s.id : s; }).filter(function (id) {
@@ -336,6 +356,7 @@ exports.submit = function (client, text) {
 
         // First correct guesser becomes next drawer
         if (my.game.primary === 0) {
+            sendPictureLog.call(my, drawerId, client.id); // 처음 맞힌 순간의 그림
             my.game.nextDrawer = client.id;
             // Reduce time after first correct answer
             if (my.game.roundTime - t > 10000) {
@@ -464,20 +485,15 @@ exports.handleDraw = function (client, msg) {
     if (msg.end) {
         if (my.game._currentStroke) {
             for (var j = 0; j < msg.pts.length; j++) my.game._currentStroke.pts.push(msg.pts[j]);
-            my.game.strokes.push(my.game._currentStroke);
+            pushStroke.call(my, my.game._currentStroke);
             my.game._currentStroke = null;
         } else {
-            my.game.strokes.push({ pts: msg.pts.slice(), c: msg.c, w: msg.w });
+            pushStroke.call(my, { pts: msg.pts.slice(), c: msg.c, w: msg.w });
         }
     } else if (!my.game._currentStroke) {
         my.game._currentStroke = { pts: msg.pts.slice(), c: msg.c, w: msg.w };
     } else {
         for (var j = 0; j < msg.pts.length; j++) my.game._currentStroke.pts.push(msg.pts[j]);
-    }
-
-    // Limit total strokes to prevent memory abuse
-    if (my.game.strokes.length > MAX_STROKES) {
-        my.game.strokes.shift();
     }
 
     // Relay to all clients
@@ -502,11 +518,21 @@ exports.handleFill = function (client, msg) {
     if (msg.x < 0 || msg.x > PQ_CANVAS_W || msg.y < 0 || msg.y > PQ_CANVAS_H) return;
     if (typeof msg.c !== 'string' || msg.c.length > 20) return;
 
-    my.game.strokes.push({ fill: true, x: msg.x, y: msg.y, c: msg.c });
-    if (my.game.strokes.length > MAX_STROKES) my.game.strokes.shift();
+    pushStroke.call(my, { fill: true, x: msg.x, y: msg.y, c: msg.c });
 
     my.byMaster('fill', { x: msg.x, y: msg.y, c: msg.c }, true);
 };
+
+// 선 하나·채우기·모두 지우기를 쌓는다 (디스코드 그림 로그가 이걸로 그림을 다시 그림).
+// 사람들 화면은 그때마다 되돌리기 칸을 하나 쌓으므로(최대 PQ_UNDO_MAX) 되돌릴 수 있는 수도 같이 센다
+function pushStroke(stroke) {
+    var my = this;
+    if (!my.game.strokes) my.game.strokes = [];
+    my.game.strokes.push(stroke);
+    my.game._undoable = Math.min((my.game._undoable || 0) + 1, PQ_UNDO_MAX);
+    // Limit total strokes to prevent memory abuse
+    if (my.game.strokes.length > MAX_STROKES) my.game.strokes.shift();
+}
 
 // Handle clear canvas from drawer
 exports.handleClear = function (client) {
@@ -519,9 +545,9 @@ exports.handleClear = function (client) {
     // Only drawer can clear
     if (client.id !== drawerId) return;
 
-    // Reset canvas state
-    my.game.strokes = [];
+    // Reset canvas state (모두 지우기도 되돌릴 수 있어서 비우지 않고 표시만 쌓는다)
     my.game._currentStroke = null;
+    pushStroke.call(my, { clear: true });
 
     // Broadcast to all players
     my.byMaster('clear', {
@@ -536,6 +562,12 @@ exports.handleUndo = function (client) {
     var drawerId = my.game.drawer;
     if (drawerId && drawerId.id) drawerId = drawerId.id;
     if (client.id !== drawerId) return;
+
+    // 사람들 화면은 마지막 동작 전 모습으로 돌아간다 (되돌리기 칸이 남아 있을 때만)
+    if (my.game._undoable > 0 && my.game.strokes && my.game.strokes.length > 0) {
+        my.game.strokes.pop();
+        my.game._undoable--;
+    }
 
     my.byMaster('undo', {}, true);
 };
@@ -620,6 +652,7 @@ exports.handlePass = function (client) {
         my.game.scores = {};
         my.game.strokes = [];
         my.game._currentStroke = null;
+        my.game._undoable = 0;
 
         my.byMaster('roundReady', {
             round: my.game.round,
@@ -641,6 +674,7 @@ exports.handlePass = function (client) {
             my.game.scores = {};
             my.game.strokes = []; // Reset canvas strokes
             my.game._currentStroke = null;
+            my.game._undoable = 0;
 
             my.byMaster('roundReady', {
                 round: my.game.round,

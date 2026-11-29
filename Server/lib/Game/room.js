@@ -1825,6 +1825,25 @@ function Room(room, channel) {
 			process.send({ type: "quiz-round-end", room: my.id, data: data });
 		}
 	};
+	// 그림퀴즈 그림 로그 (디스코드 그림퀴즈 채널). strokes는 picture.js my.game.strokes 형식, winnerId가 없으면 아무도 못 맞힌 라운드
+	my.sendPictureLog = function (answer, drawerId, winnerId, round, strokes) {
+		function resolveId(id) {
+			return DIC[id] ? my.getPlayerName(DIC[id]) : String(id);
+		}
+		var data = {
+			answer: answer,
+			drawer: drawerId ? resolveId(drawerId) : null,
+			winner: winnerId ? resolveId(winnerId) : null,
+			round: round || my.game.round || 0,
+			totalRounds: my.round || 0,
+			strokes: strokes
+		};
+		if (Cluster.isMaster) {
+			DiscordRelay("picture-log", { room: my.id, data: data });
+		} else if (Cluster.isWorker) {
+			process.send({ type: "picture-log", room: my.id, data: data });
+		}
+	};
 	// 이구동성: 질문·선택지와 누가 어느 쪽을 골랐는지 (seq에 사람은 id, 봇은 객체로 들어 있음)
 	my.sendUnisonRoundEnd = function (question, choices, picks, sides, tie, alone) {
 		var groups = choices.map(function () { return []; }), none = [];

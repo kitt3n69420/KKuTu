@@ -3,7 +3,7 @@
  * Handles event notifications and slash commands
  */
 
-const { Client, GatewayIntentBits, SlashCommandBuilder, EmbedBuilder, REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown } = require('discord.js');
+const { Client, GatewayIntentBits, SlashCommandBuilder, EmbedBuilder, REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder, escapeMarkdown } = require('discord.js');
 const safeRegex = require('safe-regex');
 const JLog = require('./jjlog');
 const LANG = require('../Web/lang/ko_KR.json');
@@ -20,6 +20,8 @@ const REPORT_CHANNEL_ID = '1529461366900133958';
 // 1주년 별빛 이벤트 '소원을 말해봐' 채널: 자정에 확정된 소원을 보내고 관리자가 하나씩 승인/거절한다
 const WISH_CHANNEL_ID = '1570426751912509580';
 const WISH_POLL_MS = 5 * 60 * 1000;
+// 그림퀴즈 그림 채널: 처음 맞힌 사람이 나온 순간(아무도 못 맞히면 라운드가 끝난 순간)의 그림
+const PICTURE_CHANNEL_ID = '1576543069388538038';
 const WISH_BATCH = 30; // 한 번에 보내는 최대 개수
 const BOT_PERMISSIONS = '9193377795136';
 const MAX_RESULTS = 20;
@@ -30,6 +32,7 @@ const MAX_REGEX_QUANTIFIERS = 5;
 const VALID_WORD_CHARS = /^[0-9a-zㄱ-ㅣ가-힣ぁ-んァ-ヶ]+$/;
 const DB_TIMEOUT = 8000;
 const logToFile = FallbackLog.logToFile;
+const PictureRender = require('./picture-render'); // 위 상수 줄 번호가 인계 문서에 적혀 있어서 맨 위가 아니라 여기에 둠
 
 function isBotAvailable() {
     return isEnabled && isReady && !!channel;
@@ -2983,6 +2986,41 @@ exports.notifyQuizRoundEnd = function (roomId, data) {
 
         await channel.send({ embeds: [embed] });
     }, 'notifyQuizRoundEnd');
+};
+
+/**
+ * Log a picture-quiz drawing to the dedicated picture channel
+ * 처음 맞힌 사람이 나온 순간의 그림, 아무도 못 맞혔으면 라운드가 끝난 순간의 그림 (서버가 받은 선을 다시 그려서 PNG로 보냄)
+ * @param {number} roomId - Room ID
+ * @param {object} data - { answer, drawer, winner, round, totalRounds, strokes } (winner가 null이면 아무도 못 맞힘)
+ */
+exports.logPicture = function (roomId, data) {
+    if (!data) return;
+    const { answer, drawer, winner, round, totalRounds, strokes } = data;
+    const roundText = (round && totalRounds) ? ` (${round}/${totalRounds})` : '';
+
+    if (!isBotAvailable()) {
+        logToFile(`[그림퀴즈그림] ${roomId}번 방${roundText} 정답: ${answer} | 그린 사람: ${drawer} | ${winner ? '처음 맞힌 사람: ' + winner : '아무도 못 맞힘'}`);
+        return;
+    }
+
+    safeExecute(async () => {
+        // fetch는 캐시에 있으면 API를 부르지 않는다 (재접속하면 새 client에서 다시 받음)
+        const pictureChannel = await client.channels.fetch(PICTURE_CHANNEL_ID);
+        if (!pictureChannel) return;
+        const file = new AttachmentBuilder(PictureRender.render(strokes), { name: 'picture.png' });
+        const embed = new EmbedBuilder()
+            .setColor(0x3498DB)
+            .setTitle(`🎨 ${roomId}번 방 그림${roundText}`)
+            .setDescription([
+                `**정답: ${answer}**`,
+                `✏️ 그린 사람: ${drawer}`,
+                winner ? `✅ 처음 맞힌 사람: ${winner}` : '❌ 아무도 못 맞힘'
+            ].join('\n'))
+            .setImage('attachment://picture.png')
+            .setTimestamp();
+        await pictureChannel.send({ embeds: [embed], files: [file] });
+    }, 'logPicture');
 };
 
 /**

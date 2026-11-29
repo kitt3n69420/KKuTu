@@ -103,6 +103,9 @@ process.on('message', function (msg) {
         case 'notify-unison-round-end':
             DiscordBot.notifyUnisonRoundEnd(msg.roomId, msg.data);
             break;
+        case 'notify-picture-log':
+            DiscordBot.logPicture(msg.roomId, msg.data);
+            break;
         case 'notify-game-over':
             DiscordBot.notifyGameOver(msg.roomId, msg.rankings);
             break;

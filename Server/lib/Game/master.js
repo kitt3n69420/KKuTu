@@ -134,6 +134,11 @@ function formatDiscordFallback(type, data) {
       if (qd.giveup && qd.giveup.length) parts.push(`포기: ${qd.giveup.join(", ")}`);
       return `[퀴즈라운드종료] ${data.roomId}번 방${qRoundText} ${parts.join(" | ")}`;
     }
+    case "notify-picture-log": {
+      var pd = data.data || {};
+      var pRoundText = (pd.round && pd.totalRounds) ? ` (${pd.round}/${pd.totalRounds})` : "";
+      return `[그림퀴즈그림] ${data.roomId}번 방${pRoundText} 정답: ${pd.answer} | 그린 사람: ${pd.drawer} | ${pd.winner ? "처음 맞힌 사람: " + pd.winner : "아무도 못 맞힘"}`;
+    }
     case "notify-unison-round-end": {
       var ud = data.data || {};
       var uRoundText = (ud.round && ud.totalRounds) ? ` (${ud.round}/${ud.totalRounds})` : "";
@@ -206,6 +211,9 @@ function relayDiscordEvent(type, data) {
       break;
     case "unison-round-end":
       discordSend("notify-unison-round-end", { roomId: data.room, data: data.data });
+      break;
+    case "picture-log":
+      discordSend("notify-picture-log", { roomId: data.room, data: data.data });
       break;
     case "game-over":
       discordSend("notify-game-over", { roomId: data.room, rankings: data.rankings });
@@ -982,6 +990,7 @@ Cluster.on("message", function (worker, msg) {
     case "round-end":
     case "quiz-round-end":
     case "unison-round-end":
+    case "picture-log":
     case "game-over":
     case "room-settings":
     case "bot-settings":
@@ -1390,6 +1399,8 @@ function processClientRequest($c, msg) {
         break;
       }
       if (msg.whisper) {
+        // 로비 귓속말도 디스코드 로그에 남긴다 (방 안 귓속말은 slave.js가 보냄)
+        discordSend("notify-whisper-log", { profile: $c.profile, message: msg.value, targets: msg.whisper });
         msg.whisper.split(",").forEach((v) => {
           if ((temp = DIC[DNAME[v]])) {
             temp.send("chat", {
