@@ -18,3 +18,4 @@ Server/nul
 Server/lib/Web/public/media/common/Rmxn*
 Server/discord-fallback.log
 Server/monitor.log
+tools/prestart.log

@@ -41,6 +41,7 @@ var KKuTu = require("./kkutu");
 var Lizard = require("../sub/lizard");
 var MainDB = require("../Web/db");
 var JLog = require("../sub/jjlog");
+var TableLoader = require("../sub/table-loader");
 var GLOBAL = require("../sub/global.json");
 var LANG_DATA = {
   'ko_KR': require("../Web/lang/ko_KR.json"),
@@ -190,6 +191,11 @@ MainDB.ready = function () {
   JLog.success("DB is ready.");
   KKuTu.init(MainDB, DIC, ROOM, GUEST_PERMISSION);
   DB_READY = true;
+  // 통계·봇용 표와 사전 인덱스를 메모리에 다 올리면 마스터에 알린다. 마스터는 그때까지 유저 접속을 붙잡아 둔다
+  TableLoader.onIdle(function () {
+    JLog.success(`Tables loaded on @${CHAN}`);
+    process.send({ type: "tables-ready" });
+  });
 };
 Server.on("connection", function (socket, info) {
   var chunk = info.url.slice(1).split("&");

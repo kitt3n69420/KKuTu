@@ -49,7 +49,8 @@ async function main() {
     console.log("Scanning directory for .tsv files...");
 
     try {
-        var files = fs.readdirSync(__dirname).filter(function (file) {
+        // 파일 이름(tools 폴더 안)을 인자로 주면 그 파일만 처리 (prestart.js가 파일을 하나씩 넘김)
+        var files = process.argv.length > 2 ? process.argv.slice(2) : fs.readdirSync(__dirname).filter(function (file) {
             return file.endsWith('.tsv');
         });
 
@@ -68,6 +69,7 @@ async function main() {
         console.log("\n=== All done ===");
     } catch (err) {
         console.error("Error:", err);
+        process.exitCode = 1;
     } finally {
         pool.end();
     }
@@ -168,6 +170,7 @@ async function processTsvFile(filename) {
             } catch (err) {
                 console.error("    ! DB Error on row " + (i + 1) + ":", err.message);
                 errorCount++;
+                process.exitCode = 1; // DB 오류는 실패로 끝내서 prestart.js가 이 파일을 반영됨으로 기록하지 않게 함
             }
         }
 
@@ -175,6 +178,7 @@ async function processTsvFile(filename) {
 
     } catch (e) {
         console.error("  DB Connection Error:", e.message);
+        process.exitCode = 1;
     } finally {
         if (client) client.release();
     }

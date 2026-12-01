@@ -43,10 +43,11 @@ var config = {
     database: GLOBAL.PG_DATABASE || 'kkutu'
 };
 
-var TPW_TYPE = '-1';
-var TPW_MEAN = "\uFF021\uFF02"; // ＂1＂
-var TPW_THEME = 'TPW';
-var TPW_FLAG = 2; // 어인정
+// 단어를 넣는 규칙(type -1, theme TPW, 어인정)은 관리 페이지 일괄 추가와 같이 쓴다 (Server/lib/sub/word-adder.js)
+var WordAdder = require('../Server/lib/sub/word-adder.js');
+function log(line, isError) {
+    (isError ? console.error : console.log)(line);
+}
 
 function getWordsFromArgs() {
     // 커맨드라인 인자에서 단어 수집
@@ -91,45 +92,19 @@ async function main() {
     try {
         client = await pool.connect();
 
-        var stats = { inserted: 0, skipped: 0, error: 0 };
-
-        for (var word of words) {
-            if (/^\d|\d$/.test(word)) {
-                console.log("  [ERR] '" + word + "' - 숫자로 시작하거나 끝나는 단어는 추가할 수 없습니다.");
-                stats.error++;
-                continue;
-            }
-            try {
-                var res = await client.query(
-                    "SELECT _id FROM kkutu_ko WHERE _id = $1", [word]
-                );
-
-                if (res.rowCount > 0) {
-                    console.log("  [SKIP] '" + word + "' - 이미 존재함");
-                    stats.skipped++;
-                } else {
-                    await client.query(
-                        "INSERT INTO kkutu_ko (_id, type, theme, mean, flag, hit) VALUES ($1, $2, $3, $4, $5, 0)",
-                        [word, TPW_TYPE, TPW_THEME, TPW_MEAN, TPW_FLAG]
-                    );
-                    console.log("  [INSERT] '" + word + "'");
-                    stats.inserted++;
-                }
-            } catch (err) {
-                console.error("  [ERR] '" + word + "':", err.message);
-                stats.error++;
-            }
-        }
+        var stats = await WordAdder.addSpecialWords(client, words, log);
+        if (stats.error) process.exitCode = 1; // DB 오류는 실패로 끝내서 prestart.js가 반영됨으로 기록하지 않게 함
 
         console.log("\n=== 완료 ===");
-        console.log("추가: " + stats.inserted + ", 스킵(이미 존재): " + stats.skipped + ", 오류: " + stats.error);
+        console.log("추가: " + stats.inserted + ", 스킵(이미 존재): " + stats.skipped + ", 오류: " + (stats.rejected + stats.error));
 
     } catch (e) {
         console.error("DB 오류:", e.message);
+        process.exitCode = 1;
     } finally {
         if (client) client.release();
         await pool.end();
     }
 }
 
-main().catch(function (e) { console.error(e); });
+main().catch(function (e) { console.error(e); process.exitCode = 1; });

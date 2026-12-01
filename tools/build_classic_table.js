@@ -16,6 +16,7 @@
 var Const = require('../Server/lib/const');
 var util = require('../Server/lib/Game/games/classic-util');
 var T = require('../Server/lib/Game/games/classic-table');
+var SwapTable = require('./swap_table');
 
 var COVER = 0.97; // 한국어 연결 글자 커버리지
 var LOW = 5; // 이 값 이하로 이을 단어가 남으면 공격 후보
@@ -241,9 +242,9 @@ function run(DB, lang, sql) {
 	});
 }
 
-/** build() 결과를 kkutu_classic_<lang> 테이블로 다시 만든다 (DROP 후 CREATE) */
+/** build() 결과를 kkutu_classic_<lang>_new에 다 만든 뒤 kkutu_classic_<lang>과 바꿔치기한다 (swap_table.js) */
 function save(DB, lang, out) {
-	var table = "kkutu_classic_" + lang;
+	var table = SwapTable.newName("kkutu_classic_" + lang);
 	var chain = run(DB, lang, "DROP TABLE IF EXISTS " + table).then(function () {
 		return run(DB, lang, "CREATE TABLE " + table + " (" +
 			"dir varchar(1) NOT NULL, link varchar(1) NOT NULL, pool varchar(1) NOT NULL, sub varchar(4) NOT NULL, rank smallint NOT NULL, " +
@@ -261,6 +262,8 @@ function save(DB, lang, out) {
 	}
 	return chain.then(function () {
 		return run(DB, lang, "ANALYZE " + table);
+	}).then(function () {
+		return run(DB, lang, SwapTable.swapSql("kkutu_classic_" + lang));
 	});
 }
 

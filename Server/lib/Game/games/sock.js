@@ -452,7 +452,8 @@ exports.submit = function (client, text, data) {
 };
 exports.getScore = function (text, delay) {
 	var my = this;
-	var len = (my.rule && my.rule.lang === "en") ? Math.round(text.length / 2) : text.length;
+	// 영어는 글자 수를 반으로 쳐서 2글자 단어가 0점이 되므로, 2글자는 3글자 점수로 친다
+	var len = (my.rule && my.rule.lang === "en") ? Math.round(Math.max(text.length, 3) / 2) : text.length;
 
 	return Math.round(Math.pow(len - 1, 1.6) * 8);
 };

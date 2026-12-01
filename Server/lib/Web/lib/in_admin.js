@@ -21,11 +21,17 @@
 	var $temp = {};
 
 	// ===== 상수 =====
+	// DB kkutu_shop.group 값 (이름은 게임 언어 파일 GLOBAL.GROUP_*)
 	var SHOP_GROUPS = {
-		'spec': '특수', 'skin': '스킨', 'badge': '휘장', 'head': '머리',
-		'eye': '눈', 'mouth': '입', 'clothes': '옷', 'hs': '손발', 'back': '배경'
+		'Mhead': '모레미 머리', 'Meye': '모레미 눈', 'Mmouth': '모레미 입', 'Mclothes': '모레미 옷',
+		'Mshoes': '모레미 발', 'Mhand': '모레미 손', 'Mback': '모레미 배경', 'Mfront': '모레미 전경',
+		'BDG1': '보물 휘장', 'BDG2': '희귀 휘장', 'BDG3': '고급 휘장', 'BDG4': '일반 휘장',
+		'NIK': '이름 스킨', 'CNS': '소모품', 'PIX': '글자 조각', 'eventcol': '이벤트 수집품'
 	};
-	var SHOP_LANGS = [['ko_KR', '한국어'], ['en_US', '영어'], ['ja_JP', '일본어']];
+	// kkutu_shop_desc의 name_<코드> / desc_<코드> 칸
+	var SHOP_LANGS = [['ko_KR', '한국어'], ['en_US', '영어'], ['ja_JP', '일본어'], ['nya', '냐체']];
+	// 효과 편집기가 다루는 options 키. 나머지 키는 저장할 때 그대로 둔다 (소문자 ai는 AI 체크로 읽고 저장할 때 AI로 바뀜)
+	var SHOP_OPT_KEYS = ['gEXP', 'gMNY', 'hEXP', 'hMNY', 'gif', 'AI', 'ai'];
 	var TERM_UNITS = [
 		['초', 1], ['분', 60], ['시간', 3600], ['일', 86400], ['주', 604800], ['개월', 2592000]
 	];
@@ -121,7 +127,9 @@
 	};
 	var HTTP_ERROR_TEXT = {
 		400: '요청이 거부되었습니다. 관리 암호와 입력값을 확인하세요.',
-		404: '찾을 수 없습니다.'
+		404: '찾을 수 없습니다.',
+		413: '보낸 내용이 너무 큽니다. 파일을 나눠 주세요.',
+		422: '이 언어의 주제 목록에 없는 주제 ID입니다.'
 	};
 	// checkAdmin()은 HTTP 200으로 { error } 를 돌려주므로 성공 콜백에서 따로 걸러냄
 	function failed(res) {
@@ -310,9 +318,54 @@
 		return val > 0 ? val * unit : 0;
 	}
 	function groupPutter(id, selected) {
-		var pairs = [];
-		for (var k in SHOP_GROUPS) pairs.push([k, SHOP_GROUPS[k]]);
+		var pairs = selected ? [] : [['', '-- 분류 고르기 --']];
+		for (var k in SHOP_GROUPS) pairs.push([k, k + ' ' + SHOP_GROUPS[k]]);
 		return selectOf(id, pairs, selected);
+	}
+	// 품목 그림 주소 (게임 body.js의 iImage와 같은 규칙, 옛 Mhs 손발 예외는 뺌)
+	function shopImage(id, group, gif) {
+		var ext = gif ? '.gif' : '.png';
+		id = encodeURIComponent(id);
+		group = String(group || '');
+		if (group.slice(0, 3) === 'BDG') return '/img/kkutu/moremi/badge/' + id + ext;
+		if (group.charAt(0) === 'M') return '/img/kkutu/moremi/' + group.slice(1) + '/' + id + ext;
+		return '/img/kkutu/shop/' + id + (group === 'NIK' ? ext : '.png');
+	}
+	function refreshShopImage(sid) {
+		var elId = getEl(sid + '-_id'), elGroup = getEl(sid + '-group'), elGif = getEl(sid + '-opt-gif'), img = getEl(sid + '-img');
+		if (!elId || !elGroup || !img) return;
+		$(img).removeClass('broken').attr('src', shopImage($.trim(elId.value), elGroup.value, elGif && elGif.checked));
+	}
+	// 판매 시작 (kkutu_shop.updatedAt, ms) <-> datetime-local 값
+	function toLocalInput(ms) {
+		if (!ms) return '';
+		var d = new Date(Number(ms));
+		if (isNaN(d.getTime())) return '';
+		function z(n) { return (n < 10 ? '0' : '') + n; }
+		return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
+	}
+	// 고친 경우에만 ms를 돌려준다 (그대로면 null이라 원래 값의 초·밀리초를 보존)
+	function readSale(sid, orig) {
+		var el = getEl(sid + '-sale');
+		if (!el || !el.value || el.value === toLocalInput(orig)) return null;
+		var t = new Date(el.value).getTime();
+		return isNaN(t) ? null : t;
+	}
+	// tools/shop_manager.js처럼 가격 100당 1%를 경험치·핑 배율에 무작위로 나눈다 (분당 효과는 건드리지 않음)
+	function fillEffectsFromCost(sid) {
+		var cost = parseInt((getEl(sid + '-cost') || {}).value) || 0;
+		var base = Math.floor(cost / 100);
+		if (base <= 0) return false;
+		var mny = Math.floor(Math.random() * (base + 1));
+		getEl(sid + '-opt-gMNY').value = mny || '';
+		getEl(sid + '-opt-gEXP').value = (base - mny) || '';
+		return true;
+	}
+	function hasNoEffects(sid) {
+		return ['gEXP', 'gMNY', 'hEXP', 'hMNY'].every(function (k) {
+			var el = getEl(sid + '-opt-' + k);
+			return !el || !parseFloat(el.value);
+		});
 	}
 	function optionsPutter(sid, opts) {
 		opts = opts || {};
@@ -334,16 +387,29 @@
 				$('<label>').append(
 					$('<input>').attr({ 'id': sid + '-opt-gif', 'type': 'checkbox' })
 						.prop('checked', opts.hasOwnProperty('gif'))
-				).append(' GIF')
+						.on('change', function () { refreshShopImage(sid); })
+				).append(' GIF'),
+				$('<label>').attr('title', '상점·옷장에 "AI 제작" 표시').append(
+					$('<input>').attr({ 'id': sid + '-opt-AI', 'type': 'checkbox' })
+						.prop('checked', !!(opts.AI || opts.ai))
+				).append(' AI 제작'),
+				$('<button>').attr('title', '가격 100당 1%를 경험치·핑 배율에 무작위로 나눕니다').text('가격으로')
+					.on('click', function () {
+						if (!fillEffectsFromCost(sid)) toast('가격이 100 이상이어야 효과를 나눌 수 있습니다.', 'err');
+					})
 			)
 		);
 		return $wrap;
 	}
-	function readOptions(sid) {
-		var opts = {};
+	// base = DB에 있던 options. 편집기에 없는 키(예: 소문자 ai)는 그대로 두고, 편집기에 있는 키만 입력값으로 바꾼다
+	function readOptions(sid, base) {
+		var opts = {}, k;
+		for (k in base) {
+			if (base.hasOwnProperty(k) && SHOP_OPT_KEYS.indexOf(k) < 0) opts[k] = base[k];
+		}
 		var eGEXP = getEl(sid + '-opt-gEXP'), eGMNY = getEl(sid + '-opt-gMNY');
 		var eHEXP = getEl(sid + '-opt-hEXP'), eHMNY = getEl(sid + '-opt-hMNY');
-		var eGIF = getEl(sid + '-opt-gif');
+		var eGIF = getEl(sid + '-opt-gif'), eAI = getEl(sid + '-opt-AI');
 		var gEXP = eGEXP ? (parseFloat(eGEXP.value) || 0) : 0;
 		var gMNY = eGMNY ? (parseFloat(eGMNY.value) || 0) : 0;
 		var hEXP = eHEXP ? (parseFloat(eHEXP.value) || 0) : 0;
@@ -354,20 +420,30 @@
 		if (hEXP) opts.hEXP = hEXP;
 		if (hMNY) opts.hMNY = hMNY;
 		if (gif) opts.gif = true;
+		if (eAI && eAI.checked) opts.AI = true;
 		return opts;
 	}
+	// item: DB 행. 새 품목이면 { group, options }만 줄 수 있음 (그림 폴더에서 찾은 품목)
 	function buildShopRow(nid, item, isNew) {
 		var sid = 'si-' + nid;
-		var opts = isNew ? {} : (item.options || {});
+		var opts = item.options || {};
 		var termSec = isNew ? 0 : (item.term || 0);
-		var group = isNew ? 'head' : (item.group || 'head');
+		var group = item.group || '';
+		// 새 품목은 지금부터 판매. 기존 품목은 DB 값 (없으면 빈칸 = 바꾸지 않음)
+		var sale = isNew ? Date.now() : item.updatedAt;
 
-		var $row = $('<tr>').attr({ 'id': 'gu-' + nid, 'data-id': nid });
+		var $row = $('<tr>').attr({ 'id': 'gu-' + nid, 'data-id': nid })
+			.data('opts', opts).data('sale', isNew ? null : item.updatedAt);
 		if (isNew) $row.addClass('gu-new');
 
 		$row
 			.append($('<td>').addClass('c-check').append($('<input>').attr('type', 'checkbox').addClass('shop-sel')))
-			.append($('<td>').append($('<input>').attr('id', sid + '-_id').addClass('w-g').val(nid)))
+			.append($('<td>').addClass('c-thumb').append(
+				$('<img>').attr({ 'id': sid + '-img', 'alt': '', 'src': shopImage(nid, group, opts.hasOwnProperty('gif')) })
+					.addClass('shop-thumb').on('error', function () { $(this).addClass('broken'); })
+			))
+			.append($('<td>').append($('<input>').attr('id', sid + '-_id').addClass('w-g').val(nid)
+				.on('change', function () { refreshShopImage(sid); })))
 			.append($('<td>').append(
 				$('<input>').attr({ 'id': sid + '-cost', 'type': 'number', 'min': '0' }).addClass('w-s')
 					.val(isNew ? '' : (item.cost || 0))
@@ -377,7 +453,11 @@
 					.val(isNew ? 0 : (item.hit || 0))
 			))
 			.append($('<td>').append(termPutter(sid, termSec)))
-			.append($('<td>').append(groupPutter(sid + '-group', group)))
+			.append($('<td>').append(groupPutter(sid + '-group', group).on('change', function () { refreshShopImage(sid); })))
+			.append($('<td>').append(
+				$('<input>').attr({ 'id': sid + '-sale', 'type': 'datetime-local', 'title': '이 시각 전에는 상점에 보이지 않고 살 수 없습니다' })
+					.val(toLocalInput(sale))
+			))
 			.append($('<td>').append(optionsPutter(sid, opts)));
 		SHOP_LANGS.forEach(function (l) {
 			$row.append($('<td>').addClass('lang-cell').append(
@@ -626,7 +706,7 @@
 				list: $('#db-list').val()
 			}, function (res) {
 				if (failed(res)) return;
-				toast(words.length + '개 단어 추가를 요청했습니다.');
+				toast(res);
 			});
 		});
 		$('#db-delete').on('click', function () {
@@ -645,6 +725,201 @@
 			});
 		});
 
+		// ===== 파일로 추가: 브라우저가 파일을 읽어 글자만 보낸다 (파일 자체는 서버로 가지 않음) =====
+		var FILE_MAX_BYTES = 1024 * 1024;
+		var BAD_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/; // 제어 문자, UTF-8로 못 읽은 글자
+		function postJson(url, obj, cb) {
+			return $.ajax({ url: url, type: 'POST', contentType: 'application/json; charset=utf-8', data: JSON.stringify(obj), dataType: 'json', success: cb });
+		}
+		function fmtSize(n) {
+			return n < 1024 ? n + 'B' : n < 1048576 ? Math.round(n / 1024) + 'KB' : (Math.round(n / 104857.6) / 10) + 'MB';
+		}
+		function setFileCell(i, cls, text, isErr) {
+			$('#wf-' + i + ' .' + cls).text(text).toggleClass('wf-err', !!isErr);
+		}
+		function describePlan(res) {
+			var themes = res.themes.length > 5 ? res.themes.slice(0, 5).join(',') + ' 외 ' + (res.themes.length - 5) + '개' : res.themes.join(',');
+			return res.lang + ' · 주제 ' + themes + ' (' + themeNames(res.themes.slice(0, 5).join(','), res.lang) + ') · 단어 ' + res.count + '개';
+		}
+		// 서버가 한 번에 받는 단어 수 (routes/admin.js의 MAX_FILE_WORDS). 넘으면 이만큼씩 나눠 보낸다
+		var FILE_CHUNK_WORDS = 10000;
+		// .txt는 단어(줄·쉼표)로, .tsv는 행으로 나눈다. 나눈 글을 서버가 읽은 결과는 원래 파일과 같다
+		function splitWordText(name, text) {
+			var isTsv = /\.tsv$/i.test(name), items = [];
+			text.split(/\r?\n/).forEach(function (line) {
+				if (isTsv) {
+					if ($.trim(line)) items.push(line);
+				} else {
+					line.split(',').forEach(function (w) {
+						w = $.trim(w);
+						if (w) items.push(w);
+					});
+				}
+			});
+			if (items.length <= FILE_CHUNK_WORDS) return [text];
+			var chunks = [];
+			for (var k = 0; k < items.length; k += FILE_CHUNK_WORDS) chunks.push(items.slice(k, k + FILE_CHUNK_WORDS).join('\n'));
+			return chunks;
+		}
+		// 나눈 묶음마다 서버에 판정을 물어 합친다 (DB는 바꾸지 않음)
+		function checkWordFile(i, entry) {
+			var n = entry.chunks.length, plan = { lang: '', themes: [], count: 0 };
+			(function check(k) {
+				if (k >= n) {
+					entry.ok = true;
+					setFileCell(i, 'wf-plan', describePlan(plan) + (n > 1 ? '\n1만 개가 넘어 ' + n + '번에 나눠 보냅니다 (기록도 ' + n + '개로 나뉨)' : ''));
+					$('#wf-' + i + ' .wf-sel').prop({ 'disabled': false, 'checked': true });
+					return;
+				}
+				postJson('/gwalli/wordfile', { check: true, name: entry.name, text: entry.chunks[k] }, function (res) {
+					if (failed(res)) return setFileCell(i, 'wf-plan', '확인하지 못했습니다.', true);
+					if (!res.ok) return setFileCell(i, 'wf-plan', (n > 1 ? (k + 1) + '/' + n + '번째 묶음: ' : '') + res.reason, true);
+					plan.lang = res.lang;
+					plan.count += res.count;
+					res.themes.forEach(function (t) { if (plan.themes.indexOf(t) < 0) plan.themes.push(t); });
+					check(k + 1);
+				});
+			})(0);
+		}
+		$('#db-files').on('change', function () {
+			var files = Array.prototype.slice.call(this.files || []);
+			this.value = ''; // 같은 파일을 다시 고를 수 있게
+			if (!files.length) return;
+			$temp.files = [];
+			var $t = $('#wf-data').empty();
+			files.forEach(function (f, i) {
+				var entry = { name: f.name, chunks: null, ok: false };
+				$temp.files.push(entry);
+				$('<tr>').attr('id', 'wf-' + i)
+					.append($('<td>').addClass('c-check').append($('<input>').attr('type', 'checkbox').addClass('wf-sel').prop('disabled', true)))
+					.append($('<td>').text(f.name))
+					.append($('<td>').addClass('c-nowrap').text(fmtSize(f.size)))
+					.append($('<td>').addClass('wf-plan').text('읽는 중…'))
+					.append($('<td>').addClass('wf-result'))
+					.appendTo($t);
+				if (!/\.(txt|tsv)$/i.test(f.name)) return setFileCell(i, 'wf-plan', '.txt / .tsv 파일만 받습니다.', true);
+				if (f.size > FILE_MAX_BYTES) return setFileCell(i, 'wf-plan', '1MB보다 큽니다. 나눠 주세요.', true);
+				var reader = new FileReader();
+				reader.onload = function () {
+					var text = String(reader.result || '');
+					if (BAD_TEXT.test(text)) return setFileCell(i, 'wf-plan', 'UTF-8 글자 파일이 아닙니다. (메모장에서 UTF-8로 저장해 주세요)', true);
+					entry.chunks = splitWordText(f.name, text);
+					checkWordFile(i, entry);
+				};
+				reader.onerror = function () { setFileCell(i, 'wf-plan', '파일을 읽지 못했습니다.', true); };
+				reader.readAsText(f, 'utf-8');
+			});
+		});
+		$('#wf-apply').on('click', function () {
+			var todo = [];
+			($temp.files || []).forEach(function (e, i) {
+				if (e.ok && $('#wf-' + i + ' .wf-sel').is(':checked')) todo.push(i);
+			});
+			if (!todo.length) return toast('반영할 파일을 고르세요.', 'err');
+			var pw = password();
+			if (!pw) return;
+			if (!confirm(todo.length + '개 파일의 단어를 DB에 넣을까요?\n잘못 넣었으면 아래 \'추가 기록\'에서 되돌릴 수 있습니다.')) return;
+			// 파일마다, 나눈 묶음마다 차례로 보낸다
+			var jobs = [];
+			todo.forEach(function (i) {
+				var e = $temp.files[i];
+				e.ok = false; // 같은 파일을 두 번 넣지 않게
+				e.lines = [];
+				e.hasErr = false;
+				$('#wf-' + i + ' .wf-sel').prop({ 'checked': false, 'disabled': true });
+				e.chunks.forEach(function (c, k) { jobs.push({ i: i, k: k }); });
+			});
+			(function next(j) {
+				if (j >= jobs.length) return loadWordLog();
+				var i = jobs[j].i, k = jobs[j].k, e = $temp.files[i], n = e.chunks.length;
+				var part = n > 1 ? (k + 1) + '/' + n : '';
+				function show(line, isErr) {
+					e.lines.push((part ? part + ': ' : '') + line);
+					if (isErr) e.hasErr = true;
+					setFileCell(i, 'wf-result', e.lines.join('\n'), e.hasErr);
+				}
+				setFileCell(i, 'wf-result', e.lines.concat([(part ? part + ': ' : '') + '넣는 중…']).join('\n'), e.hasErr);
+				postJson('/gwalli/wordfile', { name: e.name, text: e.chunks[k], pw: pw, part: part }, function (res) {
+					if (failed(res)) return;
+					if (!res.ok) show(res.reason, true);
+					else show(res.summary + ' (기록 #' + res.batch + ')');
+					next(j + 1);
+				}).fail(function () {
+					show('실패했습니다.', true);
+					next(j + 1);
+				});
+			})(0);
+		});
+
+		// ===== 추가 기록 · 되돌리기 =====
+		var WLOG_ACTIONS = { inserted: '새로 추가', overwritten: '덮어씀', updated: '주제 덧붙임' };
+		function loadWordLog() {
+			$.get('/gwalli/wordlog', function (res) {
+				if (failed(res)) return;
+				var $t = $('#wlog-data').empty();
+				if (!res.list.length) return $t.append(emptyRow(7, '기록이 없습니다.'));
+				res.list.forEach(function (b) {
+					$('<tr>').addClass('wlog-row').attr('data-id', b.id)
+						.append($('<td>').addClass('c-nowrap').text('#' + b.id))
+						.append($('<td>').addClass('c-nowrap').text(fmtDate(b.at)))
+						.append($('<td>').text(b.admin || '-'))
+						.append($('<td>').text(b.source + ' · ' + b.lang))
+						.append($('<td>').addClass('wlog-summary').text(b.summary || ''))
+						.append($('<td>').addClass('c-nowrap').text(b.remaining + ' / ' + b.changes))
+						.append($('<td>').addClass('c-nowrap').append(
+							$('<button>').addClass('wlog-more').text('단어 보기').prop('disabled', !b.changes),
+							$('<button>').addClass('wlog-undo-all danger').text('전체 되돌리기').prop('disabled', !b.remaining)
+						))
+						.appendTo($t);
+				});
+			});
+		}
+		function undoWords(batchId, ids, question) {
+			var pw = password();
+			if (!pw) return;
+			if (!confirm(question + '\n새로 넣은 단어는 지우고, 덮어쓰거나 주제를 덧붙인 단어는 원래대로 돌립니다.\n그 뒤에 다시 바뀐 단어는 건너뜁니다.')) return;
+			var data = { pw: pw, batch: batchId };
+			if (ids) data.ids = JSON.stringify(ids);
+			$.post('/gwalli/wordlog/undo', data, function (res) {
+				if (failed(res)) return;
+				var msg = '되돌림 ' + res.done.length + '개';
+				if (res.skipped.length) msg += ', 건너뜀 ' + res.skipped.length + '개: ' + res.skipped.map(function (s) { return s.word + '(' + s.note + ')'; }).join(', ');
+				toast(msg, res.skipped.length ? 'err' : 'ok');
+				loadWordLog();
+			});
+		}
+		$('#wlog-go').on('click', loadWordLog);
+		$('#wlog-data')
+			.on('click', '.wlog-more', function () {
+				var $row = $(this).closest('tr'), id = $row.attr('data-id');
+				if ($row.next().hasClass('wlog-detail')) return $row.next().remove();
+				$.get('/gwalli/wordlog/' + id, function (res) {
+					if (failed(res)) return;
+					var $list = $('<table>').addClass('admin-table wlog-words');
+					res.changes.forEach(function (c) {
+						$('<tr>')
+							.append($('<td>').text(c.word))
+							.append($('<td>').text(c.theme))
+							.append($('<td>').text(WLOG_ACTIONS[c.action] || c.action))
+							.append($('<td>').text(c.undone_at ? ('되돌림' + (c.undo_note && c.undo_note !== '되돌림' ? ' (' + c.undo_note + ')' : '')) : '반영됨'))
+							.append($('<td>').append(
+								$('<button>').addClass('wlog-undo-one').attr({ 'data-batch': id, 'data-id': c.id, 'data-word': c.word })
+									.text('되돌리기').prop('disabled', !!c.undone_at)
+							))
+							.appendTo($list);
+					});
+					$row.after($('<tr>').addClass('wlog-detail').append($('<td>').attr('colspan', 7).append($list)));
+				});
+			})
+			.on('click', '.wlog-undo-all', function () {
+				var id = parseInt($(this).closest('tr').attr('data-id'));
+				undoWords(id, null, '기록 #' + id + '의 단어를 모두 되돌릴까요?');
+			})
+			.on('click', '.wlog-undo-one', function () {
+				var $b = $(this);
+				undoWords(parseInt($b.attr('data-batch')), [parseInt($b.attr('data-id'))], '\'' + $b.attr('data-word') + '\'만 되돌릴까요?');
+			});
+
 		// ===== 상점 =====
 		function setShopHide(hiding) {
 			$('#shop-hide').toggleClass('on', hiding).text(hiding ? '전체 보기' : '새 품목만 보기');
@@ -657,18 +932,44 @@
 				if (!res || !res.goods) return toast('조회 실패: ' + JSON.stringify(res), 'err');
 				var $table = $('#shop-data').empty();
 				setShopHide(false);
-				if (!res.goods.length) $table.append(emptyRow(10, '품목이 없습니다.'));
+				if (!res.goods.length) $table.append(emptyRow(13, '품목이 없습니다.'));
 				res.goods.forEach(function (item) {
 					$table.append(buildShopRow(item._id, item, false));
 				});
 				res.desc.forEach(function (item) {
 					var sid = 'si-' + item._id;
-					['name_ko_KR', 'desc_ko_KR', 'name_en_US', 'desc_en_US', 'name_ja_JP', 'desc_ja_JP'].forEach(function (k) {
-						var el = getEl(sid + '-' + k);
-						if (el) el.value = item[k] || '';
+					SHOP_LANGS.forEach(function (l) {
+						['name_', 'desc_'].forEach(function (p) {
+							var el = getEl(sid + '-' + p + l[0]);
+							if (el) el.value = item[p + l[0]] || '';
+						});
 					});
 				});
 			});
+		});
+		// 모레미 그림 폴더에 그림만 있고 DB에 없는 품목을 새 품목 행으로 붙인다
+		$('#shop-missing').on('click', function () {
+			$.get('/gwalli/shop-missing', function (res) {
+				if (failed(res)) return;
+				if (!res || !res.list) return toast('찾기 실패: ' + JSON.stringify(res), 'err');
+				var added = 0;
+				res.list.forEach(function (m) {
+					if (getEl('gu-' + m.id)) return;
+					$('#shop-data .empty-row').remove();
+					var $row = buildShopRow(m.id, { group: m.group || '', options: m.gif ? { gif: true } : {} }, true).appendTo('#shop-data');
+					if (!m.sure) $row.addClass('need-check').attr('title', '그림 폴더: ' + m.folders.join(', ') + ' · 분류를 확인하세요');
+					added++;
+				});
+				toast(added ? ('DB에 없는 품목 ' + added + '개를 아래에 붙였습니다. 가격·이름을 채워 저장하세요.') : '그림 폴더에서 DB에 없는 품목을 찾지 못했습니다.');
+			});
+		});
+		$('#shop-fill-effects').on('click', function () {
+			var n = 0;
+			$('#shop-data tr:visible').each(function (i, o) {
+				var nid = $(o).attr('data-id');
+				if (nid && hasNoEffects('si-' + nid) && fillEffectsFromCost('si-' + nid)) n++;
+			});
+			toast(n ? (n + '개 행의 효과를 가격으로 채웠습니다. 저장해야 반영됩니다.') : '효과가 비어 있고 가격이 100 이상인 행이 없습니다.', n ? 'ok' : 'err');
 		});
 		$('#shop-hide').on('click', function () { setShopHide(!$(this).hasClass('on')); });
 		$('#shop-add').on('click', function () {
@@ -682,40 +983,51 @@
 			getEl('si-' + nid + '-cost').focus();
 		});
 		$('#shop-apply').on('click', function () {
-			var list = [];
+			var list = [], rows = [], noGroup = [];
 			$('#shop-data tr:visible').each(function (i, o) {
 				var nid = $(o).attr('data-id');
 				if (!nid) return;
 				var sid = 'si-' + nid;
 				var elId = getEl(sid + '-_id'), elCost = getEl(sid + '-cost'), elGroup = getEl(sid + '-group');
 				if (!elId || !elCost || !elGroup) return;
+				if (!elGroup.value) return noGroup.push(nid);
 				var elHit = getEl(sid + '-hit');
-				list.push({
-					_id: elId.value,
-					core: {
-						cost: parseInt(elCost.value) || 0,
-						hit: elHit ? (parseInt(elHit.value) || 0) : 0,
-						term: readTerm(sid),
-						group: elGroup.value,
-						updatedAt: Date.now(),
-						options: readOptions(sid)
-					},
-					text: {
-						name_ko_KR: (getEl(sid + '-name_ko_KR') || {}).value || '',
-						desc_ko_KR:  (getEl(sid + '-desc_ko_KR')  || {}).value || '',
-						name_en_US: (getEl(sid + '-name_en_US') || {}).value || '',
-						desc_en_US:  (getEl(sid + '-desc_en_US')  || {}).value || '',
-						name_ja_JP: (getEl(sid + '-name_ja_JP') || {}).value || '',
-						desc_ja_JP:  (getEl(sid + '-desc_ja_JP')  || {}).value || ''
-					}
+				var core = {
+					cost: parseInt(elCost.value) || 0,
+					hit: elHit ? (parseInt(elHit.value) || 0) : 0,
+					term: readTerm(sid),
+					group: elGroup.value,
+					options: readOptions(sid, $(o).data('opts') || {})
+				};
+				var sale = readSale(sid, $(o).data('sale'));
+				if (sale !== null) core.updatedAt = sale;
+				var text = {};
+				SHOP_LANGS.forEach(function (l) {
+					text['name_' + l[0]] = (getEl(sid + '-name_' + l[0]) || {}).value || '';
+					text['desc_' + l[0]] = (getEl(sid + '-desc_' + l[0]) || {}).value || '';
 				});
+				list.push({ _id: elId.value, core: core, text: text });
+				rows.push(o);
 			});
+			if (noGroup.length) return toast('분류를 고르지 않은 품목이 있습니다: ' + noGroup.join(', '), 'err');
 			if (!list.length) return toast('저장할 품목이 없습니다.', 'err');
 			var pw = password();
 			if (!pw) return;
 			$.post('/gwalli/shop', { list: JSON.stringify({ list: list }), pw: pw }, function (res) {
 				if (failed(res)) return;
-				toast(list.length + '개 품목을 저장했습니다.');
+				var results = (res && res.results) || [], bad = [];
+				results.forEach(function (r, i) {
+					var $o = $(rows[i]);
+					$o.removeClass('row-saved row-failed need-check').addClass(r.ok ? 'row-saved' : 'row-failed')
+						.attr('title', r.ok ? '' : ('저장 실패: ' + r.error));
+					if (r.ok) {
+						// 다음 저장 때 비교할 원래 값도 방금 저장한 값으로
+						$o.data('opts', list[i].core.options);
+						if (list[i].core.updatedAt) $o.data('sale', list[i].core.updatedAt);
+					} else bad.push(r.id);
+				});
+				if (bad.length) toast((results.length - bad.length) + '개 저장, ' + bad.length + '개 실패: ' + bad.join(', '), 'err');
+				else toast(results.length + '개 품목을 저장했습니다. 게임 서버는 다시 켜야 효과·봇에 반영됩니다.');
 			});
 		});
 		$('#shop-delete-selected').on('click', function () {

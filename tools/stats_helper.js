@@ -2,6 +2,7 @@ var DB = require('../Server/lib/Web/db');
 var Const = require('../Server/lib/const');
 var MissionTable = require('./build_mission_table');
 var ClassicTable = require('./build_classic_table');
+var SwapTable = require('./swap_table');
 
 // 사용법: node stats_helper.js [stats|mission|classic]  (생략하면 셋 다)
 //   stats   kkutu_stats_ko / kkutu_stats_en
@@ -28,7 +29,8 @@ function populateStats() {
 
     langs.forEach(function (lang) {
         console.log(`Fetching words from kkutu_${lang}...`);
-        DB.kkutu[lang].find().limit(['_id', true], ['type', true], ['flag', true], ['hit', true], ['theme', true]).on(function (words) {
+        // 풀 기본 statement_timeout(8초)은 전체 단어를 읽기에 빠듯하므로 늘린다
+        DB.kkutu[lang].find().limit(['_id', true], ['type', true], ['flag', true], ['hit', true], ['theme', true]).timeout(60000).on(function (words) {
             if (!words) {
                 console.error(`No words found for ${lang} or DB error.`);
                 if (--pending === 0) finalize();
@@ -136,6 +138,10 @@ function populateStats() {
             });
 
             if (--pending === 0) finalize();
+        }, null, function (err) {
+            // 읽기 오류면 DB 래퍼가 위 콜백을 부르지 않아 멈추므로 여기서 실패로 끝낸다
+            console.error(`Failed to read kkutu_${lang}:`, err);
+            process.exit(1);
         });
     });
 
@@ -173,10 +179,10 @@ function buildMissionTables(rowsByLang) {
     return chain.then(function () {
         return new Promise(function (resolve, reject) {
             console.log("\n[mission:ja] Fetching kkutu_ja...");
-            DB.kkutu['ja'].find().limit(['_id', true], ['theme', true], ['flag', true], ['hit', true]).on(function (rows) {
+            DB.kkutu['ja'].find().limit(['_id', true], ['theme', true], ['flag', true], ['hit', true]).timeout(60000).on(function (rows) {
                 if (!rows) return reject(new Error("No words found or DB error for ja"));
                 MissionTable.save(DB, 'ja', MissionTable.toRows(MissionTable.build(rows, 'ja'))).then(resolve, reject);
-            });
+            }, null, reject);
         });
     });
 }
@@ -235,10 +241,13 @@ function createEmptyStatsEn() {
 }
 
 function saveStatsKo(stats) {
-    return new Promise(function (resolveMain) {
+    return new Promise(function (resolveMain, rejectMain) {
         var keys = Object.keys(stats);
         var total = keys.length;
         var current = 0;
+        var table = SwapTable.newName("kkutu_stats_ko"); // 여기에 다 넣은 뒤 원래 표와 바꿔치기한다
+        var target = new DB.kkutu_stats_ko.constructor(table); // 같은 DB 풀을 쓰는 표 객체
+        var failed = 0;
 
         // Generate Columns String (16 states: bit0=noInjeong, bit1=strict, bit2=noLoan, bit3=allpos)
         var cols = [];
@@ -255,15 +264,15 @@ function saveStatsKo(stats) {
             cols.push(`endall_${i} INTEGER DEFAULT 0`);
         }
 
-        // Drop existing table first to apply new schema
-        DB.kkutu_stats_ko.direct("DROP TABLE IF EXISTS kkutu_stats_ko", function (err) {
+        // 지난번에 만들다 남은 표가 있으면 지운다
+        DB.kkutu_stats_ko.direct("DROP TABLE IF EXISTS " + table, function (err) {
             if (err && err.code) { // Ignore error if table doesn't exist? But IF EXISTS should handle it.
                 // Just log
                 console.log("Notice during DROP TABLE:", err);
             }
 
             var createTableQuery = `
-                CREATE TABLE IF NOT EXISTS kkutu_stats_ko (
+                CREATE TABLE ${table} (
                     _id VARCHAR(10) PRIMARY KEY,
                     ${cols.join(', ')}
                 );
@@ -276,16 +285,16 @@ function saveStatsKo(stats) {
                     process.exit(1);
                 }
 
-                console.log("Table kkutu_stats_ko verified. Inserting data...");
+                console.log("Table " + table + " created. Inserting data...");
                 if (total === 0) {
-                    resolveMain();
+                    swapStatsTable("kkutu_stats_ko", failed, resolveMain, rejectMain);
                     return;
                 }
 
                 function processBatch(startIndex) {
                     if (startIndex >= total) {
                         console.log("\nKO Stats Saved.");
-                        resolveMain();
+                        swapStatsTable("kkutu_stats_ko", failed, resolveMain, rejectMain);
                         return;
                     }
                     var batchEnd = Math.min(startIndex + 15, total);
@@ -309,11 +318,12 @@ function saveStatsKo(stats) {
                                 data[`endall_${i}`] = d.endall[i];
                             }
 
-                            DB.kkutu_stats_ko.upsert(['_id', key]).set(data).on(function (res) {
+                            target.upsert(['_id', key]).set(data).on(function (res) {
                                 process.stdout.write(`\r[KO] Progress: ${++current}/${total}`);
                                 resolve();
                             }, null, function (err) {
                                 console.error(`\nError saving ${key}:`, err);
+                                failed++;
                                 resolve();
                             });
                         }));
@@ -328,19 +338,32 @@ function saveStatsKo(stats) {
     });
 }
 
+// 다 넣은 "<표>_new"를 원래 표와 바꿔치기한다. 한 행이라도 못 넣었으면 바꾸지 않고 실패로 끝낸다 (원래 표 유지)
+function swapStatsTable(name, failed, resolve, reject) {
+    if (failed) return reject(new Error(name + ": " + failed + " rows failed to save, keeping the old table"));
+    DB[name].direct(SwapTable.swapSql(name), function (err) {
+        if (err) reject(err); else resolve();
+    });
+}
+
 function saveStatsEn(stats) {
-    return new Promise(function (resolveMain) {
+    return new Promise(function (resolveMain, rejectMain) {
         var keys = Object.keys(stats);
         var total = keys.length;
         var current = 0;
+        var table = SwapTable.newName("kkutu_stats_en"); // 여기에 다 넣은 뒤 원래 표와 바꿔치기한다
+        var target = new DB.kkutu_stats_en.constructor(table); // 같은 DB 풀을 쓰는 표 객체
+        var failed = 0;
 
         var cols = [];
         for (let i = 0; i < 16; i++) {
             cols.push(`count_${i} INTEGER DEFAULT 0`);
         }
 
+        // 지난번에 만들다 남은 표가 있으면 지운다
         var createTableQuery = `
-            CREATE TABLE IF NOT EXISTS kkutu_stats_en (
+            DROP TABLE IF EXISTS ${table};
+            CREATE TABLE ${table} (
                 _id VARCHAR(10) PRIMARY KEY,
                 ${cols.join(', ')}
             );
@@ -352,16 +375,16 @@ function saveStatsEn(stats) {
                 process.exit(1);
             }
 
-            console.log("Table kkutu_stats_en verified. Inserting data...");
+            console.log("Table " + table + " created. Inserting data...");
             if (total === 0) {
-                resolveMain();
+                swapStatsTable("kkutu_stats_en", failed, resolveMain, rejectMain);
                 return;
             }
 
             function processBatch(startIndex) {
                 if (startIndex >= total) {
                     console.log("\nEN Stats Saved.");
-                    resolveMain();
+                    swapStatsTable("kkutu_stats_en", failed, resolveMain, rejectMain);
                     return;
                 }
                 var batchEnd = Math.min(startIndex + 15, total);
@@ -376,11 +399,12 @@ function saveStatsEn(stats) {
                             data[`count_${i}`] = d.count[i];
                         }
 
-                        DB.kkutu_stats_en.upsert(['_id', key]).set(data).on(function (res) {
+                        target.upsert(['_id', key]).set(data).on(function (res) {
                             process.stdout.write(`\r[EN] Progress: ${++current}/${total}`);
                             resolve();
                         }, null, function (err) {
                             console.error(`\nError saving ${key}:`, err);
+                            failed++;
                             resolve();
                         });
                     }));

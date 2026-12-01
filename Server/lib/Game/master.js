@@ -50,6 +50,8 @@ var T_USER = {};
 var SID;
 var CHAN_DIC = {};
 var WDIC = {};
+var WORKERS_READY = false; // 모든 게임 워커가 통계·봇용 표를 메모리에 다 올렸는가
+var HELD_HANDSHAKES = []; // 그때까지 미뤄 둔 유저 접속 (verifyClient 콜백)
 
 const DEVELOP = (exports.DEVELOP = global.test || false);
 // 실시간 토글 값은 global.json(DB 비번/토큰 등 비밀값 포함)이 아니라
@@ -758,6 +760,10 @@ Cluster.on("message", function (worker, msg) {
   var temp;
 
   switch (msg.type) {
+    case "tables-ready":
+      worker.tablesReady = true;
+      openIfWorkersReady();
+      break;
     case "admin":
       if (DIC[msg.id] && DIC[msg.id].admin) processAdmin(msg.id, msg.value);
       break;
@@ -1048,6 +1054,23 @@ exports.cleanupDeadWorkerUsers = function (deadChannel) {
   }
 };
 
+// 게임 워커가 표를 메모리에 다 올릴 때까지 유저 접속은 핸드셰이크를 미뤄 둔다.
+// 클라이언트는 첫 화면("불러오는 중... 앞으로 1")에서 기다리다가, 다 올라가는 순간 이어서 접속된다. 웹 서버의 내부 연결은 바로 받는다.
+function holdUntilWorkersReady(info, callback) {
+  if (WORKERS_READY || (info.req.headers.host || "").startsWith(GLOBAL.GAME_SERVER_HOST + ":")) return callback(true);
+  HELD_HANDSHAKES.push(callback);
+}
+function openIfWorkersReady() {
+  if (WORKERS_READY) return;
+  var chans = Object.keys(CHAN_DIC);
+  if (!chans.length || !chans.every(function (ch) { return CHAN_DIC[ch].tablesReady; })) return;
+  WORKERS_READY = true;
+  JLog.success(`All game workers loaded tables, accepting users (${HELD_HANDSHAKES.length} waiting)`);
+  var held = HELD_HANDSHAKES;
+  HELD_HANDSHAKES = [];
+  held.forEach(function (callback) { callback(true); }); // 그사이 끊긴 소켓은 ws가 알아서 버린다
+}
+
 exports.init = function (_SID, CHAN) {
   SID = _SID;
   CHAN_DIC = CHAN;
@@ -1062,11 +1085,12 @@ exports.init = function (_SID, CHAN) {
     if (Const.IS_SECURED || Const.WAF) {
       const options = Secure();
       HTTPS_Server = https.createServer(options).listen(global.test ? Const.TEST_PORT + 30 : process.env["KKUTU_PORT"]);
-      Server = new WebSocket.Server({ server: HTTPS_Server });
+      Server = new WebSocket.Server({ server: HTTPS_Server, verifyClient: holdUntilWorkersReady });
     } else {
       Server = new WebSocket.Server({
         port: global.test ? Const.TEST_PORT + 30 : process.env["KKUTU_PORT"],
         perMessageDeflate: false,
+        verifyClient: holdUntilWorkersReady,
       });
     }
     Server.on("connection", function (socket, info) {

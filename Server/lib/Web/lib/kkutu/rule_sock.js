@@ -105,7 +105,8 @@ $lib.Sock.turnEnd = function (id, data) {
 	var key;
 	var i, j, l;
 
-	if (data.score) {
+	// 찾은 단어 알림은 value가 있고, 시간 종료 알림은 빈 값이다 (점수로 가르면 0점 단어가 시간 종료로 보였음)
+	if (data.value) {
 		key = data.value;
 		l = key.length;
 		$data._maps.push(key);

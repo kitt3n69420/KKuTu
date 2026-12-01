@@ -95,7 +95,13 @@ Server.use(function (req, res, next) {
   });
   next();
 });
-Server.use(Parser.urlencoded({ extended: true }));
+// 관리 페이지 상점 저장(POST /gwalli/shop)은 보이는 품목 전체를 한 번에 보내 기본 제한(100KB)을 넘으므로
+// 여기서 읽지 않고 routes/admin.js가 세션으로 관리자인지 확인한 뒤 큰 제한으로 읽는다
+var urlencodedBody = Parser.urlencoded({ extended: true });
+Server.use(function (req, res, next) {
+  if (req.method === "POST" && req.path === "/gwalli/shop") return next();
+  urlencodedBody(req, res, next);
+});
 Server.use(function (req, res, next) {
   res.locals.activeEventNotice = _noticeCache.text;
   res.locals.activeEventBanner = _noticeCache.banner;

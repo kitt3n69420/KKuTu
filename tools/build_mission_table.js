@@ -13,6 +13,7 @@
  * 제외: 한국어에서 theme 가 정확히 'KPT'(국내 특허) 단독인 단어, MAX_LEN(80)글자보다 긴 단어
  */
 var MissionTable = require('../Server/lib/Game/games/mission-table');
+var SwapTable = require('./swap_table');
 
 var TOP_K = 60;
 var CAPS = [0, 8];
@@ -97,9 +98,9 @@ function run(DB, lang, sql) {
 	});
 }
 
-/** toRows() 결과를 kkutu_mission_<lang> 테이블로 다시 만든다 (DROP 후 CREATE) */
+/** toRows() 결과를 kkutu_mission_<lang>_new에 다 만든 뒤 kkutu_mission_<lang>과 바꿔치기한다 (swap_table.js) */
 function save(DB, lang, out) {
-	var table = "kkutu_mission_" + lang;
+	var table = SwapTable.newName("kkutu_mission_" + lang);
 	var chain = run(DB, lang, "DROP TABLE IF EXISTS " + table).then(function () {
 		return run(DB, lang, "CREATE TABLE " + table + " (" +
 			"theme varchar(16) NOT NULL, mission varchar(1) NOT NULL, cap smallint NOT NULL, rank smallint NOT NULL, " +
@@ -117,6 +118,8 @@ function save(DB, lang, out) {
 	}
 	return chain.then(function () {
 		return run(DB, lang, "ANALYZE " + table);
+	}).then(function () {
+		return run(DB, lang, SwapTable.swapSql("kkutu_mission_" + lang));
 	});
 }
 

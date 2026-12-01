@@ -98,8 +98,13 @@ exports.run = (Server, page) => {
 
       JLog.info(`OAuth Strategy ${i} loaded successfully.`);
     } catch (error) {
-      JLog.error(`OAuth Strategy ${i} is not loaded`);
-      JLog.error(error.message);
+      // auth.json에 키를 비워 둔(안 쓰는) 로그인은 오류가 아니므로 경고로만 남긴다 (JLog.warn은 디스코드 오류 채널로 안 감)
+      if (/requires a (clientID|consumerKey) option/.test(error.message)) {
+        JLog.warn(`OAuth Strategy ${i} is not loaded (${error.message})`);
+      } else {
+        JLog.error(`OAuth Strategy ${i} is not loaded`);
+        JLog.error(error.message);
+      }
     }
   }
 

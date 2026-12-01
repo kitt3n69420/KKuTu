@@ -18,6 +18,7 @@ var STAGGER = 4000; // 채널 하나당 시작 지연(ms)
 
 var queue = [];
 var retries = [];
+var idleWaiters = [];
 var running = false;
 var startAt = Date.now() + Math.max((Number(process.env['CHANNEL']) || 1) - 1, 0) * STAGGER;
 
@@ -31,7 +32,7 @@ function pump() {
 	var timeout = null;
 	if (!job) {
 		job = retries.shift();
-		if (!job) return;
+		if (!job) return void notifyIdle();
 		timeout = RETRY_TIMEOUT;
 		JLog.warn('[TABLE-LOADER] ' + job.name + ' retrying with statement_timeout ' + RETRY_TIMEOUT + 'ms');
 	}
@@ -66,5 +67,20 @@ function pump() {
  */
 exports.load = function (name, attempt, fallback) {
 	queue.push({ name: name, attempt: attempt, fallback: fallback });
+	pump();
+};
+
+function notifyIdle() {
+	var waiters = idleWaiters;
+	idleWaiters = [];
+	waiters.forEach(function (cb) { cb(); });
+}
+
+/**
+ * 큐에 있는 작업이 재시도·fallback까지 모두 끝나 큐가 비면 cb를 한 번 부른다.
+ * @param {function} cb
+ */
+exports.onIdle = function (cb) {
+	idleWaiters.push(cb);
 	pump();
 };

@@ -39,9 +39,24 @@ if (Cluster.isMaster) {
 	var channels = {}, chan;
 	var i;
 
-	for (i = 0; i < CPU; i++) {
-		chan = i + 1;
-		channels[chan] = Cluster.fork({ SERVER_NO_FORK: true, KKUTU_PORT: Const.ROOM_PORTS[SID] + i, CHANNEL: chan });
+	var forkWorkers = function () {
+		for (i = 0; i < CPU; i++) {
+			chan = i + 1;
+			channels[chan] = Cluster.fork({ SERVER_NO_FORK: true, KKUTU_PORT: Const.ROOM_PORTS[SID] + i, CHANNEL: chan });
+		}
+	};
+	// runner.js가 띄웠으면(IPC 있음) 준비 작업(tools/prestart.js: 단어 반영·통계/봇용 표 재생성)이 끝났다는 알림을 받고 워커를 띄운다.
+	// 워커는 켜질 때 그 표들을 메모리에 올리기 때문. 마스터는 바로 켜고, 표가 다 올라갈 때까지 유저 접속을 붙잡아 둔다(master.js).
+	if (process.send) {
+		process.on('message', function onRunnerMessage(msg) {
+			if (!msg || msg.type !== 'prestart-done') return;
+			process.removeListener('message', onRunnerMessage);
+			JLog.info('Prestart done, forking game workers');
+			forkWorkers();
+		});
+		process.send({ type: 'waiting-prestart' }); // 알림이 이 리스너보다 먼저 와서 놓쳤으면 러너가 다시 보내 줌
+	} else {
+		forkWorkers();
 	}
 	Cluster.on('exit', function (w) {
 		for (i in channels) {
