@@ -535,6 +535,7 @@ exports.Robot = function (target, place, level, customName, personality, preferr
 			canRageQuit: my.canRageQuit,
 			anger: my.anger,
 			fastMode: my.fastMode,
+			hackOf: my.hackOf, // 핵 규칙 분신 봇: 주인(사람) id. 클라이언트가 주인의 채팅 말풍선을 이 봇 위에 띄움
 			ready: true
 		};
 	};
@@ -581,18 +582,20 @@ exports.Robot = function (target, place, level, customName, personality, preferr
 		}
 	};
 	my._rageQuitting = false;
-	my.adjustAnger = function (delta) {
+	// quitMessages: 10이 돼 나갈 때 할 말 목록 (없으면 ROBOT_FINAL_MESSAGES)
+	my.adjustAnger = function (delta, quitMessages) {
 		if (my._rageQuitting) return;
 		my.anger = Math.max(0, Math.min(10, my.anger + delta));
 		my.data.anger = my.anger;
 		if (my.canRageQuit && my.anger >= 10) {
-			my.rageQuit();
+			my.rageQuit(quitMessages);
 		}
 	};
-	my.rageQuit = function () {
+	my.rageQuit = function (messages) {
 		if (my._rageQuitting) return;
 		my._rageQuitting = true;
-		var msg = Const.ROBOT_FINAL_MESSAGES[Math.floor(Math.random() * Const.ROBOT_FINAL_MESSAGES.length)];
+		var list = messages || Const.ROBOT_FINAL_MESSAGES;
+		var msg = list[Math.floor(Math.random() * list.length)];
 		var lines = msg.split("\n").filter(function (line) { return line.trim() !== ""; });
 		lines.forEach(function (line, idx) {
 			setTimeout(function () { my.chat(line); }, idx * 100);

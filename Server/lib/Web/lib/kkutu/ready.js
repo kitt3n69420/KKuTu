@@ -1297,7 +1297,17 @@ $(document).ready(function () {
 		var lenOpts = ['no2', 'k32', 'k22', 'k44', 'k43', 'unl', 'ln2', 'ln3', 'ln4', 'ln5', 'ln6', 'ln7', 'nol', 'nos'];
 		var scopeOpts = ['ext', 'str', 'loa', 'unk', 'lng', 'prv', 'ret', 'obo', 'alp', 'dic', 'arc'];
 		var bonusOpts = ['mis', 'eam', 'rdm', 'mpl', 'spt', 'stt', 'fho', 'bbg', 'flu', 'jkp', 'dfb'];
-		var keyRules = ['man', 'gen', 'ext', "jre", "jdk", 'mis', 'rdm', 'loa', 'str', 'prv', 'k32', 'lng', 'no2', 'unk', 'trp', 'one', 'ret', 'sur', 'rnt', 'itm', 'ljn', 'mir', 'spd', 'big', 'qz1', 'qz2', 'qz3', 'ijp', 'qij', 'unl', 'vow', 'obo', 'alp', 'ctc', 'apl', 'obk', 'nyh', 'ord', 'shf', 'stp', 'rnm', 'prm', 'inf'];
+		var keyRules = [
+			'man', 'gen', 'ext', "jre", "jdk", 
+			'mis', 'rdm', 'loa', 'str', 'prv', 
+			'k32', 'lng', 'no2', 'unk', 'trp', 
+			'one', 'ret', 'sur', 'rnt', 'itm', 
+			'ljn', 'mir', 'spd', 'big', 'qz1', 
+			'qz2', 'qz3', 'ijp', 'qij', 'unl', 
+			'vow', 'obo', 'alp', 'ctc', 'apl', 
+			'obk', 'nyh', 'ord', 'shf', 'stp', 
+			'rnm', 'prm', 'inf', 'frl'
+		];
 
 		if (showCategory) {
 			// Categorized view - hide flat panel, show category panels
@@ -1480,11 +1490,17 @@ $(document).ready(function () {
 		if (!$data._quizpick) $data._quizpick = [];
 		if (!$data._songpick) $data._songpick = "";
 		if (rule.rule == "Typing" || rule.rule == "Chainbattle" || rule.rule == "Brawl" || rule.rule == "Flip" || rule.rule == "numberclap") $("#room-round").val(3);
+		// 아이엠 그라운드: 제한 시간 칸이 시작 속도 (rule_imground.js imgStartSpeed)
+		var imgOpts = rule.rule === "Imground" && (L['imgStartOpts'] || "").split("|");
 		$("#room-time").children("option").each(function (i, o) {
-			$(o).html(Number($(o).val()) * rule.time + L['SECOND']);
+			$(o).html(imgOpts ? (imgOpts[imgStartSpeed($(o).val())] || "") : Number($(o).val()) * rule.time + L['SECOND']);
+		});
+		$("#room-time").siblings("h4, .nk-fd-k").not("#room-round-label").each(function () {
+			$(this).text(imgOpts ? L['imgStartLabel'] : L[$(this).attr('data-lang-key')]);
 		});
 		// 단어 모으기: 5초·10초 제한시간은 숨기고 못 고르게 함 (서버 master.js/slave.js에서도 거부). 골라져 있었으면 60초로
-		var noShortTime = rule.rule === "Wordgather";
+		// 아이엠 그라운드도 5초·10초는 숨김 (시작 속도 0~4 = 30~150)
+		var noShortTime = rule.rule === "Wordgather" || rule.rule === "Imground";
 		$("#room-time").children("option").each(function (i, o) {
 			var hide = noShortTime && Number($(o).val()) < 30;
 			$(o).prop('disabled', hide).toggle(!hide);
@@ -1594,12 +1610,13 @@ $(document).ready(function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['return'].prop('checked', false);
 	});
 
-	// 게임 중 참여 - 쿵쿵따 체인지/서바이벌/사과 상호배타 (인원이 바뀌면 교대 주기·생존 판정이 깨짐. 사과는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음)
+	// 게임 중 참여 - 쿵쿵따 체인지/서바이벌/사과/핵 상호배타 (인원이 바뀌면 교대 주기·생존 판정이 깨짐. 사과는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음. 핵은 사람이 경기하지 않음)
 	window.RULE_CHECKBOXES['latejoin'].on('change', function () {
 		if ($(this).is(':checked')) {
 			window.RULE_CHECKBOXES['change'].prop('checked', false);
 			window.RULE_CHECKBOXES['survival'].prop('checked', false);
 			window.RULE_CHECKBOXES['apple'].prop('checked', false);
+			window.RULE_CHECKBOXES['hack'].prop('checked', false);
 			// 카오스: 중도 참여자는 진행 중인 카오스 상태(배율·단두대 등)를 알 수 없음. change를 일으켜 카오스 플러스도 함께 정리
 			if (window.RULE_CHECKBOXES['chaos'].first().is(':checked')) window.RULE_CHECKBOXES['chaos'].first().prop('checked', false).trigger('change');
 		}
@@ -1607,7 +1624,7 @@ $(document).ready(function () {
 	window.RULE_CHECKBOXES['chaos'].on('change', function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['latejoin'].prop('checked', false);
 	});
-	['change', 'survival', 'apple'].forEach(function (opt) {
+	['change', 'survival', 'apple', 'hack'].forEach(function (opt) {
 		window.RULE_CHECKBOXES[opt].on('change', function () {
 			if ($(this).is(':checked')) window.RULE_CHECKBOXES['latejoin'].prop('checked', false);
 		});
@@ -1729,6 +1746,8 @@ $(document).ready(function () {
 
 		// drg 규칙은 다른 단독 규칙과 달리 10% 확률로만 켜짐
 		pickUnlessBlocked('drg', false, 0.1);
+		// 핵은 랜덤으로 켜지 않음 (사람이 경기하지 않게 되므로 직접 고를 때만)
+		pickUnlessBlocked('hck', true);
 
 		// 나머지 단독 규칙은 1/2 확률로 독립적으로 선택
 		for (i in OPTIONS) {

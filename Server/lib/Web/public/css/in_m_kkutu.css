@@ -1467,6 +1467,18 @@ body {
 	background-color: rgba(0, 0, 0, 0.7);
 }
 
+/* 시장에 가면: 단어 줄은 가운데 정렬, 단어 창보다 길어지면 오른쪽에 붙고 앞(왼쪽)이 잘려 끝 단어가 보임 (rule_market.js).
+   넘치는 줄은 시작 쪽에 붙는데 rtl이면 시작이 오른쪽. 박자 글자(.display-text, 8글자 이하)는 늘 들어가므로 그대로 */
+.jjo-display.mk-line {
+	white-space: nowrap;
+	overflow: hidden;
+	direction: rtl;
+}
+.jjo-display.mk-line:has(> .display-text) {
+	direction: ltr;
+	overflow: visible;
+}
+
 .jjo-display:has(.sock-char) {
 	padding: 8px 0px;
 }
@@ -1499,6 +1511,23 @@ body {
 
 .jjo-display .unison-choice.unison-picked {
 	color: #FFFF44;
+}
+
+/* 아이엠 그라운드 4덩이 (휴대폰 한 줄) */
+.jjo-display.img-display {
+	font-size: 16px;
+}
+
+.jjo-display .img-chunk {
+	display: inline-block;
+	float: none;
+	min-width: 48px;
+	margin: 0 4px;
+	visibility: hidden;
+}
+
+.jjo-display .img-chunk.img-on {
+	visibility: visible;
 }
 
 .cw .jjo-display {

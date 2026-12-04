@@ -11,8 +11,9 @@
  *      이름이 같아도 내용이 바뀌면(예전 버전으로 되돌린 경우도) 다시 반영한다(세 스크립트 모두 이미 있는 단어·문제는 건너뛰거나 갱신함).
  *      파일에서 지운 단어·문제는 DB에서 지우지 않는다.
  *      tools_applied 표가 없을 때(맨 처음)는 지금 있는 파일을 반영하지 않고 "이미 반영함"으로 기록만 한다.
- *   3. 단어 표(kkutu_ko/en/ja)가 마지막으로 통계를 만든 때와 달라졌으면 stats_helper.js로
+ *   3. 단어 표(kkutu_ko/en/ja)나 표를 만드는 스크립트(stats_helper.js, build_*_table.js)가 마지막으로 통계를 만든 때와 달라졌으면 stats_helper.js로
  *      통계(kkutu_stats_*)와 봇용 표(kkutu_classic_*, kkutu_mission_*)를 다시 만든다.
+ *      단어 표는 언어마다 따로 비교해서 바뀐 언어의 표만 다시 만든다 (ja는 미션 표만 있음). 스크립트가 바뀌면 모든 언어를 다시 만든다.
  *      hit(사용 횟수)는 게임 중에 계속 바뀌므로 비교에서 뺀다.
  *
  * 실패한 단계는 넘어가고 다음 단계를 한다. 실패한 파일은 기록하지 않으므로 다음에 켤 때 다시 시도한다.
@@ -49,7 +50,8 @@ var KINDS = { // 반영 순서대로
     quiz: { label: '퀴즈', script: 'add_quiz_multi.js' }
 };
 var KIND_ORDER = Object.keys(KINDS);
-var STATS_KEY = '#words'; // tools_applied에서 "이 단어 상태로 통계를 만들었음"을 나타내는 행의 file 값
+var STATS_LANGS = ['ko', 'en', 'ja'];
+var STATS_KEY = '#words:'; // + 언어. tools_applied에서 "이 언어의 단어 상태로 통계를 만들었음"을 나타내는 행의 file 값
 
 var logFd = CHECK ? null : fs.openSync(path.join(__dirname, 'prestart.log'), 'w');
 var failures = [];
@@ -155,16 +157,20 @@ function classify(file) {
     return null;
 }
 
-// 단어 표 내용(hit 제외)의 지문. 순서와 상관없는 해시 합이라 정렬 없이 빨리 계산된다.
-async function wordsFingerprint(client) {
-    var parts = [];
-    for (var table of ['kkutu_ko', 'kkutu_en', 'kkutu_ja']) {
+// 언어 -> 그 언어 단어 표 내용(hit 제외)과 표를 만드는 스크립트 내용의 지문. 단어 쪽은 순서와 상관없는 해시 합이라 정렬 없이 빨리 계산된다.
+async function wordsFingerprints(client) {
+    var scripts = ['stats_helper.js', 'build_mission_table.js', 'build_classic_table.js'].map(function (file) {
+        return file + ':' + sha256(fs.readFileSync(path.join(__dirname, file)));
+    }).join('\n');
+    var fps = {};
+    for (var lang of STATS_LANGS) {
+        var table = 'kkutu_' + lang;
         var r = await client.query(
             "SELECT count(*) AS n, sum(hashtextextended(_id || chr(9) || coalesce(type, '') || chr(9) || coalesce(flag::text, '') || chr(9) || coalesce(theme, ''), 0)::numeric) AS h FROM " + table
         );
-        parts.push(table + ':' + r.rows[0].n + ':' + r.rows[0].h);
+        fps[lang] = sha256(scripts + '\n' + table + ':' + r.rows[0].n + ':' + r.rows[0].h);
     }
-    return sha256(parts.join('\n'));
+    return fps;
 }
 
 // 파일마다 한 줄: 마지막으로 반영한 내용의 해시로 덮어쓴다
@@ -243,24 +249,30 @@ async function applyToolFiles(client) {
 
 async function rebuildStatsIfWordsChanged(client) {
     var t0 = Date.now();
-    var fp = await wordsFingerprint(client);
+    var fps = await wordsFingerprints(client);
     var hasTable = !!(await client.query("SELECT to_regclass('tools_applied') AS t")).rows[0].t;
-    var fresh = hasTable && (await client.query(
-        "SELECT 1 FROM tools_applied WHERE file = $1 AND sha256 = $2", [STATS_KEY, fp]
-    )).rowCount > 0;
+    var built = new Map(); // file -> 마지막으로 표를 만든 지문
+    if (hasTable) {
+        (await client.query(
+            "SELECT file, sha256 FROM tools_applied WHERE file = ANY($1)", [STATS_LANGS.map(function (lang) { return STATS_KEY + lang; })]
+        )).rows.forEach(function (row) { built.set(row.file, row.sha256); });
+    }
+    var langs = STATS_LANGS.filter(function (lang) { return built.get(STATS_KEY + lang) !== fps[lang]; });
 
-    if (fresh) {
-        log('단어가 바뀌지 않아 통계·봇용 표는 그대로 둡니다 (확인 ' + since(t0) + ')');
+    if (!langs.length) {
+        log('단어와 표를 만드는 스크립트가 바뀌지 않아 통계·봇용 표는 그대로 둡니다 (확인 ' + since(t0) + ')');
         return;
     }
     if (CHECK) {
-        log('단어가 바뀌었거나 아직 기록이 없어 통계·봇용 표를 다시 만들 예정입니다 (stats_helper.js)');
+        log('단어나 표를 만드는 스크립트가 바뀌었거나 아직 기록이 없어 통계·봇용 표를 다시 만들 예정입니다 (stats_helper.js ' + langs.join(' ') + ')');
         return;
     }
-    var code = await run('통계·봇용 표 다시 만들기 (stats_helper.js, 오래 걸림)',
-        ['--max-old-space-size=4096', path.join(__dirname, 'stats_helper.js')], __dirname, 90);
-    if (code === 0) await record(client, STATS_KEY, fp, 'stats', 'rebuilt');
-    else fail('통계·봇용 표 다시 만들기 실패 (code ' + code + '). 다음에 켤 때 다시 시도합니다');
+    var code = await run('통계·봇용 표 다시 만들기 (stats_helper.js ' + langs.join(' ') + ', 오래 걸림)',
+        ['--max-old-space-size=4096', path.join(__dirname, 'stats_helper.js')].concat(langs), __dirname, 90);
+    if (code === 0) {
+        for (var lang of langs) await record(client, STATS_KEY + lang, fps[lang], 'stats', 'rebuilt');
+        await client.query("DELETE FROM tools_applied WHERE file = '#words'"); // 언어를 나누기 전에 쓰던 행
+    } else fail('통계·봇용 표 다시 만들기 실패 (code ' + code + '). 다음에 켤 때 다시 시도합니다');
 }
 
 async function main() {

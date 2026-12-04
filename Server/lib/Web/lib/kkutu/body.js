@@ -798,6 +798,7 @@ function onMessage(data) {
 				$stage.dialog.exchangeWorkshop.hide();
 				$stage.dialog.winterStall.hide();
 			}
+			delete $data._img; // 아이엠 그라운드 이름표
 			loading(L['gameLoading']);
 			break;
 		case 'crazyIntro':
@@ -878,6 +879,25 @@ function onMessage(data) {
 		case 'wordgatherResult':
 			if ($lib.Wordgather && $lib.Wordgather.onResult) $lib.Wordgather.onResult(data);
 			break;
+		// 아이엠 그라운드 (rule_imground.js)
+		case 'imgPick':
+			$lib.Imground.onPick(data);
+			break;
+		case 'imgTurn':
+			$lib.Imground.onTurn(data);
+			break;
+		case 'imgOk':
+			$lib.Imground.onOk(data);
+			break;
+		case 'imgNick':
+			$lib.Imground.onNick(data);
+			break;
+		case 'imgError':
+			$lib.Imground.onError(data);
+			break;
+		case 'imgFail':
+			$lib.Imground.onFail(data);
+			break;
 		case 'roundEnd':
 			// 리듬 게임/리듬 타이퍼: 인원 이탈 등으로 서버가 turnEnd 없이 바로 roundEnd하면
 			// 키 입력 가로채기/채팅창 점유와 곡 재생이 다음 게임까지 남으므로 여기서 마저 정리 (정상 종료면 이미 끝나 있어 아무것도 안 함)
@@ -886,6 +906,7 @@ function onMessage(data) {
 			var xrgCut = !!($lib.Rhythm && $lib.Rhythm.finish());
 			if ($lib.Rtype && $lib.Rtype.finish()) xrgCut = true;
 			if (xrgCut) stopBGM();
+			imgClearTimers(); // 아이엠 그라운드 남은 박 소리
 			for (i in data.users) {
 				if (data.users[i] && data.users[i].robot) {
 					$data.robots[i] = data.users[i];
@@ -2129,7 +2150,7 @@ function roomListBar(o) {
 		.append($("<div>").width(270)
 			.append($rm = $("<div>").addClass("rooms-mode").html(opts.join(" / ").toString()))
 			.append($("<div>").addClass("rooms-round").text(roundOrHP))
-			.append($("<div>").addClass("rooms-time").html(o.time + L['SECOND']))
+			.append($("<div>").addClass("rooms-time").html(imgroundTimeText(o) || (o.time + L['SECOND'])))
 		)
 		.append($("<div>").addClass("rooms-lock").html(o.password ? "<i class='fa fa-lock'></i>" : "<i class='fa fa-unlock'></i>"))
 		.on('click', function (e) {
@@ -2173,7 +2194,7 @@ function normalGameUserBar(o) {
 		.append($m = $("<div>").addClass("moremi game-user-image"))
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").text(getDisplayName(o)))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").text(imgroundName(o) || getDisplayName(o)))
 			.append($("<div>").addClass("expl").html(L['LEVEL'] + " " + getLevelText(getLevel(o.data.score))))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
@@ -2189,7 +2210,7 @@ function miniGameUserBar(o) {
 	var $R = $("<div>").attr('id', "game-user-" + o.id).addClass("game-user")
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").text(getDisplayName(o)))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").text(imgroundName(o) || getDisplayName(o)))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
 
@@ -2217,7 +2238,7 @@ function isPlayerScroll() {
 }
 // 플레이어 스크롤: 카드를 .game-body 안에서만 스크롤해 중앙에 오게 함 (0.2초 애니메이션)
 // scrollLeft/scrollTop은 0~최대 범위로 제한하므로 영역을 넘지 않음
-var PLAYER_SCROLL_TURN_RULES = ["Classic", "Hunmin", "Daneo", "Free", "Calcrelay", "Fourrelay", "Numberclap"]; // game-user-current로 차례를 표시하는 턴제 규칙
+var PLAYER_SCROLL_TURN_RULES = ["Classic", "Hunmin", "Daneo", "Free", "Calcrelay", "Fourrelay", "Numberclap", "Market"]; // game-user-current로 차례를 표시하는 턴제 규칙
 function isTurnBasedRule() {
 	var rule = $data.room && RULE[MODE[$data.room.mode]];
 	return !!rule && PLAYER_SCROLL_TURN_RULES.indexOf(rule.rule) >= 0;
@@ -2725,6 +2746,7 @@ function clearGame() {
 	$(".jjoriping").removeClass("wordgather");
 	if ($lib.Rhythm) $lib.Rhythm.cleanup();
 	if ($lib.Rtype) $lib.Rtype.cleanup();
+	imgClearTimers(); // 아이엠 그라운드 남은 박 소리·글자
 	if ($data._wcNight) {
 		$data._wcNight.remove();
 		$data._wcNight = null;
@@ -3059,13 +3081,14 @@ function clearBoard() {
 	$(".jjoriping").removeClass("wordgather");
 	if ($lib.Rhythm) $lib.Rhythm.cleanup();
 	if ($lib.Rtype) $lib.Rtype.cleanup();
+	imgClearTimers(); // 아이엠 그라운드 남은 박 소리·글자
 	if ($data._wcNight) {
 		$data._wcNight.remove();
 		$data._wcNight = null;
 	}
 	$(".jjoriping").css({ "float": "", "margin": "" });
 	// Small-mode class is managed by updateRoom() based on player count, don't remove it here
-	$stage.game.display.removeClass("raingame-board brawl-quad unison-q").css({ 'white-space': '', 'font-size': '' }).empty();
+	$stage.game.display.removeClass("raingame-board brawl-quad unison-q img-display mk-line").css({ 'white-space': '', 'font-size': '' }).empty();
 	$stage.game.chain.hide();
 	$stage.game.hints.empty().hide();
 	$stage.game.cwcmd.hide();
@@ -3224,7 +3247,7 @@ function turnHint(data) {
 }
 function turnError(code, text) {
 	$stage.game.display.empty().append($("<label>").addClass("game-fail-text")
-		.text((L['turnError_' + code] ? (L['turnError_' + code] + ": ") : "") + text)
+		.text((L['turnError_' + code] ? (L['turnError_' + code] + (text ? ": " : "")) : "") + text)
 	);
 	playSound('fail');
 	if (code === 411 && NK.active) NK.pulseHistory(text);
@@ -3869,7 +3892,7 @@ function setRoomHead($obj, room) {
 		.append($rm = $("<h5>").addClass("room-head-mode").html(opts.join(" / ")))
 		.append($("<h5>").addClass("room-head-limit").text((mobile ? "" : (L['players'] + " ")) + room.players.length + " / " + room.limit))
 		.append($("<h5>").addClass("room-head-round").text(roundOrHP))
-		.append($("<h5>").addClass("room-head-time").html((Math.round(room.time * 10) / 10) + L['SECOND']));
+		.append($("<h5>").addClass("room-head-time").html(imgroundTimeText(room) || ((Math.round(room.time * 10) / 10) + L['SECOND'])));
 
 	var pickTopics = getPickTopicExpl(rule, room.opts);
 	var tooltipWidth = mobile ? 250 : 300;
@@ -3996,6 +4019,14 @@ function chatBalloon(text, id, flag) {
 		$obj.animate({ 'opacity': 0 }, 500, function () { $obj.remove(); });
 	}, 2500);
 }
+// 핵 규칙: 게임 중에는 사람 자리를 분신 봇이 차지하므로 그 사람의 말풍선을 분신 위에 띄운다
+function hackBalloonId(id) {
+	var seq = $data.room.gaming && $data.room.opts && $data.room.opts.hack && $data.room.game && $data.room.game.seq;
+	var i;
+
+	if (seq) for (i in seq) if (seq[i] && seq[i].hackOf === id) return seq[i].id;
+	return id;
+}
 function chat(profile, msg, from, timestamp) {
 	var time = timestamp ? new Date(timestamp) : new Date();
 	var equip = $data.users[profile.id] ? $data.users[profile.id].equip : {};
@@ -4012,7 +4043,7 @@ function chat(profile, msg, from, timestamp) {
 	stackChat();
 	if (!mobile && $data.room) {
 		$bar = ($data.room.gaming ? 2 : 0) + ($(".jjoriping").hasClass("cw") ? 1 : 0);
-		chatBalloon(msg, profile.id, $bar);
+		chatBalloon(msg, hackBalloonId(profile.id), $bar);
 	}
 	$stage.chat.append($item = $("<div>").addClass("chat-item")
 		.append($bar = $("<div>").addClass("chat-head ellipse").text(profile.title || profile.name))

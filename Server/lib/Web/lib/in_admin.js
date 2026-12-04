@@ -491,6 +491,112 @@
 		return $card;
 	}
 
+	// ===== 헬퍼: 이벤트 =====
+	function fmtNum(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+	// 남은·지난 시간 (일·시간)
+	function fmtSpan(ms) {
+		var h = Math.floor(Math.abs(ms) / 3600000), d = Math.floor(h / 24);
+		return d ? d + '일 ' + (h % 24) + '시간' : h + '시간';
+	}
+	function evStatus(ev, now) {
+		if (ev.yearly) return ev.active ? ['on', '진행 중 (매년)'] : ['off', '매년 · 지금은 기간 아님'];
+		if (ev.active) return ['on', '진행 중 · ' + fmtSpan(ev.end - now) + ' 남음'];
+		return ['off', '끝남 · ' + fmtSpan(now - ev.end) + ' 전'];
+	}
+	function evPeriod(ev) {
+		var s = fmtDate(ev.start), e = fmtDate(ev.end);
+		return ev.yearly ? '매년 ' + s.slice(5) + ' ~ ' + e.slice(5) : s + ' ~ ' + e;
+	}
+	// 그림 + 이름 + ID (상점 DB에 없는 아이템은 표시)
+	function evItem(items, id) {
+		var it = items[id] || { name: id };
+		var $text = $('<div>').append($('<div>').text(it.name));
+		if (it.name !== id) $text.append($('<div>').addClass('cell-hint').text(id));
+		if (!it.listed) $text.append($('<label>').addClass('badge badge-new').text('상점 DB에 없음'));
+		return $('<div>').addClass('ev-item').append(
+			$('<img>').addClass('shop-thumb').attr({ src: shopImage(id, it.group, it.gif), alt: '' })
+				.on('error', function () { $(this).addClass('broken'); }),
+			$text);
+	}
+	function evTable(heads, rows) {
+		var $head = $('<tr>'), $body = $('<tbody>');
+		heads.forEach(function (h) { $head.append($('<th>').text(h)); });
+		rows.forEach(function (r) { $body.append(r); });
+		return $('<div>').addClass('table-wrap').append($('<table>').addClass('admin-table').append($('<thead>').append($head), $body));
+	}
+	function evCountCells(it) {
+		it = it || {};
+		return [$('<td>').addClass('c-nowrap').text(fmtNum(it.holders) + '명'), $('<td>').addClass('c-nowrap').text(fmtNum(it.total) + '개')];
+	}
+	// 마일스톤 하나: 공용 수치(value가 있음)면 진행 막대와 단계별 달성 여부, 사람마다면 단계별 달성한 사람 수
+	function evTrack(t, items) {
+		var shared = t.value !== null;
+		var $box = $('<div>').append($('<div>').addClass('ev-sub').text('마일스톤 · ' + t.title));
+		if (shared) {
+			var last = t.tiers[t.tiers.length - 1].need;
+			var done = t.tiers.filter(function (x) { return x.reached; }).length;
+			$box.append(
+				$('<div>').text('지금 ' + fmtNum(t.value) + ' ' + t.unit + ' · ' + t.tiers.length + '단계 중 ' + done + '단계 열림'),
+				$('<div>').addClass('ev-bar').append($('<div>').css('width', Math.min(100, t.value / last * 100) + '%')));
+		}
+		if (t.note) $box.append($('<div>').addClass('tb-hint').text(t.note));
+		$box.append(evTable(['단계', '기준', shared ? '달성' : '달성한 사람', '받은 사람', '보상', '가진 사람', '보상 총 개수'], t.tiers.map(function (x, i) {
+			var $tr = $('<tr>').toggleClass('ev-reached', shared && x.reached).append(
+				$('<td>').addClass('c-nowrap').text(i + 1),
+				$('<td>').addClass('c-nowrap').text(fmtNum(x.need) + ' ' + t.unit),
+				$('<td>').addClass('c-nowrap').text(shared ? (x.reached ? '✓ 열림' : fmtNum(x.need - t.value) + ' 남음') : fmtNum(x.reached) + '명'),
+				$('<td>').addClass('c-nowrap').text(x.claimed === null ? '기록 없음' : fmtNum(x.claimed) + '명'),
+				$('<td>').addClass('c-grow').append(evItem(items, x.reward)));
+			evCountCells(items[x.reward]).forEach(function ($td) { $tr.append($td); });
+			return $tr;
+		})));
+		return $box;
+	}
+	function evCard(ev, items, now) {
+		var st = evStatus(ev, now);
+		var $card = $('<details>').addClass('ev-card').prop('open', ev.active);
+		$card.append($('<summary>').append(
+			$('<div>').addClass('ev-title').append($('<b>').text(ev.name), $('<label>').addClass('badge ev-' + st[0]).text(st[1])),
+			$('<div>').addClass('ev-meta').text(ev.id + ' · ' + evPeriod(ev) + ' · 경험치 ×' + ev.expmul + ' · 핑 ×' + ev.mnymul)));
+		var $body = $('<div>').addClass('ev-body').appendTo($card);
+		if (ev.notice) $body.append($('<div>').addClass('ev-notice').text(ev.notice));
+		if (ev.error) $body.append($('<div>').addClass('wf-err').text('현황 일부를 읽지 못했습니다: ' + ev.error));
+		ev.tracks.forEach(function (t) { $body.append(evTrack(t, items)); });
+		if (ev.stats.length) {
+			var $stats = $('<div>').addClass('ev-stats');
+			ev.stats.forEach(function (s) { $stats.append($('<div>').addClass('tb-hint').text(s[0]), $('<div>').text(s[1])); });
+			$body.append($('<div>').addClass('ev-sub').text('그 밖의 현황'), $stats);
+		}
+		var col = ev.collect.concat(ev.drops.filter(function (id) { return ev.collect.indexOf(id) < 0; }));
+		if (col.length) {
+			$body.append($('<div>').addClass('ev-sub').text('이벤트 아이템 (모으는 것)'));
+			if (ev.drops.length) $body.append($('<div>').addClass('tb-hint').text('게임이 끝날 때 나오는 수집품 · 드롭 비율(itemmul) ' + ev.itemmul
+				+ (ev.active ? '' : ' · 끝난 이벤트의 수집품은 그 유저가 다음에 접속할 때 지워지므로, 남은 수는 아직 접속하지 않은 유저 것입니다.')));
+			$body.append(evTable(['아이템', '가진 사람', '총 개수'], col.map(function (id) {
+				var $tr = $('<tr>').append($('<td>').addClass('c-grow').append(evItem(items, id)));
+				evCountCells(items[id]).forEach(function ($td) { $tr.append($td); });
+				return $tr;
+			})));
+		}
+		if (ev.exchanges.length) {
+			$body.append($('<div>').addClass('ev-sub').text('교환 (' + ev.exchanges.length + '가지)'),
+				$('<div>').addClass('tb-hint').text('교환 횟수는 기록되지 않아, 받는 아이템을 지금 가진 수로 보여 줍니다.'));
+			$body.append(evTable(['재료', '받는 아이템', '가진 사람', '총 개수'], ev.exchanges.map(function (x) {
+				var $recipe = $('<td>').addClass('c-nowrap');
+				Object.keys(x.recipe).forEach(function (id) {
+					$recipe.append($('<div>').text((items[id] ? items[id].name : id) + ' ×' + x.recipe[id]));
+				});
+				var $tr = $('<tr>').append($recipe, $('<td>').addClass('c-grow').append(evItem(items, x.result)));
+				evCountCells(items[x.result]).forEach(function ($td) { $tr.append($td); });
+				return $tr;
+			})));
+		}
+		if (!ev.tracks.length && !ev.stats.length && !col.length && !ev.exchanges.length) {
+			$body.append($('<div>').addClass('empty-box').text('모으는 아이템이나 마일스톤이 없는 이벤트입니다.'));
+		}
+		return $card;
+	}
+
 	$(document).ready(function () {
 		// ===== 공통: 오류·진행 표시 =====
 		$(document).ajaxError(function (e, xhr) {
@@ -1120,6 +1226,17 @@
 			$('#gamsi-state').text('감시 중 · ' + list.length + '명');
 		});
 		$('#gamsi-stop').on('click', stopGamsi);
+
+		// ===== 이벤트 =====
+		$('#ev-go').on('click', function () {
+			$.get('/gwalli/events', function (res) {
+				if (failed(res)) return;
+				var $box = $('#ev-data').empty();
+				res.events.forEach(function (ev) { $box.append(evCard(ev, res.items, res.now)); });
+				if (!res.events.length) $box.append($('<div>').addClass('empty-box').text('시작한 이벤트가 없습니다.'));
+				$('#ev-time').text(fmtDate(res.now) + ' 기준');
+			});
+		});
 
 		// ===== 인기 단어 =====
 		$('#kpw-query').on('click', function () {

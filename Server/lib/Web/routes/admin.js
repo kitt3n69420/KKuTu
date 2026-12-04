@@ -657,6 +657,16 @@ exports.run = function (Server, page) {
       res.send({ results: results });
     });
   });
+  // 이벤트 진행 상황: 시작한 이벤트(진행 중·끝남)만 최신순으로, 마일스톤과 이벤트 아이템 현황을 함께
+  Server.get("/gwalli/events", function (req, res) {
+    if (!checkAdmin(req, res)) return;
+    withWordDB(loadEventStatus).then(function (data) {
+      res.send(data);
+    }, function (err) {
+      JLog.error(`[ADMIN] 이벤트 현황 조회 중 오류: ${err.message}`, err);
+      res.sendStatus(500);
+    });
+  });
 };
 function noticeAdmin(req, ...args) {
   JLog.info(`[ADMIN] ${req.originalUrl} ${req.ip} | ${args.join(" | ")}`);
@@ -736,6 +746,155 @@ function planWordFile(name, text) {
   // TSV: 파일 이름에 주제가 없으면 행마다의 theme 열을 쓴다 (한국어 표)
   var parsed = WordAdder.parseTsvWords(text, r.lang || "ko", r.topic, function () {});
   return { lang: r.lang || "ko", topic: r.topic, groups: parsed.groups, count: parsed.count };
+}
+// ===== 이벤트 진행 상황 =====
+var ANNIV = Const.ANNIV, XMAS = Const.XMAS;
+// 추석 달가루 단계와 보상 (routes/major.js CHUSEOK_MILESTONES와 같은 값. 끝난 이벤트라 그대로 옮겨 둠)
+var CHUSEOK_TIERS = [2000, 5000, 10000, 20000, 30000, 50000, 75000, 100000];
+var CHUSEOK_REWARDS = ["songpyeon", "gat", "b3_moon", "songpyeon_costume", "gradientname_moonlight", "fullmoon_bg", "kkotsin", "rabbit_jeolgu"];
+var WISH_STATUS = { approved: "승인", pending: "대기", rejected: "거절" };
+// 이벤트마다 따로 보여 줄 것: collect = eventitem 말고 이벤트에서 모으는 아이템, tracks = 마일스톤, stats = 그 밖의 현황.
+// 마일스톤이 열리는 기준: counter = 서버 전체 공용 수치(shared_collecting.id) / allOf = 사람마다 이 아이템을 모두 단계 개수 이상 가짐 /
+// party = 사람마다 파티 최고 기록(event_party)이 단계 인원 이상. claimId = 받은 기록(event_claim.eventid), 없으면 받은 기록을 남기지 않는 이벤트
+var EVENT_EXTRA = {
+  kkn_chuseok: {
+    tracks: [{ title: "달가루 (서버 전체)", unit: "달가루", counter: "moondust", tiers: CHUSEOK_TIERS, rewards: CHUSEOK_REWARDS,
+      note: "받은 기록이 남지 않는 이벤트라 '가진 사람'만 보여 줍니다." }],
+    stats: async function (client) {
+      var r = await client.query(`SELECT count(*)::int AS n FROM users WHERE (kkutu->'record'->'KWC'->>2)::numeric >= 1`);
+      return [["달가루 모으기 점수가 있는 사람 (보상 받을 자격)", r.rows[0].n + "명"]];
+    }
+  },
+  kkn_1st: {
+    collect: Object.values(ANNIV.ITEM),
+    tracks: [
+      { title: "별가루 모으기 (다섯 색 모두 단계 개수 이상)", unit: "개", allOf: Object.values(ANNIV.ITEM), tiers: ANNIV.TIERS, rewards: ANNIV.REWARDS, claimId: ANNIV.EVENT_ID,
+        note: "'달성한 사람'은 지금 가진 별가루 기준입니다 (바꾸기·성탄 기부로 쓰면 줄어듦)." },
+      { title: "파티 (함께 플레이한 최대 인원)", unit: "명", party: ANNIV.EVENT_ID, tiers: ANNIV.PARTY_TIERS, rewards: ANNIV.PARTY_REWARDS, claimId: ANNIV.PARTY_CLAIM_ID }
+    ],
+    stats: async function (client, perUser) {
+      var dust = Object.keys(perUser).filter(function (uid) {
+        return Object.values(ANNIV.ITEM).some(function (id) { return perUser[uid][id] > 0; });
+      }).length;
+      var p = (await client.query("SELECT count(*)::int AS n, COALESCE(max(best), 0) AS best FROM event_party WHERE eventid = $1", [ANNIV.EVENT_ID])).rows[0];
+      var w = (await client.query("SELECT status, count(*)::int AS n FROM event_wish WHERE eventid = $1 GROUP BY status ORDER BY status", [ANNIV.EVENT_ID])).rows;
+      return [
+        ["별가루를 가진 사람", dust + "명"],
+        ["파티 기록이 있는 사람", p.n + "명 (최고 " + p.best + "명)"],
+        ["별에게 빈 소원", w.map(function (r) { return (WISH_STATUS[r.status] || r.status) + " " + r.n; }).join(" · ") || "없음"]
+      ];
+    }
+  },
+  kkn_26xmas: {
+    tracks: [{ title: "트리 꾸미기 (서버 전체 빛)", unit: "빛", counter: XMAS.COUNTER_ID, tiers: XMAS.TIERS, rewards: XMAS.REWARDS,
+      note: "받은 기록 대신 지금 가진 수로 판단하는 이벤트라 (되팔면 다시 받을 수 있음) '가진 사람'만 보여 줍니다." }],
+    stats: async function (client) {
+      var r = (await client.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE amount >= $2)::int AS ok FROM event_contrib WHERE eventid = $1",
+        [XMAS.EVENT_ID, XMAS.CLAIM_MIN])).rows[0];
+      return [["빛을 단 사람", r.n + "명 (보상 받을 자격인 빛 " + XMAS.CLAIM_MIN + " 이상: " + r.ok + "명)"]];
+    }
+  }
+};
+function uniq(list) {
+  return list.filter(function (v, i) { return list.indexOf(v) === i; });
+}
+// 관리 페이지 이벤트 탭. 돌려주는 값: { now, events: 최신순, items: { 아이템ID: { name, listed, group, gif, holders, total } } }
+// 아이템 수는 지금 모든 유저의 가방(box)과 착용 중(equip)인 것을 더한 값이다
+async function loadEventStatus(client) {
+  var now = Date.now();
+  var rows = (await client.query(`SELECT _id, name, notice, start, "end", expmul, mnymul, eventitem, itemmul FROM event`)).rows;
+  // 아직 시작하지 않은 이벤트는 숨긴다. 1970년으로 넣은 매년 이벤트(Const.isEventActive)는 시작이 늘 지난 것으로 보여 함께 나온다
+  var events = rows.filter(function (e) { return Number(e.start) <= now; })
+    .sort(function (a, b) { return Number(b.start) - Number(a.start); })
+    .map(function (e) {
+      var start = Number(e.start), end = Number(e.end);
+      return {
+        id: e._id, name: e.name,
+        notice: String(e.notice || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, ""),
+        start: start, end: end, yearly: new Date(start).getFullYear() === 1970,
+        active: Const.isEventActive({ start: start, end: end }),
+        expmul: e.expmul, mnymul: e.mnymul, itemmul: e.itemmul,
+        drops: uniq(Array.isArray(e.eventitem) ? e.eventitem : []),
+        collect: (EVENT_EXTRA[e._id] || {}).collect || [],
+        exchanges: [], tracks: [], stats: []
+      };
+    });
+  var byId = {};
+  events.forEach(function (ev) { byId[ev.id] = ev; });
+  (await client.query("SELECT recipe, result, eventid FROM itemexc WHERE eventid = ANY($1) ORDER BY _id", [Object.keys(byId)])).rows.forEach(function (r) {
+    byId[r.eventid].exchanges.push({ recipe: r.recipe || {}, result: r.result });
+  });
+
+  var ids = [];
+  events.forEach(function (ev) {
+    ids.push.apply(ids, ev.drops.concat(ev.collect));
+    ev.exchanges.forEach(function (x) { ids.push.apply(ids, Object.keys(x.recipe).concat(x.result)); });
+    ((EVENT_EXTRA[ev.id] || {}).tracks || []).forEach(function (t) { ids.push.apply(ids, t.rewards); });
+  });
+  ids = uniq(ids);
+  var items = {};
+  (await client.query(`SELECT i.id, s._id IS NOT NULL AS listed, s."group", s.options, d."name_ko_KR" AS name
+    FROM unnest($1::text[]) AS i(id) LEFT JOIN kkutu_shop s ON s._id = i.id LEFT JOIN kkutu_shop_desc d ON d._id = i.id`, [ids])).rows.forEach(function (r) {
+    items[r.id] = { name: r.name || r.id, listed: r.listed, group: r.group, gif: !!(r.options && r.options.gif), holders: 0, total: 0 };
+  });
+  // 가방 값은 숫자이거나 기간제면 { value, expire }. 착용은 자리(Mlhand·Mrhand 등)마다 1개
+  var perUser = {};
+  (await client.query(`SELECT uid, id, sum(n) AS n FROM (
+      SELECT u._id AS uid, e.key AS id, CASE json_typeof(e.value) WHEN 'number' THEN (e.value::text)::numeric
+        WHEN 'object' THEN COALESCE((e.value->>'value')::numeric, 0) ELSE 0 END AS n
+      FROM users u, json_each(u.box) e WHERE json_typeof(u.box) = 'object' AND e.key = ANY($1)
+      UNION ALL
+      SELECT u._id, e.value, 1 FROM users u, json_each_text(u.equip) e WHERE json_typeof(u.equip) = 'object' AND e.value = ANY($1)
+    ) t GROUP BY uid, id`, [ids])).rows.forEach(function (r) {
+    var n = Number(r.n);
+    if (!(n > 0)) return;
+    items[r.id].holders++;
+    items[r.id].total += n;
+    (perUser[r.uid] || (perUser[r.uid] = {}))[r.id] = n;
+  });
+
+  for (var ev of events) {
+    var extra = EVENT_EXTRA[ev.id];
+    if (!extra) continue;
+    // 이 이벤트의 표가 없는 DB 등에서 실패하면 그 이벤트에만 오류를 붙이고 나머지는 보여 준다
+    try {
+      for (var t of extra.tracks || []) ev.tracks.push(await loadEventTrack(client, t, perUser));
+      if (extra.stats) ev.stats = await extra.stats(client, perUser);
+    } catch (err) {
+      ev.error = err.message;
+    }
+  }
+  return { now: now, events: events, items: items };
+}
+// 마일스톤 하나: 단계마다 기준, 달성(공용 수치면 넘었는지, 사람마다면 넘은 사람 수), 받은 기록 수, 보상
+async function loadEventTrack(client, t, perUser) {
+  var value = null, reached;
+  if (t.counter) {
+    var c = (await client.query("SELECT amount FROM shared_collecting WHERE id = $1", [t.counter])).rows[0];
+    value = c ? Number(c.amount) : 0;
+    reached = function (need) { return value >= need; };
+  } else if (t.allOf) {
+    var mins = Object.keys(perUser).map(function (uid) {
+      return Math.min.apply(null, t.allOf.map(function (id) { return perUser[uid][id] || 0; }));
+    });
+    reached = function (need) { return mins.filter(function (m) { return m >= need; }).length; };
+  } else {
+    var bests = (await client.query("SELECT best, count(*)::int AS n FROM event_party WHERE eventid = $1 GROUP BY best", [t.party])).rows;
+    reached = function (need) { return bests.reduce(function (s, r) { return s + (r.best >= need ? r.n : 0); }, 0); };
+  }
+  var claimed = null;
+  if (t.claimId) {
+    claimed = {};
+    (await client.query("SELECT tier, count(*)::int AS n FROM event_claim WHERE eventid = $1 GROUP BY tier", [t.claimId])).rows.forEach(function (r) {
+      claimed[r.tier] = r.n;
+    });
+  }
+  return {
+    title: t.title, unit: t.unit, note: t.note || "", value: value,
+    tiers: t.tiers.map(function (need, i) {
+      return { need: need, reached: reached(need), claimed: claimed ? claimed[i + 1] || 0 : null, reward: t.rewards[i] };
+    })
+  };
 }
 function checkAdmin(req, res) {
   if (!req.session.profile) {

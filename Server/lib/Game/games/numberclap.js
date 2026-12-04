@@ -224,7 +224,7 @@ exports.turnEnd = function () {
 				if (bot.adjustAnger) bot.adjustAnger(-0.5);
 				if (Math.random() < 0.5 && !bot.muteGame) {
 					setTimeout(function () {
-						var msgs = Const.ROBOT_TIMEOUT_MESSAGES;
+						var msgs = bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES;
 						bot.chat(msgs[Math.floor(Math.random() * msgs.length)]);
 					}, 500 + Math.random() * 1000);
 				}

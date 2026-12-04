@@ -50,6 +50,8 @@ const KKUTU_LIST = [
 	"Web/lib/kkutu/rule_chainbattle.js",
 	"Web/lib/kkutu/rule_brawl.js",
 	"Web/lib/kkutu/rule_unison.js",
+	"Web/lib/kkutu/rule_imground.js",
+	"Web/lib/kkutu/rule_market.js",
 	"Web/lib/kkutu/rule_calcbattle.js",
 	"Web/lib/kkutu/rule_quiz.js",
 	"Web/lib/kkutu/rule_flip.js",

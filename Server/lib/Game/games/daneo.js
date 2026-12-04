@@ -343,9 +343,10 @@ exports.turnEnd = function () {
 						var rand = Math.random();
 						if (rand < prob && !bot.muteGame) {
 							setTimeout(function () {
+								// 분노 5 이상이면 분노판 메시지
 								var msgs = isTeammate ?
-									Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM :
-									Const.ROBOT_TIMEOUT_MESSAGES;
+									(bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM) :
+									(bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES);
 
 								if (!msgs || msgs.length === 0) msgs = Const.ROBOT_TIMEOUT_MESSAGES;
 
@@ -762,7 +763,7 @@ exports.readyRobot = function (robot) {
 	function denied() {
 		if (robot.muteGame) return;
 		if (robot.anger >= 5) {
-			text = Const.ROBOT_ANGRY_MESSAGES[Math.floor(Math.random() * Const.ROBOT_ANGRY_MESSAGES.length)];
+			text = Const.ROBOT_ANGRY_MESSAGES_2[Math.floor(Math.random() * Const.ROBOT_ANGRY_MESSAGES_2.length)];
 		} else {
 			text = Const.ROBOT_DEFEAT_MESSAGES_2[Math.floor(Math.random() * Const.ROBOT_DEFEAT_MESSAGES_2.length)];
 		}

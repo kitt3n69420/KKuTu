@@ -2267,6 +2267,10 @@ html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjo-display > .dis
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjo-display > .display-text[style*="display: none"] { display: block !important; visibility: hidden; }
 /* nk.js fitDisplay가 잴 때만: 높이를 풀고 왼쪽부터 놓고(가운데 정렬은 왼쪽 넘침을 재지 못함), "쿵" 효과 크기(21px)로 잼 */
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjo-display.nk-dfull { align-self: start; justify-content: flex-start; flex-direction: row; font-size: calc((21px) * var(--nk-fs, 1)) !important; }
+/* 시장에 가면(rule_market.js mk-line): 가운데 정렬, 단어 창보다 길면 fitDisplay가 줄이고 여러 줄이 되면 오른쪽 정렬(끝 단어가 보이게).
+   in_kkutu.css의 rtl은 잴 때(nk-dfull) ltr로 되돌림 (왼쪽부터 놓아야 넘침을 잼) */
+html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjo-display.mk-line.nk-multi { text-align: right; }
+html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjo-display.mk-line.nk-dfull { direction: ltr; }
 /* 막대: 노랑 = 차례 시간, 파랑 = 라운드 시간. 둘 다 보조 글자판도 겸함(글자는 막대 끝 고정, 길면 가운데) */
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoDisplayBar .graph {
 	float: none; position: relative; width: auto; height: calc(26px + var(--nk-up, 0) * 1px); margin: 0; border: 0; border-radius: 8px;
@@ -2290,6 +2294,8 @@ html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoDisplayBar .gra
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoDisplayBar .graph:has(> .graph-bar:is(.round-extreme, .overflow, .rainbow)) { --nk-gf: #fff; }
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoDisplayBar .graph.jjo-round-time::after { font-size: calc((calc(13px + var(--nk-up, 0) * .5px)) * var(--nk-fs, 1)); }
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoDisplayBar .graph[data-long]::after { right: 0; width: auto; min-width: 0; padding: 0 12px; text-align: center; }
+/* 아이엠 그라운드: 차례 막대(모드 이름)·라운드 막대(속도)는 글자를 가운데에 */
+html[data-ui="new"][data-nk-place="gaming"][data-nk-rule="Imground"] #nk-app .GameBox .jjoDisplayBar .graph::after { right: 0; width: auto; min-width: 0; padding: 0 12px; text-align: center; }
 /* 단어 창 + 차례·라운드 막대를 한 덩어리로(사용자 요청): 사이 간격 없이 붙이고 바깥 모서리만 둥글게 → 세로 자리 약 12px */
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoriping:not(.cw) .jjoDisplayBar { row-gap: 0; }
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .jjoriping:not(.cw) .jjo-display { margin-bottom: 0; border-radius: calc(12px / var(--nk-dz, var(--nk-dz0))) calc(12px / var(--nk-dz, var(--nk-dz0))) 0 0; }
@@ -3286,8 +3292,9 @@ html[data-ui="new"][data-nk-device="phone"][data-nk-place="gaming"]:is([data-nk-
 /* ======================================================================
    25) TODO 1차 — 작은 수정 (2026-11-01, 사용자 TODO.txt)
    ====================================================================== */
-/* 방 만들기 시간 칸: 같은 폭 (모드 배수로 글자가 바뀌어도 칸 자리 그대로, nk.js .nk-fd-num) */
-.nk-fd-seg.nk-fd-num .nk-seg-btn { flex: 1 1 0; padding: 0; font-size: calc((12.5px) * var(--nk-fs, 1)); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 방 만들기 시간 칸: 같은 폭 (모드 배수로 글자가 바뀌어도 칸 자리 그대로, nk.js .nk-fd-num).
+   아이엠 그라운드 시작 속도("약간 느림" 등)는 띄어쓰기에서 두 줄 */
+.nk-fd-seg.nk-fd-num .nk-seg-btn { flex: 1 1 0; padding: 0; font-size: calc((12.5px) * var(--nk-fs, 1)); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: normal; word-break: keep-all; line-height: 1.1; }
 /* 마이너스 점수: 빨갛게 ('-' 뒤 앞자리 0은 흐리게 — body.js drawScore) */
 html[data-ui="new"][data-nk-place="gaming"] #nk-app .GameBox .game-user-score.nk-neg .game-user-score-char:not(.nk-z) { color: var(--nk-danger); }
 /* 라운드 시간 막대: 테마와 상관없이 파랑 (끝나 갈 때 빨강은 그대로) */

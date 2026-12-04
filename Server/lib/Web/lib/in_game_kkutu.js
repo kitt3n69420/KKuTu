@@ -1439,7 +1439,17 @@ $(document).ready(function () {
 		var lenOpts = ['no2', 'k32', 'k22', 'k44', 'k43', 'unl', 'ln2', 'ln3', 'ln4', 'ln5', 'ln6', 'ln7', 'nol', 'nos'];
 		var scopeOpts = ['ext', 'str', 'loa', 'unk', 'lng', 'prv', 'ret', 'obo', 'alp', 'dic', 'arc'];
 		var bonusOpts = ['mis', 'eam', 'rdm', 'mpl', 'spt', 'stt', 'fho', 'bbg', 'flu', 'jkp', 'dfb'];
-		var keyRules = ['man', 'gen', 'ext', "jre", "jdk", 'mis', 'rdm', 'loa', 'str', 'prv', 'k32', 'lng', 'no2', 'unk', 'trp', 'one', 'ret', 'sur', 'rnt', 'itm', 'ljn', 'mir', 'spd', 'big', 'qz1', 'qz2', 'qz3', 'ijp', 'qij', 'unl', 'vow', 'obo', 'alp', 'ctc', 'apl', 'obk', 'nyh', 'ord', 'shf', 'stp', 'rnm', 'prm', 'inf'];
+		var keyRules = [
+			'man', 'gen', 'ext', "jre", "jdk", 
+			'mis', 'rdm', 'loa', 'str', 'prv', 
+			'k32', 'lng', 'no2', 'unk', 'trp', 
+			'one', 'ret', 'sur', 'rnt', 'itm', 
+			'ljn', 'mir', 'spd', 'big', 'qz1', 
+			'qz2', 'qz3', 'ijp', 'qij', 'unl', 
+			'vow', 'obo', 'alp', 'ctc', 'apl', 
+			'obk', 'nyh', 'ord', 'shf', 'stp', 
+			'rnm', 'prm', 'inf', 'frl'
+		];
 
 		if (showCategory) {
 			// Categorized view - hide flat panel, show category panels
@@ -1622,11 +1632,17 @@ $(document).ready(function () {
 		if (!$data._quizpick) $data._quizpick = [];
 		if (!$data._songpick) $data._songpick = "";
 		if (rule.rule == "Typing" || rule.rule == "Chainbattle" || rule.rule == "Brawl" || rule.rule == "Flip" || rule.rule == "numberclap") $("#room-round").val(3);
+		// 아이엠 그라운드: 제한 시간 칸이 시작 속도 (rule_imground.js imgStartSpeed)
+		var imgOpts = rule.rule === "Imground" && (L['imgStartOpts'] || "").split("|");
 		$("#room-time").children("option").each(function (i, o) {
-			$(o).html(Number($(o).val()) * rule.time + L['SECOND']);
+			$(o).html(imgOpts ? (imgOpts[imgStartSpeed($(o).val())] || "") : Number($(o).val()) * rule.time + L['SECOND']);
+		});
+		$("#room-time").siblings("h4, .nk-fd-k").not("#room-round-label").each(function () {
+			$(this).text(imgOpts ? L['imgStartLabel'] : L[$(this).attr('data-lang-key')]);
 		});
 		// 단어 모으기: 5초·10초 제한시간은 숨기고 못 고르게 함 (서버 master.js/slave.js에서도 거부). 골라져 있었으면 60초로
-		var noShortTime = rule.rule === "Wordgather";
+		// 아이엠 그라운드도 5초·10초는 숨김 (시작 속도 0~4 = 30~150)
+		var noShortTime = rule.rule === "Wordgather" || rule.rule === "Imground";
 		$("#room-time").children("option").each(function (i, o) {
 			var hide = noShortTime && Number($(o).val()) < 30;
 			$(o).prop('disabled', hide).toggle(!hide);
@@ -1736,12 +1752,13 @@ $(document).ready(function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['return'].prop('checked', false);
 	});
 
-	// 게임 중 참여 - 쿵쿵따 체인지/서바이벌/사과 상호배타 (인원이 바뀌면 교대 주기·생존 판정이 깨짐. 사과는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음)
+	// 게임 중 참여 - 쿵쿵따 체인지/서바이벌/사과/핵 상호배타 (인원이 바뀌면 교대 주기·생존 판정이 깨짐. 사과는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음. 핵은 사람이 경기하지 않음)
 	window.RULE_CHECKBOXES['latejoin'].on('change', function () {
 		if ($(this).is(':checked')) {
 			window.RULE_CHECKBOXES['change'].prop('checked', false);
 			window.RULE_CHECKBOXES['survival'].prop('checked', false);
 			window.RULE_CHECKBOXES['apple'].prop('checked', false);
+			window.RULE_CHECKBOXES['hack'].prop('checked', false);
 			// 카오스: 중도 참여자는 진행 중인 카오스 상태(배율·단두대 등)를 알 수 없음. change를 일으켜 카오스 플러스도 함께 정리
 			if (window.RULE_CHECKBOXES['chaos'].first().is(':checked')) window.RULE_CHECKBOXES['chaos'].first().prop('checked', false).trigger('change');
 		}
@@ -1749,7 +1766,7 @@ $(document).ready(function () {
 	window.RULE_CHECKBOXES['chaos'].on('change', function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['latejoin'].prop('checked', false);
 	});
-	['change', 'survival', 'apple'].forEach(function (opt) {
+	['change', 'survival', 'apple', 'hack'].forEach(function (opt) {
 		window.RULE_CHECKBOXES[opt].on('change', function () {
 			if ($(this).is(':checked')) window.RULE_CHECKBOXES['latejoin'].prop('checked', false);
 		});
@@ -1871,6 +1888,8 @@ $(document).ready(function () {
 
 		// drg 규칙은 다른 단독 규칙과 달리 10% 확률로만 켜짐
 		pickUnlessBlocked('drg', false, 0.1);
+		// 핵은 랜덤으로 켜지 않음 (사람이 경기하지 않게 되므로 직접 고를 때만)
+		pickUnlessBlocked('hck', true);
 
 		// 나머지 단독 규칙은 1/2 확률로 독립적으로 선택
 		for (i in OPTIONS) {
@@ -7464,6 +7483,7 @@ $lib.Numberclap.turnGoing = $lib.Classic.turnGoing;
 //   2) 끝에 항상 pushHistory를 호출해 히스토리에 실제 값이 남는다.
 // 이 함수는 Array.from으로 유니코드 코드포인트 단위로 순회해 이모지를 한 덩어리로
 // 안전하게 표시하고, 히스토리는 아예 호출하지 않는다.
+// 시장에 가면(rule_market.js)도 같이 쓴다: 띄어쓰기는 반 칸(10px) 빈자리로 소리 없이 지나간다.
 function pushNumberclapDisplay(text, useMissionSound) {
 	var units = Array.from(text);
 	var len = units.length;
@@ -7472,7 +7492,7 @@ function pushNumberclapDisplay(text, useMissionSound) {
 	var sg = $data.turnTime / 12;
 	var snd = useMissionSound ? 'mission' : ('As' + $data._speed);
 	var j = '';
-	var i, k = 0;
+	var i, k = 0, w = 0, sp;
 	var $l;
 
 	$stage.game.display.empty();
@@ -7480,23 +7500,27 @@ function pushNumberclapDisplay(text, useMissionSound) {
 		beat = beat.split("");
 		for (i = 0; i < beat.length; i++) {
 			if (beat[i] == "0") continue;
+			sp = /\s/.test(units[k]);
 			$stage.game.display.append($l = $("<div>")
 				.addClass("display-text")
 				.css({ 'float': "left", 'margin-top': -6, 'font-size': 36 })
 				.hide()
-				.html(units[k++])
+				.html(sp ? "&nbsp;" : units[k])
 			);
-			addTimeout(function ($l) {
-				playSound(snd);
+			k++;
+			w += sp ? 10 : 20;
+			if (sp) $l.css('width', 10);
+			addTimeout(function ($l, sp) {
+				if (!sp) playSound(snd);
 				$l.show().animate({ 'margin-top': 0, 'font-size': 20 }, 100);
-			}, i * tick, $l);
+			}, i * tick, $l, sp);
 		}
-		$stage.game.display.children("div").first().css('margin-left', ($stage.game.display.width() - 20 * len) * 0.5);
+		$stage.game.display.children("div").first().css('margin-left', ($stage.game.display.width() - w) * 0.5);
 	} else {
 		// beat 표보다 긴 경우: pushDisplay처럼 sg 동안 고르게 표시
 		for (i = 0; i < len; i++) {
 			addTimeout(function (idx) {
-				playSound(useMissionSound ? 'mission' : 'Al');
+				if (!/\s/.test(units[idx])) playSound(useMissionSound ? 'mission' : 'Al');
 				j += units[idx];
 				$stage.game.display.html(j);
 			}, i * sg / len, i);
@@ -8132,6 +8156,421 @@ $lib.Unison.turnEnd = function (id, data) {
 	notice(ch.map(function (c, i) {
 		return (i + 1) + ". " + c + " (" + names[i].length + "): " + (names[i].join(", ") || "-");
 	}).join("  /  "), L['modeXIG']);
+};
+
+/**
+ * Rule the words! KKuTu Online
+ * Copyright (C) 2017 JJoriping(op@jjo.kr)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/*
+ * 아이엠 그라운드 (XIM) 화면: turnStart를 받은 때부터 그 마디를 한 박에 한 칸씩 재생한다 (규칙은 games/imground.js).
+ * 소리: kung/mission, 자기소개·지금부터 시작·게임 마디는 마지막 두 박이 K(n), 이름 마디에서 이름이 나오는 박은 As(n).
+ *   n은 지금 BPM(data.bpm) 이하인 가장 빠른 표준 단계이고, K는 잘라서 지금 BPM에 맞춰 재생한다 (imgPlayK).
+ * 게임 마디 박 수는 data.beats (8박 규칙이면 8, 화면은 4칸씩 두 번). 두부 게임(XDB)은 지목 공개가 "두부 n모".
+ */
+
+$lib.Imground = {};
+
+var IMG_DOT = "·";
+
+// 사용자명 자리에 쓸 이름표 (body.js)
+function imgroundName(o) {
+	var r = $data.room && RULE[MODE[$data.room.mode]];
+
+	if (!r || r.rule !== 'Imground' || !$data._img || !o) return null;
+	return $data._img.names[o.id] || null;
+}
+// 방 제한 시간 칸(30~150)이 시작 속도 0~4 = 96~144 BPM (서버 START_TIMES)
+var IMG_START_TIMES = [30, 60, 90, 120, 150];
+function imgStartSpeed(time) {
+	return Math.max(0, IMG_START_TIMES.indexOf(Number(time)));
+}
+// 방 정보의 시간 자리: 이 모드면 시작 속도(느림~빠름), 아니면 null
+function imgroundTimeText(room) {
+	var r = room && RULE[MODE[room.mode]];
+
+	if (!r || r.rule !== 'Imground') return null;
+	return (L['imgStartOpts'] || "").split("|")[imgStartSpeed(room.time)] || "";
+}
+function imgApplyNames() {
+	var n = $data._img.names;
+	var i;
+
+	for (i in n) $("#game-user-" + i + " .game-user-name").text(n[i]);
+}
+function imgClearTimers() {
+	var t = $data._imgTimers || [];
+	var k = $data._imgK || [];
+	var i;
+
+	for (i = 0; i < t.length; i++) clearTimeout(t[i]);
+	for (i = 0; i < k.length; i++) try { k[i].stop(); } catch (e) { }
+	$data._imgTimers = [];
+	$data._imgK = [];
+}
+// K0~K10 소리의 BPM (서버 K_BPM과 같음)
+var IMG_K_BPM = [96, 105.88, 118.03, 133.33, 153.19, 180, 218.18, 276.92, 378.95, 600, 1440];
+function imgLevel(bpm) {
+	var i = IMG_K_BPM.length - 1;
+
+	while (i > 0 && IMG_K_BPM[i] > bpm) i--;
+	return i;
+}
+// K 소리는 자기 BPM으로 정확히 2박이고 타격이 반 박마다 → 반 박 4조각으로 잘라 지금 BPM의 반 박마다 재생.
+// 지금 BPM 이하(느린 쪽) 소리라 조각이 지금 반 박보다 길어 빈틈이 없고, 넘치는 끝은 짧게 줄여 끊음
+function imgPlayK(lv, bpm) {
+	var buf = $sound['K' + lv];
+	var vol = $data.EffectVolume;
+	var half = 30 / bpm, seg = 30 / IMG_K_BPM[lv];
+	var fade = half < seg ? Math.min(0.005, half / 4) : 0;
+	var t0, i, at, src, g;
+
+	if (!(window.AudioBuffer && buf instanceof AudioBuffer)) return playSound('K' + lv);
+	if ($data.muteEff) return;
+	if (typeof vol === 'undefined') vol = 1;
+	t0 = audioContext.currentTime;
+	for (i = 0; i < 4; i++) {
+		at = t0 + i * half;
+		src = audioContext.createBufferSource();
+		src.buffer = buf;
+		g = audioContext.createGain();
+		g.gain.setValueAtTime(vol, at);
+		if (fade) {
+			g.gain.setValueAtTime(vol, at + half - fade);
+			g.gain.linearRampToValueAtTime(0, at + half);
+		}
+		src.connect(g);
+		g.connect(audioContext.destination);
+		src.start(at, i * seg, half);
+		$data._imgK.push(src);
+	}
+}
+function imgLater(fn, ms, a, b) {
+	if (!$data._imgTimers) $data._imgTimers = [];
+	$data._imgTimers.push(addTimeout(fn, Math.max(0, ms), a, b));
+}
+function imgSetCurrent(id) {
+	$(".game-user-current").removeClass("game-user-current");
+	if (id) $("#game-user-" + id).addClass("game-user-current");
+}
+function imgSetActive(id) {
+	$data._img.active = id;
+	imgInput(id == $data.id);
+}
+// 내 입력을 게임으로 보낼지 (차례이거나 자기소개 이름을 낼 때). 두부 차례 숨기기 중이면 입력은 받되 입력창은 남의 차례 모양
+function imgInput(on) {
+	if ($data._replay) return;
+	$data._relay = on;
+	if (on && !($data._img && $data._img.hideTurn)) {
+		$stage.game.here.css('opacity', 1).show();
+		mobile ? $stage.game.hereText.focus() : $stage.talk.focus();
+	} else if (mobile) {
+		$stage.game.here.css('opacity', 0.5).show();
+	} else {
+		$stage.game.here.hide();
+	}
+}
+function imgScore(id, score, totalScore) {
+	if (!score) return;
+	addScore(id, score, totalScore);
+	drawObtainedScore($("#game-user-" + id), $("<div>").addClass("deltaScore").html((score > 0 ? "+" : "") + score));
+	updateScore(id, getScore(id));
+}
+// 지목 마디 마지막 두 칸은 imgPick이 오면 채움
+function imgBarChunks(data) {
+	var n = data.beats, nm, r = [], i;
+
+	if (data.bar === 'call') return (L['imgCall_' + data.call] || "").split("|");
+	nm = $data._img.names[data.id] || "?";
+	if (data.bar === 'self') return [IMG_DOT, IMG_DOT, L['imgSelf'] || "", ""]; // 이름은 imgNick이 오면
+	for (i = 0; i < n; i++) {
+		if (data.bar === 'D') r.push(i < n - 2 ? IMG_DOT : "");
+		else r.push(i >= n - data.n ? nm : IMG_DOT);
+	}
+	return r;
+}
+// page번째 4칸을 그림. _imgChunks는 박 번호로 찾음
+function imgDrawBar(data, page) {
+	var $d = $stage.game.display.empty().addClass("img-display");
+	var i, $c;
+
+	$data._imgChunks = [];
+	for (i = page * 4; i < page * 4 + 4; i++) {
+		$c = $("<div>").addClass("img-chunk").text(data.chunks[i] || "");
+		$d.append($c);
+		$data._imgChunks[i] = $c;
+	}
+}
+function imgPop(i, text) {
+	var $c = $data._imgChunks && $data._imgChunks[i];
+
+	if (!$c) return;
+	if (text != null) $c.text(text);
+	$c.addClass("img-on").stop(true).css('margin-top', -6).animate({ 'margin-top': 0 }, 100);
+}
+function imgBeat(data, i) {
+	var n = data.beats;
+	var lv = imgLevel(data.bpm);
+
+	if ($data._imgBar !== data) return;
+	if (i && i % 4 === 0) imgDrawBar(data, i / 4);
+	if (data.kBar && i >= n - 2) {
+		if (i == n - 2) imgPlayK(lv, data.bpm);
+	} else if (data.bar === 'E' && data.chunks[i] !== IMG_DOT) {
+		playSound('As' + lv);
+	} else {
+		playSound(i % 2 ? 'mission' : 'kung');
+	}
+	if (data.bar === 'D' && i >= n - 2) {
+		if (data.pick) imgRevealPick(data, i);
+		return;
+	}
+	if (data.bar === 'self' && i == 3) {
+		if (data.nick) imgPop(3, data.nick);
+		return;
+	}
+	imgPop(i);
+}
+function imgRevealPick(data, i) {
+	if (data.shown[i]) return;
+	data.shown[i] = true;
+	if (i == data.beats - 2) {
+		imgPop(i, data.pick.name);
+		if (data.pick.target) imgSetCurrent(data.pick.target);
+	} else {
+		imgPop(i, String(data.pick.n));
+	}
+}
+
+$lib.Imground.roundReady = function (data, spec) {
+	var title = L['mode' + MODE[$data.room.mode]] || L['modeXIM']; // 아이엠 그라운드 / 두부 게임
+
+	clearBoard();
+	imgClearTimers();
+	clearInterval($data._tTime);
+	$data._imgBar = null;
+	$data._img = { names: data.names || {}, active: null };
+	imgApplyNames();
+	$stage.game.display.html("&lt;" + title + "&gt;");
+	$stage.game.turnBar.width("100%").css('text-align', "center").html(title);
+	$stage.game.chain.show().html($data.chain = 0); // 이번 라운드 지목 횟수
+	drawRound(data.round);
+	if (!spec) playSound('round_start');
+	imgSetCurrent(data.starter);
+	imgSetActive(data.starter);
+	// 자기소개: 이름이 없으면 자기 "나는 ○○" 마디 ④까지 입력창을 열어 둠
+	if (!spec && (data.needNick || []).indexOf($data.id) >= 0) {
+		imgInput(true);
+		notice(L['imgNickAsk']);
+	}
+};
+$lib.Imground.turnStart = function (data) {
+	var beat = 60000 / data.bpm;
+	var i;
+
+	if (!$data._img) $data._img = { names: {}, active: null };
+	imgClearTimers();
+	$data._imgBar = data;
+	$data._imgBarAt = Date.now();
+	data.shown = [];
+	data.beats = data.beats || 4;
+	data.kBar = data.bar !== 'call' || data.call === 'go' || data.call === 'tofuGo';
+	if (data.names) {
+		$data._img.names = data.names;
+		imgApplyNames();
+	}
+	data.chunks = imgBarChunks(data);
+	imgDrawBar(data, 0);
+	if (data.id) imgSetCurrent($data._img.hideTurn ? null : data.id);
+	// 라운드 시간 제한이 없으므로 라운드 막대에는 지금 BPM
+	$stage.game.roundBar.width("100%").css('text-align', "center").html((L['imgSpeed'] || "{0} BPM").replace("{0}", Math.round(data.bpm)));
+	for (i = 0; i < data.beats; i++) imgLater(imgBeat, i * beat, data, i);
+};
+$lib.Imground.turnGoing = function () { };
+$lib.Imground.turnEnd = function () { };
+// 지목 공개: ③이 지났으면 바로, 아니면 ③에 보여 줌
+$lib.Imground.onPick = function (data) {
+	var bar = $data._imgBar;
+	var img = $data._img;
+	var beat, el, tofu;
+
+	if (!img) return;
+	imgScore(data.id, data.score, data.totalScore);
+	if (data.target != data.id) $stage.game.chain.html(++$data.chain); // 두부에서 자기(3모)를 부른 건 안 셈
+	if (MODE[$data.room.mode] === 'XDB') {
+		// 두부는 차례가 입력 때(onTurn) 이미 넘어갔으므로 글자만
+		img.hideTurn = true; // 차례 숨기기: 첫 차례만 강조하고, 차례가 넘어가는 다음 마디부터는 강조·입력창 없음
+		if (!bar || bar.bar !== 'D') return;
+		tofu = (L['imgTofu'] || "두부|{0}모").split("|");
+		bar.pick = { name: tofu[0], n: (tofu[1] || "{0}").replace("{0}", data.n), target: null };
+	} else {
+		imgSetActive(data.target);
+		if (!bar || bar.bar !== 'D') return;
+		bar.pick = { name: img.names[data.target] || "?", n: data.n, target: data.target };
+	}
+	beat = 60000 / bar.bpm;
+	el = Date.now() - $data._imgBarAt;
+	if (el >= (bar.beats - 2) * beat) imgRevealPick(bar, bar.beats - 2);
+	if (el >= (bar.beats - 1) * beat) imgRevealPick(bar, bar.beats - 1);
+};
+// 두부: 입력할 수 있는 사람. 숫자를 내면 target 없음(아무도 못 냄), n모가 공개된 다음 마디 시작에 지목받은 사람. 차례 표시는 turnStart의 id (첫 차례만)
+$lib.Imground.onTurn = function (data) {
+	if (!$data._img) return;
+	imgSetActive(data.target);
+};
+// 자기소개 이름 공개(④): ④가 지났으면 바로. 사용자명 자리는 자기소개가 다 끝난 뒤 turnStart의 names로 한꺼번에 바꿈
+$lib.Imground.onNick = function (data) {
+	var bar = $data._imgBar;
+
+	if (data.id == $data.id && $data._img) imgSetActive($data._img.active);
+	if (!bar || bar.bar !== 'self' || bar.id != data.id) return;
+	bar.nick = data.name;
+	if (Date.now() - $data._imgBarAt >= 3 * 60000 / bar.bpm) imgPop(3, data.name);
+};
+$lib.Imground.onOk = function (data) {
+	imgScore(data.id, data.score, data.totalScore);
+};
+$lib.Imground.onError = function (data) {
+	notice(L['imgErr_' + data.code] || data.value);
+};
+$lib.Imground.onFail = function (data) {
+	var nm = ($data._img && $data._img.names[data.target]) || $("#game-user-" + data.target + " .game-user-name").text();
+	var $u = $("#game-user-" + data.target);
+
+	imgClearTimers();
+	$data._imgBar = null;
+	if (!$data._replay) {
+		$data._relay = false;
+		mobile ? $stage.game.here.css('opacity', 0.5).show() : $stage.game.here.hide();
+	}
+	$stage.game.display.empty().append($("<label>").addClass("game-fail-text")
+		.text((L['imgFail_' + data.reason] || L['imgFail_num'] || "{0}").replace("{0}", nm)));
+	$(".game-user-current").removeClass("game-user-current");
+	$u.addClass("game-user-bomb");
+	playSound('timeout');
+	addScore(data.target, data.score, data.totalScore);
+	drawObtainedScore($u, $("<div>").addClass("deltaScore lost").html(data.score));
+	updateScore(data.target, getScore(data.target));
+};
+
+/**
+ * Rule the words! KKuTu Online
+ * Copyright (C) 2017 JJoriping(op@jjo.kr)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// 시장에 가면 (KMK): 369 게임처럼 기록(히스토리)을 남기지 않고, 성공하면 앞사람들 단어까지 한 줄을 보여 준 뒤 주제 표지로 되돌린다.
+// 줄은 가운데 정렬이다가 단어 창보다 길어지면 오른쪽 정렬로 끝 단어가 보이게 함 (단어 창의 mk-line, CSS)
+// 틀린 입력은 turnError(body.js)가 이유와 함께 보여 주고, 실패(시간 초과·낙장불입)하면 지금까지의 정답 줄을 단어 창에 힌트처럼 보여 준다.
+$lib.Market = {};
+
+$lib.Market.roundReady = function (data, spec) {
+	clearBoard();
+	$data._roundTime = $data.room.time * 1000;
+	$stage.game.display.html($data._char = "&lt;" + L['theme_' + data.theme] + "&gt;");
+	$stage.game.chain.show().html($data.chain = 0);
+	drawRound(data.round);
+	if (!spec) playSound('round_start');
+	recordEvent('roundReady', { data: data });
+};
+
+$lib.Market.turnStart = function (data) {
+	$data.room.game.turn = data.turn;
+	if (data.seq) $data.room.game.seq = data.seq;
+	if (!($data._tid = $data.room.game.seq[data.turn])) return;
+	if ($data._tid.robot) $data._tid = $data._tid.id;
+	data.id = $data._tid;
+
+	$stage.game.display.removeClass("mk-line").html($data._char);
+	$("#game-user-" + data.id).addClass("game-user-current");
+	if (!$data._replay) {
+		if (data.id == $data.id) {
+			$stage.game.here.css('opacity', 1).show();
+		} else if (mobile) {
+			$stage.game.here.css('opacity', 0.5).show();
+		} else {
+			$stage.game.here.hide();
+		}
+		if (data.id == $data.id) {
+			$data._relay = true;
+			mobile ? $stage.game.hereText.focus() : $stage.talk.focus();
+		}
+	}
+
+	ws.onmessage = _onMessage;
+	clearInterval($data._tTime);
+	clearTrespasses();
+	$data._speed = data.speed;
+	$data._tTime = addInterval(turnGoing, TICK);
+	$data.turnTime = data.turnTime;
+	$data._turnTime = data.turnTime;
+	$data._roundTime = data.roundTime;
+	$data._turnSound = playSound("T" + data.speed);
+	recordEvent('turnStart', {
+		data: data
+	});
+};
+
+$lib.Market.turnGoing = $lib.Classic.turnGoing;
+
+$lib.Market.turnEnd = function (id, data) {
+	var $sc = $("<div>")
+		.addClass("deltaScore")
+		.html((data.score > 0) ? ("+" + data.score) : data.score);
+	var $uc = $(".game-user-current");
+
+	if ($data._turnSound) $data._turnSound.stop();
+	if (id == $data.id) $data._relay = false;
+	clearInterval($data._tTime);
+
+	addScore(id, data.score, data.totalScore);
+	mobile ? $stage.game.here.css('opacity', 0.5).show() : $stage.game.here.hide();
+	if (data.ok) {
+		clearTimeout($data._fail);
+		$stage.game.chain.html(++$data.chain);
+		$stage.game.display.addClass("mk-line");
+		pushNumberclapDisplay(data.value.replace(/&/g, '＆').replace(/</g, '〈').replace(/>/g, '〉')); // 히스토리를 남기지 않는 표시 (rule_numberclap.js)
+	} else {
+		$sc.addClass("lost");
+		$uc.addClass("game-user-bomb");
+		playSound('timeout');
+		// 정답 줄은 단어 창에 (성공 줄과 같은 mk-line 정렬). 낙장불입처럼 방금 틀린 이유가 떠 있으면 1초 보여 준 뒤 바꿈
+		// turnError가 걸어 둔 되돌리기(_fail, 주제 표지로)는 지워서 정답이 다음 라운드까지 남게 함
+		if (data.answer && data.answer.length) {
+			clearTimeout($data._fail);
+			$data._fail = addTimeout(function (text) {
+				$stage.game.display.addClass("mk-line").empty().append($("<label>").text(text));
+			}, $stage.game.display.children(".game-fail-text").length ? 1000 : 0, data.answer.join(' '));
+		}
+	}
+	drawObtainedScore($uc, $sc).removeClass("game-user-current").css('border-color', '');
+	updateScore(id, getScore(id));
 };
 
 /**
@@ -14964,6 +15403,7 @@ function onMessage(data) {
 				$stage.dialog.exchangeWorkshop.hide();
 				$stage.dialog.winterStall.hide();
 			}
+			delete $data._img; // 아이엠 그라운드 이름표
 			loading(L['gameLoading']);
 			break;
 		case 'crazyIntro':
@@ -15044,6 +15484,25 @@ function onMessage(data) {
 		case 'wordgatherResult':
 			if ($lib.Wordgather && $lib.Wordgather.onResult) $lib.Wordgather.onResult(data);
 			break;
+		// 아이엠 그라운드 (rule_imground.js)
+		case 'imgPick':
+			$lib.Imground.onPick(data);
+			break;
+		case 'imgTurn':
+			$lib.Imground.onTurn(data);
+			break;
+		case 'imgOk':
+			$lib.Imground.onOk(data);
+			break;
+		case 'imgNick':
+			$lib.Imground.onNick(data);
+			break;
+		case 'imgError':
+			$lib.Imground.onError(data);
+			break;
+		case 'imgFail':
+			$lib.Imground.onFail(data);
+			break;
 		case 'roundEnd':
 			// 리듬 게임/리듬 타이퍼: 인원 이탈 등으로 서버가 turnEnd 없이 바로 roundEnd하면
 			// 키 입력 가로채기/채팅창 점유와 곡 재생이 다음 게임까지 남으므로 여기서 마저 정리 (정상 종료면 이미 끝나 있어 아무것도 안 함)
@@ -15052,6 +15511,7 @@ function onMessage(data) {
 			var xrgCut = !!($lib.Rhythm && $lib.Rhythm.finish());
 			if ($lib.Rtype && $lib.Rtype.finish()) xrgCut = true;
 			if (xrgCut) stopBGM();
+			imgClearTimers(); // 아이엠 그라운드 남은 박 소리
 			for (i in data.users) {
 				if (data.users[i] && data.users[i].robot) {
 					$data.robots[i] = data.users[i];
@@ -16295,7 +16755,7 @@ function roomListBar(o) {
 		.append($("<div>").width(270)
 			.append($rm = $("<div>").addClass("rooms-mode").html(opts.join(" / ").toString()))
 			.append($("<div>").addClass("rooms-round").text(roundOrHP))
-			.append($("<div>").addClass("rooms-time").html(o.time + L['SECOND']))
+			.append($("<div>").addClass("rooms-time").html(imgroundTimeText(o) || (o.time + L['SECOND'])))
 		)
 		.append($("<div>").addClass("rooms-lock").html(o.password ? "<i class='fa fa-lock'></i>" : "<i class='fa fa-unlock'></i>"))
 		.on('click', function (e) {
@@ -16339,7 +16799,7 @@ function normalGameUserBar(o) {
 		.append($m = $("<div>").addClass("moremi game-user-image"))
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").text(getDisplayName(o)))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").text(imgroundName(o) || getDisplayName(o)))
 			.append($("<div>").addClass("expl").html(L['LEVEL'] + " " + getLevelText(getLevel(o.data.score))))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
@@ -16355,7 +16815,7 @@ function miniGameUserBar(o) {
 	var $R = $("<div>").attr('id', "game-user-" + o.id).addClass("game-user")
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").text(getDisplayName(o)))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").text(imgroundName(o) || getDisplayName(o)))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
 
@@ -16383,7 +16843,7 @@ function isPlayerScroll() {
 }
 // 플레이어 스크롤: 카드를 .game-body 안에서만 스크롤해 중앙에 오게 함 (0.2초 애니메이션)
 // scrollLeft/scrollTop은 0~최대 범위로 제한하므로 영역을 넘지 않음
-var PLAYER_SCROLL_TURN_RULES = ["Classic", "Hunmin", "Daneo", "Free", "Calcrelay", "Fourrelay", "Numberclap"]; // game-user-current로 차례를 표시하는 턴제 규칙
+var PLAYER_SCROLL_TURN_RULES = ["Classic", "Hunmin", "Daneo", "Free", "Calcrelay", "Fourrelay", "Numberclap", "Market"]; // game-user-current로 차례를 표시하는 턴제 규칙
 function isTurnBasedRule() {
 	var rule = $data.room && RULE[MODE[$data.room.mode]];
 	return !!rule && PLAYER_SCROLL_TURN_RULES.indexOf(rule.rule) >= 0;
@@ -16891,6 +17351,7 @@ function clearGame() {
 	$(".jjoriping").removeClass("wordgather");
 	if ($lib.Rhythm) $lib.Rhythm.cleanup();
 	if ($lib.Rtype) $lib.Rtype.cleanup();
+	imgClearTimers(); // 아이엠 그라운드 남은 박 소리·글자
 	if ($data._wcNight) {
 		$data._wcNight.remove();
 		$data._wcNight = null;
@@ -17225,13 +17686,14 @@ function clearBoard() {
 	$(".jjoriping").removeClass("wordgather");
 	if ($lib.Rhythm) $lib.Rhythm.cleanup();
 	if ($lib.Rtype) $lib.Rtype.cleanup();
+	imgClearTimers(); // 아이엠 그라운드 남은 박 소리·글자
 	if ($data._wcNight) {
 		$data._wcNight.remove();
 		$data._wcNight = null;
 	}
 	$(".jjoriping").css({ "float": "", "margin": "" });
 	// Small-mode class is managed by updateRoom() based on player count, don't remove it here
-	$stage.game.display.removeClass("raingame-board brawl-quad unison-q").css({ 'white-space': '', 'font-size': '' }).empty();
+	$stage.game.display.removeClass("raingame-board brawl-quad unison-q img-display mk-line").css({ 'white-space': '', 'font-size': '' }).empty();
 	$stage.game.chain.hide();
 	$stage.game.hints.empty().hide();
 	$stage.game.cwcmd.hide();
@@ -17390,7 +17852,7 @@ function turnHint(data) {
 }
 function turnError(code, text) {
 	$stage.game.display.empty().append($("<label>").addClass("game-fail-text")
-		.text((L['turnError_' + code] ? (L['turnError_' + code] + ": ") : "") + text)
+		.text((L['turnError_' + code] ? (L['turnError_' + code] + (text ? ": " : "")) : "") + text)
 	);
 	playSound('fail');
 	if (code === 411 && NK.active) NK.pulseHistory(text);
@@ -18035,7 +18497,7 @@ function setRoomHead($obj, room) {
 		.append($rm = $("<h5>").addClass("room-head-mode").html(opts.join(" / ")))
 		.append($("<h5>").addClass("room-head-limit").text((mobile ? "" : (L['players'] + " ")) + room.players.length + " / " + room.limit))
 		.append($("<h5>").addClass("room-head-round").text(roundOrHP))
-		.append($("<h5>").addClass("room-head-time").html((Math.round(room.time * 10) / 10) + L['SECOND']));
+		.append($("<h5>").addClass("room-head-time").html(imgroundTimeText(room) || ((Math.round(room.time * 10) / 10) + L['SECOND'])));
 
 	var pickTopics = getPickTopicExpl(rule, room.opts);
 	var tooltipWidth = mobile ? 250 : 300;
@@ -18162,6 +18624,14 @@ function chatBalloon(text, id, flag) {
 		$obj.animate({ 'opacity': 0 }, 500, function () { $obj.remove(); });
 	}, 2500);
 }
+// 핵 규칙: 게임 중에는 사람 자리를 분신 봇이 차지하므로 그 사람의 말풍선을 분신 위에 띄운다
+function hackBalloonId(id) {
+	var seq = $data.room.gaming && $data.room.opts && $data.room.opts.hack && $data.room.game && $data.room.game.seq;
+	var i;
+
+	if (seq) for (i in seq) if (seq[i] && seq[i].hackOf === id) return seq[i].id;
+	return id;
+}
 function chat(profile, msg, from, timestamp) {
 	var time = timestamp ? new Date(timestamp) : new Date();
 	var equip = $data.users[profile.id] ? $data.users[profile.id].equip : {};
@@ -18178,7 +18648,7 @@ function chat(profile, msg, from, timestamp) {
 	stackChat();
 	if (!mobile && $data.room) {
 		$bar = ($data.room.gaming ? 2 : 0) + ($(".jjoriping").hasClass("cw") ? 1 : 0);
-		chatBalloon(msg, profile.id, $bar);
+		chatBalloon(msg, hackBalloonId(profile.id), $bar);
 	}
 	$stage.chat.append($item = $("<div>").addClass("chat-item")
 		.append($bar = $("<div>").addClass("chat-head ellipse").text(profile.title || profile.name))
@@ -19296,7 +19766,7 @@ var NK = (function () {
 				.append($("<div>").addClass("nk-room-title").text(badWords(o.title))))
 			.append($rules = $("<div>").addClass("nk-room-rules").append(annivModeStar(o.mode), $("<b>").text(opts[0])))
 			.append($("<div>").addClass("nk-room-foot")
-				.append($("<div>").addClass("nk-room-meta").text(ri.text + " · " + o.time + L['SECOND']))
+				.append($("<div>").addClass("nk-room-meta").text(ri.text + " · " + (imgroundTimeText(o) || (o.time + L['SECOND']))))
 				.append($("<div>").addClass("nk-status " + state).append($("<label>").attr('data-lang-key', stKey).text(text(stKey))))
 				.append($("<button type='button'>").addClass("nk-icon-btn nk-room-info").attr('title', o.id + L['sRoomInfo']).html(ico('info'))
 					.on('click', function () { requestRoomInfo(o.id); })))
@@ -19489,7 +19959,7 @@ var NK = (function () {
 		});
 		meta(L['players'] + " " + room.players.length + "/" + room.limit, "room-head-limit");
 		meta(ri.text, "room-head-round");
-		meta((Math.round(room.time * 10) / 10) + L['SECOND'], "room-head-time");
+		meta(imgroundTimeText(room) || ((Math.round(room.time * 10) / 10) + L['SECOND']), "room-head-time");
 		if (pick.list.length) meta(pick.title + " " + pick.list.join(", "), "room-head-pick");
 
 		renderActRoom();
@@ -19534,7 +20004,7 @@ var NK = (function () {
 		$stage.game.items.attr('data-k', L['optMission']);
 		$stage.game.hints.attr('data-k', L['nkHint']);
 		$stage.game.chain.attr('data-k', L[RULE[MODE[room.mode]].rule === 'Rtype' ? 'nkCombo' : 'chainCount']);
-		$sub = $("<div>").addClass("nk-gamehead-sub").text([opts[0], rtext, (Math.round(room.time * 10) / 10) + L['SECOND']].join(" · "));
+		$sub = $("<div>").addClass("nk-gamehead-sub").text([opts[0], rtext, imgroundTimeText(room) || ((Math.round(room.time * 10) / 10) + L['SECOND'])].join(" · "));
 		// 휴대폰은 말풍선 대신 상단 바를 누르면 방 정보 시트 (buildGameSheet)
 		if (!my.phone && (opts.length > 1 || pick.list.length)) tip($sub, { title: opts[0], lines: opts.slice(1), topics: pick.list, topicsTitle: pick.title });
 		$("#nk-gamehead").empty()
@@ -19880,7 +20350,7 @@ var NK = (function () {
 	}
 	// 게임 시작 ~ 첫 라운드 사이(잠시 후 게임이 시작됩니다!)에도 판 틀을 미리 그려 둠 — 첫 라운드에 라운드 칩·체인 칸이 생기며
 	// 판이 밀리지 않게 (사용자 요청). 각 모드의 roundReady가 그리는 것만: 라운드 칩은 리듬류 빼고 모두, 체인 칸은 아래 모드 (rule_*.js)
-	var ROUND_RULES = /^(Rhythm|Rtype)$/, CHAIN_RULES = /^(Classic|Daneo|Free|Hunmin|Typing|Rtype|Numberclap|Calcbattle|Calcrelay|Chainbattle|Brawl|Fourrelay)$/;
+	var ROUND_RULES = /^(Rhythm|Rtype)$/, CHAIN_RULES = /^(Classic|Daneo|Free|Hunmin|Typing|Rtype|Numberclap|Calcbattle|Calcrelay|Chainbattle|Brawl|Fourrelay|Imground|Market)$/;
 	my.prepareBoard = function () {
 		var room = $data.room, rule = room && RULE[MODE[room.mode]].rule;
 
@@ -21267,7 +21737,8 @@ var NK = (function () {
 		syncs.push(stepper($("#room-round")));
 		$round.append($("#room-round").parent(), $("#room-sur-hp"));
 		$info.append($("<div>").addClass("nk-fd-row").append($("#room-round-label").addClass("nk-fd-k"), $round));
-		syncs.push(selSeg($("#room-time"), function (o) { return $(o).text().replace(/[^\d.]/g, ""); }));
+		// 숫자만 남김 — 아이엠 그라운드의 시작 속도(느림~빠름)처럼 숫자가 없는 글은 그대로
+		syncs.push(selSeg($("#room-time"), function (o) { var t = $(o).text(); return /\d/.test(t) ? t.replace(/[^\d.]/g, "") : t; }));
 		// 시간 칸은 같은 폭 — 모드 배수로 글자가 바뀌어도 칸 자리가 그대로 (nk.css .nk-fd-num)
 		$info.append(fdRow('nkRdTime', $("#room-time").prev(".nk-fd-seg").addClass("nk-fd-num")).append($("#room-time")));
 

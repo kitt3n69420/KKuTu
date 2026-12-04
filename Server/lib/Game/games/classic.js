@@ -809,9 +809,10 @@ exports.turnEnd = function () {
 						if (rand < prob && !bot.muteGame) {
 							setTimeout(function () {
 								if (bot._rageQuitting || bot._removed) return;
+								// 분노 5 이상이면 분노판 메시지
 								var msgs = isTeammate ?
-									Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM :
-									Const.ROBOT_TIMEOUT_MESSAGES;
+									(bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM) :
+									(bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES);
 
 								// Fallback just in case SAMETEAM array is missing/empty, though unlikely
 								if (!msgs || msgs.length === 0) msgs = Const.ROBOT_TIMEOUT_MESSAGES;

@@ -4,14 +4,23 @@ var MissionTable = require('./build_mission_table');
 var ClassicTable = require('./build_classic_table');
 var SwapTable = require('./swap_table');
 
-// 사용법: node stats_helper.js [stats|mission|classic]  (생략하면 셋 다)
+// 사용법: node stats_helper.js [stats|mission|classic] [ko] [en] [ja]  (종류를 생략하면 셋 다, 언어를 생략하면 모든 언어)
 //   stats   kkutu_stats_ko / kkutu_stats_en
 //   mission kkutu_mission_ko / _en / _ja   (레벨 5 봇: 단어대결/자유의 주제 x 미션 글자)
 //   classic kkutu_classic_ko / _en         (레벨 5 봇: 끝말잇기 후보)
+//   예) node stats_helper.js ko  -> kkutu_stats_ko, kkutu_mission_ko, kkutu_classic_ko 만 다시 만든다 (ja는 미션 표만 있음)
 // 세 가지 모두 kkutu_ko / kkutu_en 을 한 번만 읽어서 만든다. 메모리가 모자라면 node --max-old-space-size=4096 로 실행.
-var TARGETS = process.argv[2] ? [process.argv[2]] : ['stats', 'mission', 'classic'];
-if (TARGETS.some(function (t) { return ['stats', 'mission', 'classic'].indexOf(t) < 0; })) {
-    console.error("Usage: node stats_helper.js [stats|mission|classic]");
+var ALL_TARGETS = ['stats', 'mission', 'classic'];
+var ALL_LANGS = ['ko', 'en', 'ja'];
+var ARGS = process.argv.slice(2);
+var TARGETS = ARGS.filter(function (a) { return ALL_TARGETS.indexOf(a) >= 0; });
+var LANGS = ARGS.filter(function (a) { return ALL_LANGS.indexOf(a) >= 0; });
+if (!TARGETS.length) TARGETS = ALL_TARGETS;
+if (!LANGS.length) LANGS = ALL_LANGS;
+var MAX_LEN = 80; // 통계에서 뺄 단어: 이보다 긴 단어
+var KPT_MAX_LEN = 20; // 통계에서 뺄 단어: 주제에 KPT(국내 특허)가 있고 이보다 긴 단어
+if (ARGS.some(function (a) { return ALL_TARGETS.indexOf(a) < 0 && ALL_LANGS.indexOf(a) < 0; })) {
+    console.error("Usage: node stats_helper.js [stats|mission|classic] [ko] [en] [ja]");
     process.exit(1);
 }
 
@@ -24,8 +33,9 @@ function populateStats() {
     var statsKo = {};
     var statsEn = {};
     var rowsByLang = {}; // mission/classic 테이블 생성에도 같은 단어 목록을 쓴다
-    var langs = ['ko', 'en'];
+    var langs = ['ko', 'en'].filter(function (lang) { return LANGS.indexOf(lang) >= 0; });
     var pending = langs.length;
+    if (!pending) return finalize(); // ja만 다시 만들 때는 kkutu_ko / kkutu_en 을 읽지 않는다
 
     langs.forEach(function (lang) {
         console.log(`Fetching words from kkutu_${lang}...`);
@@ -47,6 +57,8 @@ function populateStats() {
 
                 // Exclude single character words
                 if (w.length <= 1) return;
+                if (w.length > MAX_LEN) return;
+                if (lang === 'ko' && w.length > KPT_MAX_LEN && (word.theme || '').split(',').indexOf('KPT') >= 0) return;
 
                 // Determine Word Properties
                 var isInjeong = (flag & Const.KOR_FLAG.INJEONG) ? true : false;
@@ -149,7 +161,8 @@ function populateStats() {
         console.log("Aggregation done. Writing to DB...");
         var chain = Promise.resolve();
         if (TARGETS.indexOf('stats') >= 0) {
-            chain = chain.then(function () { return saveStatsKo(statsKo); }).then(function () { return saveStatsEn(statsEn); });
+            if (LANGS.indexOf('ko') >= 0) chain = chain.then(function () { return saveStatsKo(statsKo); });
+            if (LANGS.indexOf('en') >= 0) chain = chain.then(function () { return saveStatsEn(statsEn); });
         }
         if (TARGETS.indexOf('mission') >= 0) {
             chain = chain.then(function () { return buildMissionTables(rowsByLang); });
@@ -171,11 +184,13 @@ function populateStats() {
 function buildMissionTables(rowsByLang) {
     var chain = Promise.resolve();
     ['ko', 'en'].forEach(function (lang) {
+        if (LANGS.indexOf(lang) < 0) return;
         chain = chain.then(function () {
             console.log("\n[mission:" + lang + "] Building...");
             return MissionTable.save(DB, lang, MissionTable.toRows(MissionTable.build(rowsByLang[lang] || [], lang)));
         });
     });
+    if (LANGS.indexOf('ja') < 0) return chain;
     return chain.then(function () {
         return new Promise(function (resolve, reject) {
             console.log("\n[mission:ja] Fetching kkutu_ja...");
@@ -191,6 +206,7 @@ function buildMissionTables(rowsByLang) {
 function buildClassicTables(rowsByLang, statsKo, statsEn) {
     var chain = Promise.resolve();
     [['ko', statsKo], ['en', statsEn]].forEach(function (pair) {
+        if (LANGS.indexOf(pair[0]) < 0) return;
         chain = chain.then(function () {
             var lang = pair[0];
             var stats = new Map();

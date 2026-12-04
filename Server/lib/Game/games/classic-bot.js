@@ -1548,9 +1548,10 @@ exports.readyRobot = function (robot) {
 
 	function denied() {
 		if (robot._rageQuitting) return;
-		// Prepare Defeat Message (분노 6 이상이면 ANGRY 메시지)
+		// 핵 분신 봇은 한방을 받아도 글자 반복 말(charMsg)을 내지 않음 (주인 이름으로 보이므로). 패배 말은 원래 mute라 안 냄
+		if (robot.hackOf) return;
 		var secondMsg;
-		if (robot.anger >= 6) {
+		if (robot.anger > 5) { //클래식만 다르게
 			secondMsg = Const.ROBOT_ANGRY_MESSAGES[Math.floor(Math.random() * Const.ROBOT_ANGRY_MESSAGES.length)];
 		} else {
 			secondMsg = Const.ROBOT_DEFEAT_MESSAGES[Math.floor(Math.random() * Const.ROBOT_DEFEAT_MESSAGES.length)];

@@ -151,7 +151,7 @@ exports.turnEnd = function () {
 					if (bot.adjustAnger) bot.adjustAnger(0.5);
 					if (Math.random() < 0.5 && !bot.muteGame) {
 						setTimeout(function () {
-							var msgs = Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM;
+							var msgs = bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM;
 							bot.chat(msgs[Math.floor(Math.random() * msgs.length)]);
 						}, 500 + Math.random() * 1000);
 					}
@@ -310,9 +310,10 @@ exports.turnEnd = function () {
 					var rand = Math.random();
 					if (rand < prob && !bot.muteGame) {
 						setTimeout(function () {
+							// 분노 5 이상이면 분노판 메시지
 							var msgs = isTeammate ?
-								Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM :
-								Const.ROBOT_TIMEOUT_MESSAGES;
+								(bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM) :
+								(bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES);
 
 							if (!msgs || msgs.length === 0) msgs = Const.ROBOT_TIMEOUT_MESSAGES;
 

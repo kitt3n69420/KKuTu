@@ -815,7 +815,7 @@ var NK = (function () {
 				.append($("<div>").addClass("nk-room-title").text(badWords(o.title))))
 			.append($rules = $("<div>").addClass("nk-room-rules").append(annivModeStar(o.mode), $("<b>").text(opts[0])))
 			.append($("<div>").addClass("nk-room-foot")
-				.append($("<div>").addClass("nk-room-meta").text(ri.text + " · " + o.time + L['SECOND']))
+				.append($("<div>").addClass("nk-room-meta").text(ri.text + " · " + (imgroundTimeText(o) || (o.time + L['SECOND']))))
 				.append($("<div>").addClass("nk-status " + state).append($("<label>").attr('data-lang-key', stKey).text(text(stKey))))
 				.append($("<button type='button'>").addClass("nk-icon-btn nk-room-info").attr('title', o.id + L['sRoomInfo']).html(ico('info'))
 					.on('click', function () { requestRoomInfo(o.id); })))
@@ -1008,7 +1008,7 @@ var NK = (function () {
 		});
 		meta(L['players'] + " " + room.players.length + "/" + room.limit, "room-head-limit");
 		meta(ri.text, "room-head-round");
-		meta((Math.round(room.time * 10) / 10) + L['SECOND'], "room-head-time");
+		meta(imgroundTimeText(room) || ((Math.round(room.time * 10) / 10) + L['SECOND']), "room-head-time");
 		if (pick.list.length) meta(pick.title + " " + pick.list.join(", "), "room-head-pick");
 
 		renderActRoom();
@@ -1053,7 +1053,7 @@ var NK = (function () {
 		$stage.game.items.attr('data-k', L['optMission']);
 		$stage.game.hints.attr('data-k', L['nkHint']);
 		$stage.game.chain.attr('data-k', L[RULE[MODE[room.mode]].rule === 'Rtype' ? 'nkCombo' : 'chainCount']);
-		$sub = $("<div>").addClass("nk-gamehead-sub").text([opts[0], rtext, (Math.round(room.time * 10) / 10) + L['SECOND']].join(" · "));
+		$sub = $("<div>").addClass("nk-gamehead-sub").text([opts[0], rtext, imgroundTimeText(room) || ((Math.round(room.time * 10) / 10) + L['SECOND'])].join(" · "));
 		// 휴대폰은 말풍선 대신 상단 바를 누르면 방 정보 시트 (buildGameSheet)
 		if (!my.phone && (opts.length > 1 || pick.list.length)) tip($sub, { title: opts[0], lines: opts.slice(1), topics: pick.list, topicsTitle: pick.title });
 		$("#nk-gamehead").empty()
@@ -1399,7 +1399,7 @@ var NK = (function () {
 	}
 	// 게임 시작 ~ 첫 라운드 사이(잠시 후 게임이 시작됩니다!)에도 판 틀을 미리 그려 둠 — 첫 라운드에 라운드 칩·체인 칸이 생기며
 	// 판이 밀리지 않게 (사용자 요청). 각 모드의 roundReady가 그리는 것만: 라운드 칩은 리듬류 빼고 모두, 체인 칸은 아래 모드 (rule_*.js)
-	var ROUND_RULES = /^(Rhythm|Rtype)$/, CHAIN_RULES = /^(Classic|Daneo|Free|Hunmin|Typing|Rtype|Numberclap|Calcbattle|Calcrelay|Chainbattle|Brawl|Fourrelay)$/;
+	var ROUND_RULES = /^(Rhythm|Rtype)$/, CHAIN_RULES = /^(Classic|Daneo|Free|Hunmin|Typing|Rtype|Numberclap|Calcbattle|Calcrelay|Chainbattle|Brawl|Fourrelay|Imground|Market)$/;
 	my.prepareBoard = function () {
 		var room = $data.room, rule = room && RULE[MODE[room.mode]].rule;
 
@@ -2786,7 +2786,8 @@ var NK = (function () {
 		syncs.push(stepper($("#room-round")));
 		$round.append($("#room-round").parent(), $("#room-sur-hp"));
 		$info.append($("<div>").addClass("nk-fd-row").append($("#room-round-label").addClass("nk-fd-k"), $round));
-		syncs.push(selSeg($("#room-time"), function (o) { return $(o).text().replace(/[^\d.]/g, ""); }));
+		// 숫자만 남김 — 아이엠 그라운드의 시작 속도(느림~빠름)처럼 숫자가 없는 글은 그대로
+		syncs.push(selSeg($("#room-time"), function (o) { var t = $(o).text(); return /\d/.test(t) ? t.replace(/[^\d.]/g, "") : t; }));
 		// 시간 칸은 같은 폭 — 모드 배수로 글자가 바뀌어도 칸 자리가 그대로 (nk.css .nk-fd-num)
 		$info.append(fdRow('nkRdTime', $("#room-time").prev(".nk-fd-seg").addClass("nk-fd-num")).append($("#room-time")));
 

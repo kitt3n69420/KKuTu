@@ -485,6 +485,110 @@
     font-size: 12px;
 }
 
+/* ===== 이벤트 ===== */
+.ev-card {
+    margin-bottom: 12px;
+    border: 1px solid var(--a-line);
+    border-radius: 10px;
+}
+.ev-card > summary {
+    display: block;
+    position: relative;
+    padding: 12px 14px 12px 34px;
+    list-style: none;
+    cursor: pointer;
+}
+.ev-card > summary::-webkit-details-marker {
+    display: none;
+}
+.ev-card > summary::before {
+    content: '▸';
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    color: var(--a-muted);
+}
+.ev-card[open] > summary::before {
+    content: '▾';
+}
+.ev-card[open] > summary {
+    border-bottom: 1px solid var(--a-line);
+}
+.ev-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+#admin .ev-on {
+    background: rgba(46, 125, 50, 0.16);
+    color: #2E7D32;
+}
+#admin .ev-off {
+    color: var(--a-muted);
+}
+.ev-meta {
+    margin-top: 3px;
+    color: var(--a-muted);
+    font-size: 12px;
+}
+.ev-body {
+    padding: 4px 14px 14px;
+}
+.ev-notice {
+    margin-top: 10px;
+    color: var(--a-muted);
+    font-size: 12px;
+    white-space: pre-line;
+}
+.ev-sub {
+    margin: 16px 0 6px;
+    font-weight: bold;
+}
+.ev-body .tb-hint {
+    margin-bottom: 6px;
+}
+.ev-body .table-wrap {
+    max-height: none;
+}
+.ev-bar {
+    height: 8px;
+    margin: 6px 0;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--a-readonly);
+}
+.ev-bar > div {
+    height: 100%;
+    background: var(--a-accent);
+}
+.admin-table tr.ev-reached td {
+    background: rgba(46, 125, 50, 0.1);
+}
+.ev-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#admin .ev-item .shop-thumb {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+}
+.ev-item .badge {
+    margin-top: 2px;
+}
+.ev-stats {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 14px;
+}
+.ev-stats .tb-hint {
+    margin: 0;
+}
+
 /* ===== 인기 단어 ===== */
 #kpw-table {
     display: grid;

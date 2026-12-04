@@ -51,19 +51,25 @@ function isWoo(my) {
 }
 // 우영우: 앞뒤 글자가 같은 3글자 단어 목록 ({ _id, flag, hit }). 판정은 기존처럼 DB에서 하고, 이 목록은 봇·시간 초과 힌트에만 쓴다.
 // DB에서 찾으려면 kkutu_ko 전체를 훑어야 해서(약 0.3초) 처음 쓸 때 한 번만 불러온다. 불러오지 못하면 다음에 다시 시도
-var wooWords = null;
-var wooWaiting = null;
+// 자유 글자(freeletter)를 켠 방은 3글자 이상 회문(거꾸로 읽어도 같은 말) 전부를 담은 별도 목록을 쓴다 (wide)
+function isWooFree(my) {
+    return isWoo(my) && !!my.opts.freeletter;
+}
+var wooWords = { n: null, w: null };
+var wooWaiting = { n: null, w: null };
 // 콜백은 DB 조회처럼 늘 비동기로 부른다. getAuto의 Lizard.Tail은 then이 붙기 전에 go(undefined)가 불리면 결과를 잃어버려서,
 // 남은 단어가 0개일 때 바로 부르면 힌트를 기다리는 turnEnd가 영원히 멈춘다(다음 라운드로 안 넘어감)
-function loadWooWords(cb) {
-    if (wooWords) return setTimeout(cb, 0, wooWords);
-    if (wooWaiting) return wooWaiting.push(cb);
-    wooWaiting = [cb];
-    DB.kkutu.ko.direct("SELECT _id, flag, hit FROM kkutu_ko WHERE char_length(_id) = 3 AND substr(_id, 1, 1) = substr(_id, 3, 1)", function (err, res) {
+function loadWooWords(wide, cb) {
+    var k = wide ? 'w' : 'n';
+    if (wooWords[k]) return setTimeout(cb, 0, wooWords[k]);
+    if (wooWaiting[k]) return wooWaiting[k].push(cb);
+    wooWaiting[k] = [cb];
+    var lenCond = wide ? "char_length(_id) >= 3 AND _id = reverse(_id)" : "char_length(_id) = 3 AND substr(_id, 1, 1) = substr(_id, 3, 1)";
+    DB.kkutu.ko.direct("SELECT _id, flag, hit FROM kkutu_ko WHERE " + lenCond, function (err, res) {
         var list = (!err && res && res.rows) ? res.rows : [];
-        var waiting = wooWaiting;
-        if (list.length) wooWords = list;
-        wooWaiting = null;
+        var waiting = wooWaiting[k];
+        if (list.length) wooWords[k] = list;
+        wooWaiting[k] = null;
         waiting.forEach(function (f) { f(list); });
     });
 }
@@ -312,9 +318,10 @@ exports.turnEnd = function () {
                         var rand = Math.random();
                         if (rand < prob && !bot.muteGame) {
                             setTimeout(function () {
+                                // 분노 5 이상이면 분노판 메시지
                                 var msgs = isTeammate ?
-                                    Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM :
-                                    Const.ROBOT_TIMEOUT_MESSAGES;
+                                    (bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES_SAMETEAM) :
+                                    (bot.anger >= 5 ? Const.ROBOT_TIMEOUT_MESSAGES_ANGRY : Const.ROBOT_TIMEOUT_MESSAGES);
 
                                 if (!msgs || msgs.length === 0) msgs = Const.ROBOT_TIMEOUT_MESSAGES;
 
@@ -353,8 +360,8 @@ exports.submit = function (client, text) {
     if (my.opts.nolong && text.length >= 9) return client.chat(text);
     if (my.opts.noshort && text.length <= 8) return client.chat(text);
     if (my.opts.no2 && text.length <= 2) return client.chat(text);
-    // 우영우: 3글자가 아니면 채팅으로 처리
-    if (isWoo(my) && text.length !== 3) return client.chat(text);
+    // 우영우: 3글자가 아니면 채팅으로 처리 (자유 글자를 켜면 3글자 이상)
+    if (isWoo(my) && (isWooFree(my) ? text.length < 3 : text.length !== 3)) return client.chat(text);
 
     // No chaining check needed for Free mode
 
@@ -641,7 +648,7 @@ exports.submit = function (client, text) {
     }
     if (isFool(my)) return onDB(null);
     // 우영우: 앞뒤 글자가 다르면 DB를 보지 않고 없는 단어(404)로 처리
-    if (isWoo(my) && text[0] !== text[2]) return onDB(null);
+    if (isWoo(my) && text.split('').reverse().join('') !== text) return onDB(null);
     var findArgs = [['_id', text]];
     if (l == "en") findArgs.push(['_id', Const.ENG_ID]);
     DB.kkutu[l].findOne.apply(DB.kkutu[l], findArgs
@@ -854,7 +861,7 @@ exports.readyRobot = function (robot) {
     function denied() {
         if (robot.muteGame) return;
         if (robot.anger >= 5) {
-            text = Const.ROBOT_ANGRY_MESSAGES[Math.floor(Math.random() * Const.ROBOT_ANGRY_MESSAGES.length)];
+            text = Const.ROBOT_ANGRY_MESSAGES_2[Math.floor(Math.random() * Const.ROBOT_ANGRY_MESSAGES_2.length)];
         } else {
             text = Const.ROBOT_DEFEAT_MESSAGES_2[Math.floor(Math.random() * Const.ROBOT_DEFEAT_MESSAGES_2.length)];
         }
@@ -1007,7 +1014,7 @@ function getAuto(char, type) {
 
     // 우영우: DB 대신 미리 불러온 단어 목록에서 고른다. 봇이 늘 같은 단어부터 고르지 않게 섞어서 넘김
     if (isWoo(my)) {
-        loadWooWords(function (list) {
+        loadWooWords(isWooFree(my), function (list) {
             list = list.filter(function (item) {
                 if (!my.opts.injeong && (item.flag & Const.KOR_FLAG.INJEONG)) return false;
                 if (my.opts.loanword && (item.flag & Const.KOR_FLAG.LOANWORD)) return false;

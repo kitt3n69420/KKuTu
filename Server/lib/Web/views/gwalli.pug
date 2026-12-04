@@ -48,6 +48,7 @@ block Middle
 				button.admin-tab(data-tab='shop') 상점
 				button.admin-tab(data-tab='user') 유저
 				button.admin-tab(data-tab='gamsi') 유저 감시
+				button.admin-tab(data-tab='event') 이벤트
 				//- 인기 단어 탭은 숨김 (아래 #pane-hot과 in_admin.js 코드는 남겨 둠, 되살리려면 이 주석을 풀면 됨)
 				//- button.admin-tab(data-tab='hot') 인기 단어
 
@@ -219,6 +220,18 @@ block Middle
 						th 서버
 					tbody#gamsi-data
 						tr.empty-row: td(colspan=3) 감시 중인 유저가 없습니다.
+
+		div.admin-pane#pane-event
+			div.pane-desc
+				| 시작한 이벤트(진행 중·끝남)를 최신순으로 보여 줍니다. 아직 시작하지 않은 이벤트는 숨깁니다.
+				| 진행 중인 이벤트는 펼쳐 두고, 끝난 이벤트는 제목을 눌러 펼칩니다.
+				b  아이템 수는 지금 모든 유저의 가방과 착용 중인 것을 더한 값
+				| 입니다.
+			div.toolbar
+				button#ev-go.primary 불러오기
+				div.tb-hint#ev-time
+			div#ev-data
+				div.empty-box '불러오기'를 눌러 주세요.
 
 		div.admin-pane#pane-hot
 			div.pane-desc 많이 쓰인 단어 순위(상위 30개)입니다. 괄호 안 숫자는 마지막으로 기준을 저장한 뒤 늘어난 횟수입니다.

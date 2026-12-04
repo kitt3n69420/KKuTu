@@ -89,6 +89,7 @@ $lib.Numberclap.turnGoing = $lib.Classic.turnGoing;
 //   2) 끝에 항상 pushHistory를 호출해 히스토리에 실제 값이 남는다.
 // 이 함수는 Array.from으로 유니코드 코드포인트 단위로 순회해 이모지를 한 덩어리로
 // 안전하게 표시하고, 히스토리는 아예 호출하지 않는다.
+// 시장에 가면(rule_market.js)도 같이 쓴다: 띄어쓰기는 반 칸(10px) 빈자리로 소리 없이 지나간다.
 function pushNumberclapDisplay(text, useMissionSound) {
 	var units = Array.from(text);
 	var len = units.length;
@@ -97,7 +98,7 @@ function pushNumberclapDisplay(text, useMissionSound) {
 	var sg = $data.turnTime / 12;
 	var snd = useMissionSound ? 'mission' : ('As' + $data._speed);
 	var j = '';
-	var i, k = 0;
+	var i, k = 0, w = 0, sp;
 	var $l;
 
 	$stage.game.display.empty();
@@ -105,23 +106,27 @@ function pushNumberclapDisplay(text, useMissionSound) {
 		beat = beat.split("");
 		for (i = 0; i < beat.length; i++) {
 			if (beat[i] == "0") continue;
+			sp = /\s/.test(units[k]);
 			$stage.game.display.append($l = $("<div>")
 				.addClass("display-text")
 				.css({ 'float': "left", 'margin-top': -6, 'font-size': 36 })
 				.hide()
-				.html(units[k++])
+				.html(sp ? "&nbsp;" : units[k])
 			);
-			addTimeout(function ($l) {
-				playSound(snd);
+			k++;
+			w += sp ? 10 : 20;
+			if (sp) $l.css('width', 10);
+			addTimeout(function ($l, sp) {
+				if (!sp) playSound(snd);
 				$l.show().animate({ 'margin-top': 0, 'font-size': 20 }, 100);
-			}, i * tick, $l);
+			}, i * tick, $l, sp);
 		}
-		$stage.game.display.children("div").first().css('margin-left', ($stage.game.display.width() - 20 * len) * 0.5);
+		$stage.game.display.children("div").first().css('margin-left', ($stage.game.display.width() - w) * 0.5);
 	} else {
 		// beat 표보다 긴 경우: pushDisplay처럼 sg 동안 고르게 표시
 		for (i = 0; i < len; i++) {
 			addTimeout(function (idx) {
-				playSound(useMissionSound ? 'mission' : 'Al');
+				if (!/\s/.test(units[idx])) playSound(useMissionSound ? 'mission' : 'Al');
 				j += units[idx];
 				$stage.game.display.html(j);
 			}, i * sg / len, i);

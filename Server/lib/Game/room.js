@@ -541,6 +541,45 @@ function Room(room, channel) {
 			opts: my.opts
 		};
 	};
+	// 봇 잠수 분노: 게임을 안 하는 대기 시간. 5까지는 빨리(30초 +0.5, 1분 +0.5, 그 뒤 30초마다 +1, 5에서 끊음),
+	// 5부터는 2분마다 +0.5.
+	// 봇이 방에 들어오거나 게임이 끝나면 처음부터 재고, 게임이 시작되면 멈춘다. 10이 되면 분노 퇴장이 켜진 봇만 잠수 전용 말을 하고 나감
+	my.startBotIdleAnger = function (bot) {
+		if (Cluster.isMaster || my.practice) return;
+		clearTimeout(bot._idleAngerTimer);
+		var step = 0;
+		var nextDelay = function () { return bot.anger < 5 ? 30000 : 120000; };
+		function tick() {
+			if (my.gaming || bot._removed || bot._rageQuitting || ROOM[my.id] !== my || my.players.indexOf(bot) === -1) return;
+			step++;
+			var delta = bot.anger < 5 ? Math.min(step <= 2 ? 0.5 : 1, 5 - bot.anger) : 0.5;
+			bot.adjustAnger(delta, Const.ROBOT_IDLE_QUIT_MESSAGES);
+			bot._idleAngerTimer = setTimeout(tick, nextDelay());
+		}
+		bot._idleAngerTimer = setTimeout(tick, nextDelay());
+	};
+	// 대기 잡담 고르기. {0} = 방장 이름(모두 준비했을 때만), {1} = 준비 안 한 사람 이름(그 사람 1명뿐일 때만).
+	// 준비 기준은 게임 시작(my.ready)과 같다: 방장·관전자는 빼고 사람만. 조건이 안 맞는 이름 말은 빼고 고름 (고를 게 없으면 null)
+	// avoid: 이 문장과 똑같은 말은 고르지 않음 (같은 봇이 두 번 보낼 때 앞서 보낸 말)
+	my.pickBotIdleMessage = function (list, avoid) {
+		var unready = [];
+		for (var i in my.players) {
+			var p = my.players[i];
+			if (p.robot || p == my.master || !DIC[p] || DIC[p].form == "S") continue;
+			if (!DIC[p].ready) unready.push(DIC[p]);
+		}
+		var masterName = (unready.length === 0 && DIC[my.master]) ? my.getPlayerName(DIC[my.master]) : null;
+		var unreadyName = unready.length === 1 ? my.getPlayerName(unready[0]) : null;
+		var usable = list.filter(function (m) {
+			return (m.indexOf("{0}") === -1 || masterName) && (m.indexOf("{1}") === -1 || unreadyName);
+		}).map(function (m) {
+			return m.split("{0}").join(masterName).split("{1}").join(unreadyName);
+		}).filter(function (m) {
+			return m !== avoid;
+		});
+		if (!usable.length) return null;
+		return usable[Math.floor(Math.random() * usable.length)];
+	};
 	my.addAI = function (caller) {
 		if (my.players.length >= my.limit) {
 			return caller.sendError(429);
@@ -576,6 +615,7 @@ function Room(room, channel) {
 			my.players.push(robot);
 			my.export();
 			my.checkJamsu();
+			my.startBotIdleAnger(robot);
 			if (!robot.muteLobby && Math.random() < 0.7) {
 				setTimeout(function () {
 					if (!robot._rageQuitting && !robot._removed && typeof robot.chat === 'function') robot.chat(greetMsgs[Math.floor(Math.random() * greetMsgs.length)]);
@@ -899,22 +939,29 @@ function Room(room, channel) {
 				if (Rule[my.rule.rule] && Rule[my.rule.rule].onLeave) {
 					my.route("onLeave", client.id);
 				}
+				// 핵: 경기 자리는 분신 봇이 차지하고 있으므로 주인이 나가면 분신을 사람이 나갈 때와 같게 뺀다
+				var hackClone = (my.opts.hack && my.game.seq) ? my.game.seq.find(function (p) { return p && p.hackOf === client.id; }) : null;
+				var leaveId = hackClone ? hackClone.id : client.id;
+				if (hackClone) {
+					hackClone._removed = true; // 찾고 있던 단어가 늦게 도착해도 제출하지 않게 (turnRobot)
+					_wasAlive = hackClone.game ? hackClone.game.alive : undefined;
+				}
 
 				// 아이템전: 퇴장 시 대기 아이템 정리
-				if (my.opts.item && my.game.pendingItems && my.game.pendingItems[client.id]) {
-					delete my.game.pendingItems[client.id];
-					my.byMaster('item-dequeued', { playerId: client.id }, true);
+				if (my.opts.item && my.game.pendingItems && my.game.pendingItems[leaveId]) {
+					delete my.game.pendingItems[leaveId];
+					my.byMaster('item-dequeued', { playerId: leaveId }, true);
 				}
 				// 퇴장자의 아이템 보유량/보너스 누적치도 정리 (게임이 끝날 때까지 키가 쌓이는 것 방지)
-				if (my.game.items) delete my.game.items[client.id];
-				if (my.game.bonusScore) delete my.game.bonusScore[client.id];
+				if (my.game.items) delete my.game.items[leaveId];
+				if (my.game.bonusScore) delete my.game.bonusScore[leaveId];
 				// 게임 중 참여 대기열에서도 뺀다 (안 빼면 관전으로만 다시 들어와도 같은 id라서 다음 라운드에 참가자로 끌려 들어감)
 				if (my.game.lateQueue) {
 					var lqIndex = my.game.lateQueue.indexOf(client.id);
 					if (lqIndex != -1) my.game.lateQueue.splice(lqIndex, 1);
 				}
 
-				var seqIndex = my.game.seq.indexOf(client.id);
+				var seqIndex = my.game.seq.indexOf(hackClone || client.id);
 				if (seqIndex != -1) {
 					// 코옵 모드: 자기 턴에 이탈하면 즉시 전원 실패, 남의 턴이면 로테이션에서만 제외하고 계속 진행
 					if (my.rule.coop) {
@@ -947,12 +994,12 @@ function Room(room, channel) {
 						// 이미 KO된 사람(시간 초과 직후 등)이면 KO 알림은 다시 보내지 않는다
 						if (_wasAlive !== false) {
 							my.byMaster('survivalKO', {
-								target: client.id,
+								target: leaveId,
 								reason: 'leave'
 							}, true);
 						}
-						// 경험치는 예전처럼 나간 사람도 KO된 상대로 센다 (roundEnd의 humanCount에 더함)
-						my.game.survivalLeftHumans = (my.game.survivalLeftHumans || 0) + 1;
+						// 경험치는 예전처럼 나간 사람도 KO된 상대로 센다 (roundEnd의 humanCount에 더함). 핵 분신은 봇이라 세지 않음
+						if (!hackClone) my.game.survivalLeftHumans = (my.game.survivalLeftHumans || 0) + 1;
 						var isTurn = my.game.turn == seqIndex;
 						// 정답 직후 틈이면 이미 예약된 turnNext가 다음 차례를 정한다 (spliceSeq가 turn을 다음 사람에게 맞춰 둠).
 						// 턴제가 아닌 모드(비 게임·단어 쌓기)는 차례가 없으므로 turnNext를 부르지 않는다 (부르면 turnStart가 타이머를 또 띄움)
@@ -986,7 +1033,7 @@ function Room(room, channel) {
 					} else {
 						// 비서바이벌 모드: 기존 로직
 						// 중퇴 플레이어의 pending item 정리 (stale _itemTurnActive 방지)
-						if (my.game.pendingItems) delete my.game.pendingItems[client.id];
+						if (my.game.pendingItems) delete my.game.pendingItems[leaveId];
 						if (my.game.seq.length <= 2) {
 							my.game.seq.splice(seqIndex, 1);
 							my.roundEnd();
@@ -1343,6 +1390,16 @@ function Room(room, channel) {
 			else c.send('lateJoinClosed', {});
 		}
 	};
+	// 핵: 사람 client의 분신 봇. 레벨 5, 이름·착용 의상·경험치·팀은 주인과 같다. 봇 기본값(muteGame·muteLobby)대로 말은 하지 않는다
+	function makeHackClone(client) {
+		var bot = new Robot(null, my.id, 5, client.profile.title || client.profile.name);
+
+		bot.equip = Object.assign({}, client.equip);
+		bot.data.score = (client.data && client.data.score) || 0;
+		bot.setTeam(client.team);
+		bot.hackOf = client.id;
+		return bot;
+	}
 	my.start = function (pracLevel, personality, preferredChar, pracMuteGame, pracMuteLobby, pracCanRageQuit, pracFastMode) {
 		if (my._adt) { clearTimeout(my._adt); delete my._adt; }
 		if (my._jst) { clearTimeout(my._jst); delete my._jst; }
@@ -1388,6 +1445,7 @@ function Room(room, channel) {
 			for (i in my.players) {
 				if (my.players[i].robot) {
 					my.game.robots.push(my.players[i]);
+					clearTimeout(my.players[i]._idleAngerTimer); // 잠수 분노는 게임 동안 멈춤 (게임이 끝나면 처음부터)
 					// Ensure bot game state is reset for new game
 					my.players[i].game = { score: 0, bonus: 0, team: my.players[i].game ? my.players[i].game.team : 0 };
 				} else {
@@ -1489,6 +1547,24 @@ function Room(room, channel) {
 				var _startShift = Math.floor(Math.random() * my.game.seq.length);
 				my.game.seq = my.game.seq.slice(_startShift).concat(my.game.seq.slice(0, _startShift));
 			}
+			// 핵: seq의 사람 자리를 그 사람의 분신 봇으로 바꾼다 (차례·팀 배치는 그대로). 사람은 seq에서 빠지므로 관전 화면이 되고 보상도 없다.
+			// 분신은 players에 넣지 않아(seq·robots에만) 게임이 끝나면 사라진다. 방 봇은 게임 동안만 레벨 5 (경험치·의상은 그대로, roundEnd에서 되돌림)
+			if (my.opts.hack) {
+				for (i in my.players) {
+					o = my.players[i];
+					if (o.robot && o.hackLevel === undefined) {
+						o.hackLevel = o.level;
+						o.level = 5;
+					}
+				}
+				for (i = 0; i < my.game.seq.length; i++) {
+					if (my.game.seq[i].robot || !DIC[my.game.seq[i]]) continue;
+					o = makeHackClone(DIC[my.game.seq[i]]);
+					my.game.seq[i] = o;
+					my.game.robots.push(o);
+				}
+				hum = 0;
+			}
 		}
 		my.resetGameState();
 		for (i in my.game.seq) {
@@ -1562,7 +1638,8 @@ function Room(room, channel) {
 		// 게임 중 참여 ↔ 쿵쿵따 체인지·서바이벌 상호 배제 (인원이 바뀌면 교대 주기와 생존 판정이 깨짐)
 		// 카오스는 방 설정 창이 이미 막는 조합 (중도 참여자는 진행 중인 카오스 상태를 모름) — 서버도 같게.
 		// 솎솎 사과 모드는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음 (예전에는 대기열로 받았다가 판이 끝날 때 0점으로 결과에 끼워 넣었음)
-		if (my.opts.latejoin && (my.opts.change || my.opts.survival || my.opts.chaos || my.opts.apple)) {
+		// 핵은 사람이 경기하지 않음 (중도 참여는 사람을 seq에 넣음)
+		if (my.opts.latejoin && (my.opts.change || my.opts.survival || my.opts.chaos || my.opts.apple || my.opts.hack)) {
 			my.opts.latejoin = false;
 		}
 		// 게임 중 참여 상태: 대기열(id만 저장)과 "라운드가 끝나 다음 라운드 준비 전" 여부
@@ -2205,6 +2282,12 @@ function Room(room, channel) {
 			var _bot = my.players.find(function (p) { return p && p.robot && p.id === res[_bi].id; });
 			if (_bot) botResults.push({ bot: _bot, rank: res[_bi].rank, team: res[_bi].team || 0, teamScore: res[_bi].teamScore });
 		}
+		// 게임 끝 분노(아래에서 바꿈)가 10이 된 봇은 분노 퇴장이 켜져 있으면 결과창을 보낸 뒤에 나감 (먼저 나가면 결과창보다 퇴장이 앞섬)
+		var quitAngryBots = function () {
+			botResults.forEach(function (br) {
+				if (br.bot.canRageQuit && br.bot.anger >= 10 && !br.bot._removed) br.bot.rageQuit(Const.ROBOT_FINAL_MESSAGES_ROOM);
+			});
+		};
 
 		// 위 개별 타임아웃(5초 + 5초) 덕분에 정상적으로는 항상 그 안에 끝난다.
 		// 이 타이머는 그래도 걸릴 경우를 대비한 최후 안전망이다.
@@ -2215,6 +2298,7 @@ function Room(room, channel) {
 			JLog.error(`[roundEnd] DB flush/rank lookup timed out, sending fallback result: room=${my.id}`);
 			my.byMaster('roundEnd', { result: res, users: users, ranks: {}, data: data }, true);
 			my._roundEnding = false;
+			quitAngryBots();
 		}, 11000);
 
 		Promise.all(suv).then(function (uds) {
@@ -2239,6 +2323,7 @@ function Room(room, channel) {
 				}
 				my.byMaster('roundEnd', { result: res, users: users, ranks: o, data: data }, true);
 				my._roundEnding = false;
+				quitAngryBots();
 
 				// 봇 게임 결과 반응 (40% 확률)
 				var _isTeamGame = res.length > 0 && res[0].team > 0;
@@ -2257,7 +2342,7 @@ function Room(room, channel) {
 							? (_br.team > 0 && _br.teamScore === _lastScore && _br.teamScore !== _topScore)
 							: (_br.rank === res[res.length - 1].rank && _br.rank !== 0));
 						var msgs = isWinner ? Const.ROBOT_GAME_WIN_MESSAGES
-							: isLoser ? Const.ROBOT_GAME_LOSE_MESSAGES
+							: isLoser ? (_br.bot.anger >= 5 ? Const.ROBOT_GAME_LOSE_MESSAGES_ANGRY : Const.ROBOT_GAME_LOSE_MESSAGES) // 분노 5 이상이면 분노판
 								: Const.ROBOT_GAME_MID_MESSAGES;
 						setTimeout(function () {
 							if (!_br.bot._rageQuitting && !_br.bot._removed && typeof _br.bot.chat === 'function') _br.bot.chat(msgs[Math.floor(Math.random() * msgs.length)]);
@@ -2275,29 +2360,38 @@ function Room(room, channel) {
 							var idx = my._botIdleTimers ? my._botIdleTimers.indexOf(_t) : -1;
 							if (idx !== -1) my._botIdleTimers.splice(idx, 1);
 							if (!my.gaming && !_br.bot._rageQuitting && !_br.bot._removed && typeof _br.bot.chat === 'function') {
-								var msgs = Const.ROBOT_IDLE_MESSAGES;
-								_br.bot.chat(msgs[Math.floor(Math.random() * msgs.length)]);
+								var msg = my.pickBotIdleMessage(_br.bot.anger >= 5 ? Const.ROBOT_IDLE_MESSAGES_ANGRY : Const.ROBOT_IDLE_MESSAGES); // 분노 5 이상이면 분노판
+								if (msg) _br.bot.chat(msg);
 							}
-						}, 5000 + Math.floor(Math.random() * 20000));
+						}, 5000 + Math.floor(Math.random() * 15000)); // 5~20초
 						if (my._botIdleTimers) my._botIdleTimers.push(_t);
 					})(botResults[_ii]);
 				}
 
-				// 봇 장기 대기 잡담 (90% 확률, 게임 종료 후 1~5분 사이)
+				// 봇 장기 대기 잡담 2번: 게임 종료 후 30초~1분 30초에 한 번, 1분 30초~10분에 한 번 (각각 90% 확률)
+				var IDLE2_WINDOWS = [[30000, 90000], [90000, 600000]];
 				for (var _li = 0; _li < botResults.length; _li++) {
 					(function (_br) {
 						if (_br.bot.muteLobby || _br.bot._rageQuitting) return;
-						if (Math.random() > 0.9) return;
-						var delay = 60000 + Math.floor(Math.random() * 240000); // 1~5분
-						var _t2 = setTimeout(function () {
-							var idx = my._botIdleTimers ? my._botIdleTimers.indexOf(_t2) : -1;
-							if (idx !== -1) my._botIdleTimers.splice(idx, 1);
-							if (!my.gaming && !_br.bot._rageQuitting && !_br.bot._removed && typeof _br.bot.chat === 'function') {
-								var msgs = Const.ROBOT_IDLE2_MESSAGES;
-								_br.bot.chat(msgs[Math.floor(Math.random() * msgs.length)]);
-							}
-						}, delay);
-						if (my._botIdleTimers) my._botIdleTimers.push(_t2);
+						var sentIdle2 = null; // 이 봇이 앞서 보낸 장기 대기 잡담: 두 번째는 반드시 다른 말 (시간대가 안 겹쳐 첫 번째가 항상 먼저)
+						for (var _n = 0; _n < IDLE2_WINDOWS.length; _n++) {
+							var delay = IDLE2_WINDOWS[_n][0] + Math.floor(Math.random() * (IDLE2_WINDOWS[_n][1] - IDLE2_WINDOWS[_n][0]));
+							if (Math.random() > 0.9) continue;
+							(function (d) {
+								var _t2 = setTimeout(function () {
+									var idx = my._botIdleTimers ? my._botIdleTimers.indexOf(_t2) : -1;
+									if (idx !== -1) my._botIdleTimers.splice(idx, 1);
+									if (!my.gaming && !_br.bot._rageQuitting && !_br.bot._removed && typeof _br.bot.chat === 'function') {
+										var msg = my.pickBotIdleMessage(_br.bot.anger >= 5 ? Const.ROBOT_IDLE2_MESSAGES_ANGRY : Const.ROBOT_IDLE2_MESSAGES, sentIdle2); // 분노 5 이상이면 분노판
+										if (msg) {
+											_br.bot.chat(msg);
+											sentIdle2 = msg;
+										}
+									}
+								}, d);
+								if (my._botIdleTimers) my._botIdleTimers.push(_t2);
+							})(delay);
+						}
 					})(botResults[_li]);
 				}
 			});
@@ -2307,6 +2401,13 @@ function Room(room, channel) {
 			my.round = my.originalRound;
 			delete my.originalRound;
 		}
+		// 핵: 게임 동안 레벨 5로 올려 둔 방 봇을 원래 레벨로 되돌림 (아래 export 전에)
+		my.players.forEach(function (p) {
+			if (p && p.robot && p.hackLevel !== undefined) {
+				p.level = p.hackLevel;
+				delete p.hackLevel;
+			}
+		});
 		delete my.crazy; // 크레이지 믹스: 원래 설정은 crazyFinish에서 이미 되돌렸음
 		my.gaming = false;
 		my.checkJamsu();
@@ -2316,7 +2417,8 @@ function Room(room, channel) {
 		// Discord notification for game over with score rankings
 		{
 			var rankings = res.map(function (r) {
-				var p = DIC[r.id] || (my.players && my.players.find ? my.players.find(function (pl) { return pl && pl.id === r.id; }) : null);
+				var p = DIC[r.id] || (my.players && my.players.find ? my.players.find(function (pl) { return pl && pl.id === r.id; }) : null)
+					|| (my.game.robots ? my.game.robots.find(function (pl) { return pl && pl.id === r.id; }) : null); // 핵 분신은 players에 없음
 				var name = (p && p.profile) ? (p.profile.title || p.profile.name) : r.id;
 				return { name: name, score: r.score, rank: r.rank, robot: r.robot };
 			});
@@ -2326,16 +2428,19 @@ function Room(room, channel) {
 				process.send({ type: "game-over", room: my.id, rankings: rankings });
 			}
 		}
-		// 게임 종료 시 봇 분노 수치 절반으로 감소
+		// 게임 종료 시 봇 분노: 절반으로 줄인 뒤 결과(순위·코옵 성공 여부)에 따른 값을 더함
 		if (my.game.robots) {
+			var angerDeltas = getBotAngerDeltas(my, res, data);
 			for (i in my.game.robots) {
 				o = my.game.robots[i];
 				if (o && o.robot) {
-					o.anger /= 2;
+					o.anger = Math.max(0, Math.min(10, o.anger / 2 + (angerDeltas[o.id] || 0)));
 					o.data.anger = o.anger;
 				}
 			}
 		}
+		// 잠수 분노는 게임이 끝난 지금부터 다시 잰다
+		my.players.forEach(function (p) { if (p && p.robot) my.startBotIdleAnger(p); });
 		// 메모리 누수 방지: 게임 종료 시 모든 게임 상태 정리
 		delete my.game.seq;
 		delete my.game.wordLength;
@@ -3352,6 +3457,8 @@ function Room(room, channel) {
 		if (!my.gaming) return;
 		// 서바이벌: DB 조회 완료 전에 KO된 봇의 stale robotTimer 방지 (버그 #6 수정)
 		if (my.opts.survival && robot && robot.game && !robot.game.alive) return;
+		// 핵: 주인이 나가 빠진 분신 봇이면 늦게 도착한 제출을 버린다 (안 버리면 차례 검사에 걸려 그 단어를 채팅으로 말함)
+		if (robot && robot._removed) return;
 
 		my.submit(robot, text, data);
 		//return my.route("turnRobot", robot, text);
@@ -3492,7 +3599,7 @@ function Room(room, channel) {
 							client.chat(charMsgs[Math.floor(Math.random() * charMsgs.length)]);
 						}, 300);
 					}
-					var defeatMsg = (client.anger >= 6)
+					var defeatMsg = (client.anger >= 5)
 						? Const.ROBOT_ANGRY_MESSAGES[Math.floor(Math.random() * Const.ROBOT_ANGRY_MESSAGES.length)]
 						: Const.ROBOT_DEFEAT_MESSAGES[Math.floor(Math.random() * Const.ROBOT_DEFEAT_MESSAGES.length)];
 					setTimeout(function () {
@@ -3606,7 +3713,7 @@ function rankMul(all, rank, turnBased) {
 	return 0.77 + (top - 0.77) * (x / all) * (x / all);
 }
 // 한 번에 한 사람씩 차례대로 하는 규칙 (나머지 규칙은 모두가 동시에 함)
-var TURN_RULES = ['Classic', 'Hunmin', 'Daneo', 'Free', 'Numberclap', 'Fourrelay', 'Calcrelay'];
+var TURN_RULES = ['Classic', 'Hunmin', 'Daneo', 'Free', 'Numberclap', 'Fourrelay', 'Calcrelay', 'Imground', 'Market'];
 function getRewards(mode, score, bonus, rank, all, ss, opts) {
 	var rw = { score: 0, money: 0 };
 	var sr = score / ss;
@@ -3760,6 +3867,8 @@ function getRewards(mode, score, bonus, rank, all, ss, opts) {
 			rw.score += score * 0.5;
 			break;
 		case 'XIG':
+		case 'XIM':
+		case 'XDB':
 			rw.score += score * 0.4;
 			break;
 		case 'KGC':
@@ -3836,6 +3945,48 @@ function getCoopRewards(my, res, humanCount, success) {
 		coopActive[i].rw.together = coopActive.length >= 2;
 	}
 	return coopRewardMap;
+}
+// 게임 끝 봇 분노 변화량. 돌려주는 값 = { 봇 id: 변화량 } (결과 res에 있는 봇만)
+// 코옵: 성공 −2, 실패 +2. 그 밖: 1등 −R ~ 꼴찌 +R을 고른 간격으로 (R = 참가 인원 2명 2, 3~4명 3, 5~7명 4, 8명 이상 5).
+// 팀전은 팀 하나를 한 단위로 순위를 매기고(R은 그래도 전체 인원으로), 동점 단위는 그 자리들의 평균 자리를 받는다
+function getBotAngerDeltas(my, res, data) {
+	var out = {};
+	var i, j, r;
+
+	if (my.rule.coop) {
+		for (i in res) if (res[i].robot) out[res[i].id] = (data && data.coopSuccess) ? -2 : 2;
+		return out;
+	}
+	var n = res.length;
+	var range = n <= 2 ? 2 : n <= 4 ? 3 : n <= 7 ? 4 : 5;
+	var survival = !!(my.opts.survival || my.rule.survival);
+	// res는 이미 순위 순서로 정렬돼 있으므로 처음 나온 순서가 단위 순서 (팀은 가장 잘한 사람 자리)
+	var units = [], unitOf = {};
+	for (i in res) {
+		r = res[i];
+		var key = r.team > 0 ? 'T' + r.team : 'P' + r.id;
+		if (!unitOf[key]) {
+			unitOf[key] = { ids: [], tie: survival ? (r.alive !== false ? 'A_' : 'D_') + r.score : String(r.teamScore) };
+			units.push(unitOf[key]);
+		}
+		if (r.robot) unitOf[key].ids.push(r.id);
+	}
+	var m = units.length;
+	if (m < 2) return out;
+	for (i = 0; i < m; i = j) {
+		for (j = i + 1; j < m && units[j].tie === units[i].tie; j++);
+		var pos = (i + j - 1) / 2; // 동점 단위 i ~ j-1의 평균 자리
+		var delta = roundAngerDelta(-range + 2 * range * pos / (m - 1));
+		for (var k = i; k < j; k++) units[k].ids.forEach(function (id) { out[id] = delta; });
+	}
+	return out;
+}
+// 0.5 단위로 반올림하되, 딱 .25·.75면 정수로 반올림 (크기 기준이라 +/− 대칭)
+function roundAngerDelta(v) {
+	var a = Math.abs(v);
+	var twice = a * 2;
+	var rounded = (Math.abs(twice - Math.floor(twice) - 0.5) < 1e-9) ? Math.round(a) : Math.round(twice) / 2;
+	return v < 0 ? -rounded : rounded;
 }
 // 경험치·핑에 거는 모드별 보정: 게임 끝(roundEnd, 아이템 효과 뒤)과 크레이지 믹스 라운드 정산(crazyAccount, 원 경험치)이 같이 쓴다
 function applyModeCaps(room, rw) {

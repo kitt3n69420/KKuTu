@@ -132,7 +132,11 @@ exports.OPTIONS = {
 	'qdc': { name: "Quadcore" },   // 쿼드코어: 난투 잇기에서 글자 칸이 4개, 단어는 첫 글자가 맞는 칸 하나를 이음
 	'mnr': { name: "Minority" },   // 소수결: 이구동성에서 적게 고른 쪽이 점수를 받음
 	'ch3': { name: "ThreeWay" },   // 삼지선다: 이구동성에서 선택지가 3개인 문제만 나옴 (끄면 모든 문제를 앞의 2개로)
-	'kro': { name: "KoreanOnly" }  // 한국어만: 크레이지 믹스 전용. 영어·일본어 모드가 라운드 후보에서 빠짐 (CRAZY.POOL)
+	'kro': { name: "KoreanOnly" }, // 한국어만: 크레이지 믹스 전용. 영어·일본어 모드가 라운드 후보에서 빠짐 (CRAZY.POOL)
+	'bt8': { name: "EightBeat" },  // 8박: 아이엠 그라운드 게임 마디가 8박, 숫자 1~8
+	'tf7': { name: "SevenTofu" },  // 7모: 두부 게임에서 자기가 4모, 1~7모를 부름
+	'frl': { name: "FreeLetter" }, // 자유 글자: 우영우 게임 전용. 4글자 이상 단어도 허용 (거꾸로 읽어도 같은 완전 회문이어야 함)
+	'hck': { name: "Hack" }        // 핵: 참가자마다 이름·착용 의상·경험치가 같은 레벨 5 분신 봇이 대신 경기하고 사람은 관전 (ljn과 함께 사용 불가)
 
 };
 
@@ -180,23 +184,42 @@ exports.ROBOT_TIMEOUT_MESSAGES = [ // 다른 플레이어가 게임오버되면 
 	"잘가시고~", "ㅋㅋㅋㅋㅋㅋ", "멍충이", "아이고야", "꽤나 따끔할거요",
 	"빠이빠이~", "잘가~", "그럴 수도 있지"
 ];
+
+exports.ROBOT_TIMEOUT_MESSAGES_ANGRY = [ // 다른 플레이어가 게임오버되면 봇이 보내는 메시지
+	"꼴 좋다", "ㅋㅋㅋㅋ", "안타깝네요", "야르~", "컷~",
+	"잘가시고~", "ㅋㅋㅋㅋㅋㅋ", "멍충이", "아이고야", "잘가~",
+	"ㅋㅋㅋㅋㅋㅋㅋㅋ", "바~보", "뒤졌다~"
+];
 exports.ROBOT_TIMEOUT_MESSAGES_SAMETEAM = [ // 다른 플레이어가 게임오버되면 봇이 보내는 메시지
 	"저런", "아이고...", "멍충이", "그럴 수도 있지", "님 뭐함?",
-	"어후", "바부", "정신차려!", "아오", "트롤하지마", "아잇",
-	"좀 제대로 해", "어휴", "에휴", "실수지...?", "하...", "님아",
+	"어후", "바부", "정신차려!", "아오", "아잇",
+	 "어휴", "에휴", "실수지...?", "하...", "님아",
 	"아잇 진짜", "제대로 해", "?", "뭐함?"
+];
+exports.ROBOT_TIMEOUT_MESSAGES_SAMETEAM_ANGRY = [ // 다른 플레이어가 게임오버되면 봇이 보내는 메시지 분노버전
+	"님아", "아니", "멍충이", "에휴", "님 뭐함?",
+	"야이 개", "바부", "정신차려!", "아오", "트롤하지마", "아잇",
+	"좀 제대로 해!!", "어휴", "에휴", "실수지...?", "하...", "뇌는 장식이야?",
+	"아잇 진짜", "제대로 해봐", "?", "뭐함?"
 ];
 exports.ROBOT_DEFEAT_MESSAGES_2 = [ // 남은 단어가 없으면 봇이 보내는 메시지
 	"뭐였더라?", "단어가 생각이 안나", "아 까먹었다", "GG", "모르겠어",
 	"기억이 안 나...", "아 뭐지?", "생각이 안 나네", "단어 더 없나?",
 	"에라이", "으앙", "ㅇㅅㅇ", "ㅁㄴㅇㄹ", "님들 헬프", "???", "쌰갈"
 ];
+exports.ROBOT_ANGRY_MESSAGES_2 = [ //남은 단어가 없으면 봇이 보내는 메시지 분노버전
+	"아잇 진짜!", "으아아아아앙", "아오!!!!!!", "개짜증나", "쌰갈!!!!",
+	"ㅁㄴㅇㄹㄹㅇㄴㄹㅇㄴㅁㄹㄴㅇㄹㅇㄴㄹㅇㄴㅁㄴㅇㄹ", "이씨!!",
+	"야!!!", "치트 쓰지마", "억까겜", "거지같은거", "젠장!", "뷁"
+]
 exports.ROBOT_VICTORY_MESSAGES = [ // 봇이 한방단어를 주고 보내는 메시지
 	"ㄴㅇㅅ", "ㅅㄱ", "ㅂㅂ", "잘가시게", "이거나 먹어라", ":3", ":)", "^-^", "OwO",
 	"ㅋㅋㅋㅋ", "나이스~", "한번 당해봐라!", "바이바이~", "ㅋㅋㅋㅋㅋㅋ", "ㅎㅎ",
 	"즐~", "ㅃㅃ", "ㅋㅋㅋㅋㅋㅋㅋㅋ", "수고~", "안녕은 영원한 헤어짐은 아니겠지요~",
 	"이얍!", "이건 못 참지", "메롱~", "하핫!", "이 맛이야!", "잘가~", "짠~"
 ];
+
+
 exports.ROBOT_DEFEAT_MESSAGES = [ // 봇이 한방단어를 받았을 때 보내는 메시지
 	"아니", "살살 좀 해", "짜증나", "이건 너무하잖아...", "으앙", "히잉",  
 	"ㅁㄴㅇㄹ", "님아 제발", "아오 진짜", "아놔...", "ㅠㅠ", "너무해",
@@ -218,7 +241,15 @@ exports.ROBOT_ANGRY_MESSAGES = [ //봇이 빡치면 보내는 메시지
 	 "바보멍청이똥개해삼멍게말미잘!!", "아 님신고"
 ]
 exports.ROBOT_FINAL_MESSAGES = [ //봇이 중퇴하기 전에 보내는 메시지
-	"이타치가 왜 짱센지 알아? \n\n\n\n\n\n\n탈주닌자라서", "ㅁㄹㄴㅇ\nㅁㄴㅇㄹ\nㄹㅁㄴㅇ\nㅁㄴㅇㄹ\nㅁㄴㅇㄹ\nㅁㄴㄹㅇ\nㄴㅁㄹㅇ\n\n\n\n",
+	"이타치가 왜 짱센지 알아? \n\n\n\n\n\n\n\n\n\n\n\n탈주닌자라서", "ㅁㄹㄴㅇ\nㅁㄴㅇㄹ\nㄹㅁㄴㅇ\nㅁㄴㅇㄹ\nㅁㄴㅇㄹ\nㅁㄴㄹㅇ\nㄴㅁㄹㅇ\n",
+	"나 안해", "망겜", "개노잼", "재밌게 해라", "안할거임 ㅅㄱ", "ㄴㅈ",
+	"내가 너랑 다시 하나 봐라", "안해", "게임 뭣같이하네", "억까겜", "냥냥",
+	"\n", "ㅇ", ".", "ㅅㄱ", "안\n\n\n\n\n해\n\n\n\n\n안\n\n\n해\n\n\n안\n\n해\n\n안\n해\n안\n해\n",
+	"이딴겜", "게임\n\n뭣\n\n같이\n\n하네", "ㅇ\n\n\n\n\n\n\nㅇ\n\n\n\n\nㅇ\n\n\nㅇ\n\nㅇ\nㅇ\nㅇ\nㅇ\nㅇ\n"
+]
+
+exports.ROBOT_FINAL_MESSAGES_ROOM = [ //봇이 방에서 나갈 때 보내는 메시지
+	"안합니다", "ㅁㄹㄴㅇ\nㅁㄴㅇㄹ\nㄹㅁㄴㅇ\nㅁㄴㅇㄹ\nㅁㄴㅇㄹ\nㅁㄴㄹㅇ\nㄴㅁㄹㅇ\n\n\n\n",
 	"나 안해", "망겜", "개노잼", "재밌게 해라", "안할거임 ㅅㄱ", "ㄴㅈ",
 	"내가 너랑 다시 하나 봐라", "안해", "게임 뭣같이하네", "억까겜", "냥냥",
 	"\n", "ㅇ", ".", "ㅅㄱ",
@@ -232,6 +263,10 @@ exports.ROBOT_GAME_LOSE_MESSAGES = [ //봇이 게임 꼴찌로 끝냈을 때
 	"아잇", "다음엔 꼭 이긴다", "억까겜", "이 판 무효!", "다음판엔 내가 1등할거임 ㅇㅇ",
 	"GG", "ㅈㅈ", "한판 더?", "뿌에엥", "살살 좀 해", "이딴겜", "망겜"
 ]
+exports.ROBOT_GAME_LOSE_MESSAGES_ANGRY = [ //봇이 게임 꼴찌로 끝냈을 때 분노버전
+	"아잇", "핵쓰지마라", "억까겜", "이 판 무효!", "그지같은거",
+	"그지같네", "냥냥", "하...", "쌰갈", "이딴겜", "망겜"
+]
 exports.ROBOT_GAME_MID_MESSAGES = [ //봇이 게임 중간 순위로 끝냈을 때
 	 "아쉽네요", "쩝", "재밌네요", "뭔가 느낌 왔는데", "약간 아쉽", "잘하면 1등할듯?",
 	 "굿 게임!", "GG", "ㅈㅈ", "재밌네요", "재밌었어요~", "한판 더?"
@@ -240,15 +275,40 @@ exports.ROBOT_GREET_MESSAGES = [ //봇이 방에 들어올 때 보내는 메시�
 	"ㅎㅇㅎㅇ", "ㅎㅇ", "안녕하세요", "안녕하세요~", "한판 해봐요",
 	"잘 부탁해요", "하이하이~", "반가워요", "하이~"
 ];
+// 대기 잡담(IDLE·IDLE2와 분노판)의 이름 자리: {0} = 방장 이름 (모두 준비했을 때만 고름), {1} = 준비 안 한 사람 이름 (그 사람 1명뿐일 때만 고름)
 exports.ROBOT_IDLE_MESSAGES = [ //봇이 게임 끝난 후 대기 중 보내는 메시지
 	"ㄹㄷㄹㄷ", "ㄱㄱ", "한판 더!", "빨리 시작해요", "고고",
 	"시작!", "빨리빨리~", "ㄱㄱㄱ", "빨리 ㄱㄱ", "한판해요",
+	"{0} 시작", "{0} ㄱㄱ", "{0}님 시작해요", "{1} ㄹㄷ", "{1}님 준비 ㄱㄱ"
+];
+exports.ROBOT_IDLE_MESSAGES_ANGRY = [ //봇이 게임 끝난 후 대기 중 보내는 메시지
+	"ㄹㄷㄹㄷ", "ㄱㄱ", "너한판더해", "빨리해", "이번판은 용납이 안돼",
+	"시작!", "빨리 좀", "ㄱㄱㄱ", "빨리 ㄱㄱ", "짜증나",
+	"{0} ㄱㄱ", "{0} ㄹㄷ", "{1} ㄹㄷ", "{1} 준비좀"
 ];
 exports.ROBOT_IDLE2_MESSAGES = [ //봇이 게임 끝난 후 오랫동안 대기 중 보내는 메시지
 	"ㄹㄷㄹㄷㄹㄷㄹㄷㄹㄷㄹㄷ", "ㄱㄱㄱㄱㄱㄱㄱ", "아 심심해", "빨리!!!!!",
 	"빨리빨리", "ㅁㄴㅇㄹ", "잠수 아니지?",  "빨리 고고", "잠수 쳐내",
 	"ㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱ", "빨리 좀 해요", "ㄹㄷㄹㄷ", "님들 뭐함?",
-	"강퇴하실", "ㅃㄹㅃㄹ", "어디감?", "이놈 잠수다"
+	"강퇴하실", "ㅃㄹㅃㄹ", "어디감?", "이놈 잠수다", "그냥 새로 방팔까요",
+	"{0} 시작 안 함?", "{0}님 잠수?", "{0} ㄱㄱ", "{1} 준비좀요", "{1}님 준비ㄱㄱ","{1} 강퇴하실", 
+	"{1}님 일단 위에 노란색 공지 있으면 눌러서 지우시고요, 색 혼자 다른게 준비버튼이에요. 그거 누르시면 됨"
+];
+exports.ROBOT_IDLE2_MESSAGES_ANGRY = [ //봇이 게임 끝난 후 오랫동안 대기 중 보내는 메시지 분노버전
+	"ㄹㄷㄹㄷㄹㄷㄹㄷㄹㄷㄹㄷ", "ㄱㄱㄱㄱㄱㄱㄱ", "아 심심해", "빨리!!!!!",
+	"빨리빨리", "ㅁㄴㅇㄹ", "잠수 아니지?",  "빨리 고고", "잠수 쳐내",
+	"ㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱㄱ", "빨리 좀 해요", "ㄹㄷㄹㄷ", "님들 뭐함?",
+	"강퇴하실", "ㅃㄹㅃㄹ", "어디감?", "이놈 잠수다",
+	"{0} 시작하라고", "{0} 잠수냐?", "{1} 준비 좀 해라", "{1} 강퇴좀 ㅈㅂ" , "{1} 강퇴 ㄱㄱ"
+];
+exports.ROBOT_IDLE_QUIT_MESSAGES = [ //봇이 잠수 대기로 분노가 10이 돼 나가기 전에 보내는 메시지
+	"방 새로 파실", "게임\n안\n할\n거면\n왜\n불렀어요!!!!!",
+	"못 기다리겠다", "누가 방좀 파줘요", "에휴",
+	"안합니다", "ㅁㄹㄴㅇ\nㅁㄴㅇㄹ\nㄹㅁㄴㅇ\nㅁㄴㅇㄹ\nㅁㄴㅇㄹ\nㅁㄴㄹㅇ\nㄴㅁㄹㅇ\n\n\n\n",
+	"나 안해", "망겜", "개노잼", "재밌게 해라", "ㄴㅈ",
+	"내가 너랑 다시 하나 봐라", "안해", "냥냥",
+	"\n", "ㅇ", ".", "ㅅㄱ",
+	"이딴겜", "나도 이젠 한계다, 알아서 해라"
 ];
 
 exports.MOREMI_PART = ["back", "shoes", "clothes", "head", "eye", "mouth", "lhand", "rhand", "front"];
@@ -303,7 +363,7 @@ exports.RULE = {
 	'ESH': {
 		lang: "en",
 		rule: "Classic",
-		opts: ["man", "dod", "ext", "mis", "rdm", "unk", "one", "ret", "mid", "sch", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "ljn"],
+		opts: ["man", "dod", "ext", "mis", "rdm", "unk", "one", "ret", "mid", "sch", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -313,7 +373,7 @@ exports.RULE = {
 	'KKT': {
 		lang: "ko",
 		rule: "Classic",
-		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "k32", "k22", "k44", "k43", "kch", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "obo", "alp", "itm", "chs", "chp", "nsw", "flu", "dfb", "ljn"],
+		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "k32", "k22", "k44", "k43", "kch", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "obo", "alp", "itm", "chs", "chp", "nsw", "flu", "dfb", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -323,7 +383,7 @@ exports.RULE = {
 	'KSH': {
 		lang: "ko",
 		rule: "Classic",
-		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "nsw", "flu", "jkp", "dfb", "ljn"],
+		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "nsw", "flu", "jkp", "dfb", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -373,7 +433,7 @@ exports.RULE = {
 	'KAP': {
 		lang: "ko",
 		rule: "Classic",
-		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "nsw", "flu", "jkp", "dfb", "ljn"],
+		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "nsw", "flu", "jkp", "dfb", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -384,7 +444,7 @@ exports.RULE = {
 	'EAP': {
 		lang: "en",
 		rule: "Classic",
-		opts: ["man", "dod", "ext", "mis", "rdm", "unk", "one", "ret", "mid", "sch", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "ljn"],
+		opts: ["man", "dod", "ext", "mis", "rdm", "unk", "one", "ret", "mid", "sch", "spd", "drg", "spt", "stt", "fir", "ran", "bbg", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "alp", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -406,7 +466,7 @@ exports.RULE = {
 	'KDA': {
 		lang: "ko",
 		rule: "Daneo",
-		opts: ["ijp", "mis", "mpl", "eam", "rdm", "trp", "one", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "itm", "chs", "chp", "nsw", "ljn"],
+		opts: ["ijp", "mis", "mpl", "eam", "rdm", "trp", "one", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "itm", "chs", "chp", "nsw", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		ewq: true,
@@ -415,7 +475,7 @@ exports.RULE = {
 	'EDA': {
 		lang: "en",
 		rule: "Daneo",
-		opts: ["ijp", "mis", "rdm", "trp", "one", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "itm", "chs", "chp", "ljn"],
+		opts: ["ijp", "mis", "rdm", "trp", "one", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -465,7 +525,7 @@ exports.RULE = {
 	'KFR': {
 		lang: "ko",
 		rule: "Free",
-		opts: ["ext", "mis", "mpl", "eam", "rdm", "one", "unk", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "nsw", "ljn"],
+		opts: ["ext", "mis", "mpl", "eam", "rdm", "one", "unk", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "nsw", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -475,7 +535,7 @@ exports.RULE = {
 	'EFR': {
 		lang: "en",
 		rule: "Free",
-		opts: ["ext", "mis", "rdm", "one", "unk", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "ljn"],
+		opts: ["ext", "mis", "rdm", "one", "unk", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -505,7 +565,7 @@ exports.RULE = {
 	'KAK': {
 		lang: "ko",
 		rule: "Classic",
-		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "k32", "k22", "k44", "k43", "kch", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "obo", "alp", "itm", "chs", "chp", "nsw", "flu", "dfb", "ljn"],
+		opts: ["man", "gen", "shi", "etq", "dod", "ext", "mis", "mpl", "eam", "rdm", "loa", "str", "k32", "k22", "k44", "k43", "kch", "unk", "one", "ret", "mid", "sch", "fdu", "ndu", "rdu", "vin", "spd", "drg", "spt", "fir", "ran", "bbg", "nar", "god", "apd", "rnt", "sur", "obo", "alp", "itm", "chs", "chp", "nsw", "flu", "dfb", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -701,7 +761,7 @@ exports.RULE = {
 		rule: "Free",
 		opts: ["ijp", "mis", "mpl", "eam", "rdm", "one", "ret", "spd", "drg",
 			"stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2",
-			"obo", "itm", "chs", "chp", "nsw", "ljn"],
+			"obo", "itm", "chs", "chp", "nsw", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -712,7 +772,7 @@ exports.RULE = {
 		lang: "en",
 		rule: "Free",
 		opts: ["ijp", "mis", "rdm", "one", "ret", "spd", "drg", "stt", "bbg",
-			"nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "ljn"],
+			"nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -776,7 +836,7 @@ exports.RULE = {
 	'CNC': {
 		lang: "etc",
 		rule: "Numberclap",
-		opts: ["one", "rnt", "chs", "chp", "spd", "rnm", "prm", "ljn"],
+		opts: ["one", "rnt", "chs", "chp", "spd", "rnm", "prm", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -841,7 +901,7 @@ exports.RULE = {
 	'JDA': {
 		lang: "ja",
 		rule: "Daneo",
-		opts: ["ijp", "mis", "rdm", "trp", "one", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "itm", "chs", "chp", "ljn"],
+		opts: ["ijp", "mis", "rdm", "trp", "one", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "fho", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -852,7 +912,7 @@ exports.RULE = {
 	'JFR': {
 		lang: "ja",
 		rule: "Free",
-		opts: ["ext", "mis", "rdm", "one", "unk", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "ljn"],
+		opts: ["ext", "mis", "rdm", "one", "unk", "ret", "spd", "drg", "stt", "bbg", "nar", "god", "rnt", "sur", "nol", "nos", "no2", "obo", "itm", "chs", "chp", "ljn", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -902,7 +962,7 @@ exports.RULE = {
 	'XBB': {
 		lang: "etc",
 		rule: "Free",
-		opts: ["mis", "rdm", "spd", "drg", "nar", "god", "rnt", "chs", "chp", "nsw", "ljn", "inf"],
+		opts: ["mis", "rdm", "spd", "drg", "nar", "god", "rnt", "chs", "chp", "nsw", "ljn", "inf", "hck"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -990,7 +1050,7 @@ exports.RULE = {
 	'KWY': {
 		lang: "ko",
 		rule: "Free",
-		opts: ["ext", "mis", "mpl", "eam", "rdm", "loa", "one", "spd", "drg", "bbg", "nar", "god", "rnt", "sur", "obo", "itm", "chs", "chp", "ljn"],
+		opts: ["ext", "mis", "mpl", "eam", "rdm", "loa", "one", "spd", "drg", "bbg", "nar", "god", "rnt", "sur", "obo", "itm", "chs", "chp", "ljn", "frl"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -1046,6 +1106,40 @@ exports.RULE = {
 		ewq: false,
 		survival: false,
 		crazy: "board"
+	},
+
+	// 아이엠 그라운드 (games/imground.js)
+	'XIM': {
+		lang: "etc",
+		rule: "Imground",
+		opts: ["one", "bt8"],
+		time: 1,
+		ai: true,
+		big: false,
+		ewq: true,
+		survival: false
+	},
+	// 두부 게임 (games/imground.js를 같이 씀, 모드 키로 구분)
+	'XDB': {
+		lang: "etc",
+		rule: "Imground",
+		opts: ["tf7"],
+		time: 1,
+		ai: true,
+		big: false,
+		ewq: true,
+		survival: false
+	},
+	// 시장에 가면 (games/market.js)
+	'KMK': {
+		lang: "ko",
+		rule: "Market",
+		opts: ["ijp", "one"],
+		time: 1,
+		ai: true,
+		big: false,
+		ewq: true,
+		survival: false
 	}
 
 };
@@ -1072,7 +1166,7 @@ exports.GAME_CATEGORIES = {
 	},
 	'etc': {
 		name: 'GameCategoryEtc',
-		modes: ['KDA', 'EDA', 'JDA', 'HUN', 'KFR', 'EFR', 'JFR', 'KTF', 'ETF', 'CNC', 'XBB', 'XRG', 'KRT', 'XIG', 'KWY']
+		modes: ['KDA', 'EDA', 'JDA', 'HUN', 'KFR', 'EFR', 'JFR', 'KTF', 'ETF', 'CNC', 'XBB', 'XRG', 'KRT', 'XIG', 'KWY', 'XIM', 'XDB', 'KMK']
 	},
 	// 크레이지 믹스는 따로 (방 만들기 장르·모드 목록에서 기타 밑, 신 UI 로비 장르 단추 categoryCrazy)
 	'crazy': {
@@ -1196,7 +1290,7 @@ exports.CRAZY = {
 	// 낙장불입(one)은 비선호, 미러(mir)는 넣을 수 없는 규칙 (사용자 요청 2026-11-27)
 	// 원백(obk)·장문(lng)·속담(prv)·깐깐(str)·우리말(loa)도 비선호 (사용자 요청 2026-11-28)
 	RULE_DISLIKE: ['qz3', 'k43', 'k44', 'flu', 'jkp', 'ndu', 'nyh', 'rnt', 'prm', 'rnm', 'fir', 'one', 'obk', 'lng', 'prv', 'str', 'loa'],
-	RULE_BAN: ['drg', 'sur', 'ljn', 'itm', 'chs', 'chp', 'apl', 'nar', 'inf', 'nos', 'big', 'unk', 'stp', 'obo', 'trp', 'ord', 'shf', 'rhd', 'rcz', 'kro', 'mir'],
+	RULE_BAN: ['drg', 'sur', 'ljn', 'itm', 'chs', 'chp', 'apl', 'nar', 'inf', 'nos', 'big', 'unk', 'stp', 'obo', 'trp', 'ord', 'shf', 'rhd', 'rcz', 'kro', 'mir', 'hck'],
 	// 모드는 지원(rule.opts)하지만 효과가 없어 그 모드에서는 뽑지 않는 규칙.
 	// 영어 끝말잇기: 매너 표를 보지 않아 매너는 언노운 워드와 같이 켤 때만 효과가 있는데, 언노운 워드는 넣을 수 없는 규칙임
 	MODE_RULE_BAN: { ESH: ['man'] },
@@ -1449,17 +1543,17 @@ exports.ANNIV = {
 	// 색마다 별가루가 나오는 모드 (달가루 모으기 KWC 제외)
 	MODES: {
 		Y: ["KSH", "JSH", "EKK", "JKT", "EKT", "KAP", "EAP", "JAP", "KAK", "EAK", "KCB", "ECB", "KBR", "EBR", "K4R"],
-		R: ["KDA", "EDA", "JDA", "KTY", "ETY", "JTY", "KTT", "ETT", "CAL", "CRL", "KKT", "KKU"],
+		R: ["KDA", "EDA", "JDA", "KTY", "ETY", "JTY", "KTT", "ETT", "CAL", "CRL", "KKT", "KKU", "KMK"],
 		G: ["KFR", "JFR", "KTF", "ETF", "KSS", "ESS", "JSS", "KSK", "ESK", "KWS", "EWS", "KCF", "KWY", "KGC"],
 		B: ["KQZ", "EQZ", "CSQ", "KPQ", "EPQ", "KSC", "ESQ", "KCW", "ECW", "CCW", "HUN", "ESH"],
-		P: ["XBB", "KJM", "EFR", "CNC", "KRT", "XRG", "KWR", "EWR", "KPF", "EPF", "KLG", "CSD", "XIG"]
+		P: ["XBB", "KJM", "EFR", "CNC", "KRT", "XRG", "KWR", "EWR", "KPF", "EPF", "KLG", "CSD", "XIG", "XDB", "XIM"]
 	},
 	MODE_COLOR: {}, // 모드 코드 → 색 (아래에서 MODES로 채움)
 	TIERS: [5, 10, 25, 50, 75, 100], // 다섯 별가루가 모두 이 개수 이상이면 그 단계 보상
 	REWARDS: ["star_wand", "star_hat", "star_sunglasses", "galaxy_cloth", "shooting_stars", "rainbow_nick"],
 	PARTY_TIERS: [3, 4, 5, 6, 8, 10], // 게임이 끝날 때 함께한 인원(봇 제외, 손님 포함)의 개인 최고 기록
 	PARTY_REWARDS: ["party_horn", "conical_hat", "b2_1staniv", "shine_nick", "kkt_garland", "cake_cloth"],
-	EXP_PER_STAR: 200, // 아이템 효과 전 경험치 몇당 별가루 1개 (임시값, [ANNIV] 로그를 보고 조정)
+	EXP_PER_STAR: 100, // 아이템 효과 전 경험치 몇당 별가루 1개 (임시값, [ANNIV] 로그를 보고 조정)
 	MODE_MUL: { KQZ: 0.5, EQZ: 0.5 }, // 경험치를 많이 주는 스피드퀴즈
 	UNKNOWN_MUL: 0.1, // 언노운 워드 방 (판당 최대 1개)
 	XBB_MUL: 0.02, // 바보 모드 (판당 최대 1개)
