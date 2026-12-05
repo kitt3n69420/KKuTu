@@ -257,7 +257,7 @@ exports.readyRobot = function (robot) {
 	loadPool(my, function (pool) {
 		var chain, cands, text, delay;
 
-		if (my.game.late || my.game.seq[my.game.turn] !== robot) return;
+		if (!my.game || !my.game.seq || !my.game.chain || my.game.late || my.game.seq[my.game.turn] !== robot) return;
 		chain = my.game.chain.slice();
 		cands = pool.filter(function (w) { return chain.indexOf(w) === -1; }).slice(0, ROBOT_CANDIDATE_LIMIT[level]);
 		if (!cands.length) return; // 낼 단어가 없으면 시간 초과
