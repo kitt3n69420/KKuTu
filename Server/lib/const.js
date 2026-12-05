@@ -136,7 +136,8 @@ exports.OPTIONS = {
 	'bt8': { name: "EightBeat" },  // 8박: 아이엠 그라운드 게임 마디가 8박, 숫자 1~8
 	'tf7': { name: "SevenTofu" },  // 7모: 두부 게임에서 자기가 4모, 1~7모를 부름
 	'frl': { name: "FreeLetter" }, // 자유 글자: 우영우 게임 전용. 4글자 이상 단어도 허용 (거꾸로 읽어도 같은 완전 회문이어야 함)
-	'hck': { name: "Hack" }        // 핵: 참가자마다 이름·착용 의상·경험치가 같은 레벨 5 분신 봇이 대신 경기하고 사람은 관전 (ljn과 함께 사용 불가)
+	'hck': { name: "Hack" },       // 핵: 참가자마다 이름·착용 의상·경험치가 같은 레벨 5 분신 봇이 대신 경기하고 사람은 관전 (ljn과 함께 사용 불가)
+	'sft': { name: "Shift" }       // 시프트: 한국어 타자 대결 전용. 시프트 점수(쌍자음+ㅐ·ㅔ 글자 수)가 높은 단어 (data/shift_words.txt, prv·lng와 함께 사용 불가)
 
 };
 
@@ -413,7 +414,7 @@ exports.RULE = {
 	'KTY': {
 		lang: "ko",
 		rule: "Typing",
-		opts: ["prv", "mir", "one", "lng", "ln2", "ln5", "drg", "ljn"],
+		opts: ["prv", "mir", "one", "lng", "ln2", "ln5", "sft", "drg", "ljn"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -1289,7 +1290,8 @@ exports.CRAZY = {
 	RULE_CHANCE: { ext: 0.7 },
 	// 낙장불입(one)은 비선호, 미러(mir)는 넣을 수 없는 규칙 (사용자 요청 2026-11-27)
 	// 원백(obk)·장문(lng)·속담(prv)·깐깐(str)·우리말(loa)도 비선호 (사용자 요청 2026-11-28)
-	RULE_DISLIKE: ['qz3', 'k43', 'k44', 'flu', 'jkp', 'ndu', 'nyh', 'rnt', 'prm', 'rnm', 'fir', 'one', 'obk', 'lng', 'prv', 'str', 'loa'],
+	// 시프트(sft)도 비선호 (사용자 요청 2026-12-05)
+	RULE_DISLIKE: ['qz3', 'k43', 'k44', 'flu', 'jkp', 'ndu', 'nyh', 'rnt', 'prm', 'rnm', 'fir', 'one', 'obk', 'lng', 'prv', 'str', 'loa', 'sft'],
 	RULE_BAN: ['drg', 'sur', 'ljn', 'itm', 'chs', 'chp', 'apl', 'nar', 'inf', 'nos', 'big', 'unk', 'stp', 'obo', 'trp', 'ord', 'shf', 'rhd', 'rcz', 'kro', 'mir', 'hck'],
 	// 모드는 지원(rule.opts)하지만 효과가 없어 그 모드에서는 뽑지 않는 규칙.
 	// 영어 끝말잇기: 매너 표를 보지 않아 매너는 언노운 워드와 같이 켤 때만 효과가 있는데, 언노운 워드는 넣을 수 없는 규칙임
@@ -1309,6 +1311,7 @@ exports.CRAZY = {
 		['ran', 'sch'], ['ran', 'spt'],                                   // 랜덤잇기 ↔ 세컨드·토스
 		['ln2', 'k32', 'k22', 'k44', 'k43', 'ln3', 'ln4', 'ln5', 'ln6', 'ln7'], // 글자 수
 		['prv', 'lng', 'ln2', 'ln5'],                                     // 타자 범위
+		['sft', 'prv'], ['sft', 'lng'],                                   // 시프트 ↔ 속담·장문 (2·5글자와는 같이 씀)
 		['fdu', 'ndu', 'rdu'],                                            // 두음
 		['nar', 'god'],
 		['nos', 'nol'], ['nos', 'no2'],

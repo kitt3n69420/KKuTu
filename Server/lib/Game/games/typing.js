@@ -73,6 +73,18 @@ function buildThemeQueue(topics, rounds) {
 	}
 	return pool;
 }
+// 시프트(sft): 글자 수 범위 안에서 시프트 점수가 높은 단어부터 416개 (기본 모드와 같은 개수, 같은 점수끼리는 무작위)
+function getShiftWords(minLen, maxLen) {
+	var list = TYL.SHIFT_WORDS.filter(function (o) {
+		return o.word.length >= minLen && o.word.length <= maxLen;
+	});
+	for (var i = list.length - 1; i > 0; i--) {
+		var j = Math.floor(Math.random() * (i + 1));
+		var t = list[i]; list[i] = list[j]; list[j] = t;
+	}
+	list.sort(function (a, b) { return b.score - a.score; });
+	return list.slice(0, 416).map(function (o) { return o.word; });
+}
 exports.getTitle = function () {
 	var R = new Lizard.Tail();
 	var my = this;
@@ -156,7 +168,9 @@ exports.getTitle = function () {
 		} else if (my.opts.length5) {
 			minLen = maxLen = 5;
 		}
-		DB.kkutu[my.rule.lang].direct(`SELECT _id FROM kkutu_${my.rule.lang} WHERE LENGTH(_id) BETWEEN ${minLen} AND ${maxLen} AND hit >= 1 AND _id NOT LIKE '% %' ORDER BY log(greatest(hit, 2)) + random() * 3 DESC LIMIT 500`, function (err, res) {
+		var shiftWords = my.opts.shift ? getShiftWords(minLen, maxLen) : [];
+		if (shiftWords.length) pick(shiftWords);
+		else DB.kkutu[my.rule.lang].direct(`SELECT _id FROM kkutu_${my.rule.lang} WHERE LENGTH(_id) BETWEEN ${minLen} AND ${maxLen} AND hit >= 1 AND _id NOT LIKE '% %' ORDER BY log(greatest(hit, 2)) + random() * 3 DESC LIMIT 500`, function (err, res) {
 			if (err || !res || !res.rows) return;
 			var rows = res.rows.slice();
 			for (var i = rows.length - 1; i > 0; i--) {
@@ -275,6 +289,7 @@ exports.submit = function (client, text) {
 			totalScore: client.game.score
 		}, true);
 		client.invokeWordPiece(text, 0.5);
+		if (!client.robot) sendMean(my, client, text);
 	} else {
 		client.game.miss++;
 		if (my.opts.one && client.game.miss >= 1) {
@@ -297,6 +312,21 @@ exports.submit = function (client, text) {
 	}
 	if (!my.game.clist[++client.game.index]) client.game.index = 0;
 };
+// 사람이 맞힌 단어의 뜻을 사전에서 찾아 본인에게만 보냄 (클라이언트가 단어 기록에 넣음, 봇은 조회하지 않음). 판 진행은 조회를 기다리지 않음
+// 한국어 속담은 사전에 띄어쓰기·문장 부호 없이 들어 있어 글자·숫자가 아닌 것(띄어쓰기, 쉼표 등 기호)을 모두 없애고 찾음. 다른 언어의 속담은 찾지 않음
+function sendMean(my, client, text) {
+	var lang = my.rule.lang;
+	var key = text;
+
+	function send($doc) {
+		client.send('typingMean', $doc ? { value: text, mean: $doc.mean, theme: $doc.theme, wc: $doc.type } : { value: text });
+	}
+	if (my.opts.proverb) {
+		if (lang !== 'ko') return send(null);
+		key = text.replace(/[^\p{L}\p{N}]/gu, '');
+	}
+	DB.kkutu[lang].findOne(['_id', key]).limit(['mean', true], ['theme', true], ['type', true]).on(send, null, function () { send(null); });
+}
 exports.getScore = function (text) {
 	var my = this;
 	var i, len = text.length;

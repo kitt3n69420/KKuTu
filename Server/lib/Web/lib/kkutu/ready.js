@@ -1602,6 +1602,19 @@ $(document).ready(function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['prime'].prop('checked', false);
 	});
 
+	// 시프트 - 속담/장문 상호배타 (녜힁은 시프트가 있는 모드에 없음)
+	window.RULE_CHECKBOXES['shift'].on('change', function () {
+		if ($(this).is(':checked')) {
+			window.RULE_CHECKBOXES['proverb'].prop('checked', false);
+			window.RULE_CHECKBOXES['long'].prop('checked', false);
+		}
+	});
+	['proverb', 'long'].forEach(function (opt) {
+		window.RULE_CHECKBOXES[opt].on('change', function () {
+			if ($(this).is(':checked')) window.RULE_CHECKBOXES['shift'].prop('checked', false);
+		});
+	});
+
 	// 리턴-한 번만! 상호배타
 	window.RULE_CHECKBOXES['return'].on('change', function () {
 		if ($(this).is(':checked')) window.RULE_CHECKBOXES['onlyonce'].prop('checked', false);
@@ -1699,11 +1712,12 @@ $(document).ready(function () {
 		// 글자수 제한 (10자 상호배제)
 		var lenName = pickRadio(['ln2', 'k32', 'k22', 'k44', 'k43', 'ln3', 'ln4', 'ln5', 'ln6', 'ln7']);
 		// 속담·장문: 서로 상호배제, 2글자/5글자 제한과도 상호배제 (그 외 글자수 제한과는 호환)
+		// 시프트: 속담·장문과 상호배제, 2글자/5글자 제한과는 호환 (그때는 아래 단독 규칙으로 뽑힘)
 		if (lenName === 'length2' || lenName === 'length5') {
 			pickUnlessBlocked('prv', true);
 			pickUnlessBlocked('lng', true);
 		} else {
-			pickRadio(['prv', 'lng']);
+			pickRadio(['prv', 'lng', 'sft']);
 		}
 
 		// 나락/무적, 순서대로/공정랜덤, 매너 그룹 (각각 상호배제)

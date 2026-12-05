@@ -870,6 +870,10 @@ function onMessage(data) {
 		case 'raingameWord':
 			if ($lib.Raingame && $lib.Raingame.onWord) $lib.Raingame.onWord(data);
 			break;
+		case 'typingMean':
+			// 타자 대결: 내가 맞힌 단어를 뜻과 함께 단어 기록에 넣음 (서버가 사전을 찾은 뒤 나에게만 보냄, 없는 단어는 뜻 없이)
+			if ($data.room) pushHistory(data.value, data.mean || "", data.theme, data.wc);
+			break;
 		case 'wordstackAtk':
 			if ($lib.Wordstack && $lib.Wordstack.onAtk) $lib.Wordstack.onAtk(data);
 			break;

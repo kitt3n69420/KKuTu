@@ -426,7 +426,7 @@ function botAct(my, bot, token, extra) {
 
 	if (!bot || !bot.robot || g.active !== bot.id) return;
 	lv = Math.max(0, Math.min(5, bot.level || 0));
-	delay = (g.numOk && !g.tofu ? BOT_PICK_DELAY : BOT_NUM_DELAY)[lv] * (0.75 + Math.random() * 0.5) + extra; // 두부는 숫자 하나
+	delay = (g.numOk && !g.tofu ? BOT_PICK_DELAY : BOT_NUM_DELAY)[lv] * (0.75 + Math.random() * 0.5) + (extra > 0 ? extra : 0); // 두부는 숫자 하나
 	clearTimeout(g.robotTimer);
 	g.robotTimer = setTimeout(function () {
 		var n, others, target;

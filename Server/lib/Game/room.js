@@ -1635,6 +1635,10 @@ function Room(room, channel) {
 		if (my.opts.return && my.opts.onlyonce) {
 			my.opts.return = false;
 		}
+		// 시프트 ↔ 속담·장문 상호 배제 (녜힁은 시프트가 있는 모드에 없는 규칙이라 my.set()에서 이미 꺼짐)
+		if (my.opts.shift && (my.opts.proverb || my.opts.long)) {
+			my.opts.shift = false;
+		}
 		// 게임 중 참여 ↔ 쿵쿵따 체인지·서바이벌 상호 배제 (인원이 바뀌면 교대 주기와 생존 판정이 깨짐)
 		// 카오스는 방 설정 창이 이미 막는 조합 (중도 참여자는 진행 중인 카오스 상태를 모름) — 서버도 같게.
 		// 솎솎 사과 모드는 라운드가 하나뿐이라 다음 라운드부터 참여할 수 없음 (예전에는 대기열로 받았다가 판이 끝날 때 0점으로 결과에 끼워 넣었음)

@@ -3082,4 +3082,6 @@ TypeError: Cannot read properties of undefined (reading 'length')
     at firstHumanId (C:\myKKuTu\KKuTu-master\Server\lib\Game\games\raingame.js:86:34)
     at Timeout._onTimeout (C:\myKKuTu\KKuTu-master\Server\lib\Game\games\raingame.js:216:24)
     at listOnTimeout (node:internal/timers:605:17)
-    at process.processTimers (node:internal/timers:541:7)
+    at process.processTimers (node:internal/timers:541:7):2053 [2026. 12. 5. 오후 7:06:51] MASTER_ERROR: Error: read ECONNRESET
+Error: read ECONNRESET
+    at TLSWrap.onStreamRead (node:internal/stream_base_commons:221:20)

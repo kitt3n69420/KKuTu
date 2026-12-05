@@ -134,7 +134,7 @@ $lib.Typing.turnEnd = function (id, data) {
 			$data.chain++;
 			drawList();
 			playSound('mission');
-			pushHistory(data.value, "");
+			// 단어 기록은 서버가 뜻을 찾은 뒤 보내는 typingMean에서 넣음 (body.js)
 		} else if ($data._spectate) {
 			playSound('mission');
 		}
