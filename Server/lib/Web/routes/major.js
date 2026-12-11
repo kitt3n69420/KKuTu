@@ -1512,7 +1512,7 @@ exports.run = function (Server, page) {
     });
   });
   // 별가루 기부 (짬처리): 색 상관없이 STARDUST_PER_BUNDLE개(한 묶음)당 빛 LIGHT_PER_BUNDLE. 많이 가진 색부터 뺀다
-  // rest=1이면 별가루가 한 묶음도 안 남았을 때(1~49개) 남은 별가루를 모두 내고 빛 1을 받는다.
+  // rest=1이면 별가루가 한 묶음도 안 남았을 때(1~99개) 남은 별가루를 모두 내고 빛 1을 받는다.
   Server.post("/event/xmas/donate", function (req, res) {
     var rest = String(req.body.rest) === "1";
     var n = /^\d{1,4}$/.test(String(req.body.n)) ? Number(req.body.n) : 0; // 묶음 수
