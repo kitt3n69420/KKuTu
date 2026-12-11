@@ -280,6 +280,7 @@ exports.submit = function (client, text) {
 		score = Const.getCalcBattleScore(client.game.chain, client.game.calcOp, client.game.calcA, client.game.calcB);
 		client.game.chain++;
 		client.game.score += score;
+		my.markActed(client, score);
 
 		if (my.opts.oneback) {
 			// oneback 모드: 문제 시프트

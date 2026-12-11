@@ -625,7 +625,7 @@ block Middle
 			button#quizpick-all(data-lang-key='injpickAll')= L('injpickAll')
 			button#quizpick-no(data-lang-key='injpickNo')= L('injpickNo')
 		div.dialog-bar#quizpick-list(style='height: 152px; overflow-y: scroll;')
-			- var koOnlyTopics = ['MATH', 'NUMG', 'DAJK'];
+			- var koOnlyTopics = ['MATH', 'MTH2', 'NUMG', 'DAJK'];
 			- locals.QUIZ_TOPIC.forEach(function(item){
 				- var name = "quiz-pick-" + item;
 				- var koOnly = koOnlyTopics.indexOf(item) !== -1;

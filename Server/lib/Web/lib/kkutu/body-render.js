@@ -1032,11 +1032,15 @@ function annivRender(keepScroll) {
 
 	// 탭 순서: 이벤트 1 파티 → 이벤트 2 별빛(별가루·소원)
 	[["party", "annivTabParty"], ["star", "annivTabStar"], ["wish", "annivTabWish"]].forEach(function (t) {
-		$tabs.append($("<div>").addClass("anniv-tab" + (st.tab === t[0] ? " anniv-tab-on" : "")).text(L[t[1]]).on('click', function () {
+		var $tab = $("<div>").addClass("anniv-tab" + (st.tab === t[0] ? " anniv-tab-on" : "")).text(L[t[1]]).on('click', function () {
 			if (st.tab === t[0]) return;
 			st.tab = t[0];
 			annivRender(false);
-		}));
+		});
+
+		// 마감 세일 중에는 별가루 탭에 SALE 딱지
+		if (t[0] === 'star' && st.res.saleFrom) $tab.append($("<label>").addClass("anniv-sale-chip").text("SALE"));
+		$tabs.append($tab);
 	});
 	$panel.empty().append($tabs, $body);
 	if (st.tab === 'star') annivDrawStar($body, st.res);
@@ -1091,6 +1095,18 @@ function annivStarProgress(n, tiers) {
 		prev = tiers[i];
 	}
 	return 1;
+}
+// 마감 세일 할인율(%): 원래 기준 was에서 지금 기준 now로 내려간 비율
+function annivSaleOff(was, now) {
+	return Math.round(100 - now * 100 / was);
+}
+// 전단지 톱니 별 딱지: 위 작은 글(없으면 생략) / 큰 할인율 / 아래 작은 "할인"
+function annivSaleBurst(cls, top, off) {
+	var $in = $("<div>").addClass("anniv-burst-in");
+
+	if (top) $in.append($("<div>").addClass("anniv-burst-small").text(top));
+	$in.append($("<div>").addClass("anniv-burst-big").text(off + "%"), $("<div>").addClass("anniv-burst-small").text(L['annivSaleOff']));
+	return $("<div>").addClass("anniv-burst " + cls).append($in);
 }
 // 보상 칸 그림: 모레미 아이템은 모레미에 입혀서, 나머지(이름 등)는 상점 그림
 function annivItemIcon(itemId) {
@@ -1474,6 +1490,17 @@ function annivDrawStar($body, res) {
 		text.appendChild(t2);
 		svg.appendChild(text);
 	});
+	// 마감 세일: 맨 위에 마트 전단지 같은 띠 (제목 / 마지막 날 / 톱니 별 딱지에 원래 기준 대비 가장 많이 내려간 비율)
+	if (res.saleFrom) {
+		var last = new Date(res.end - 1 + 9 * 3600000); // 마지막 날 (KST, end는 다음 날 0시)
+		$body.append($("<div>").addClass("anniv-sale-flyer").append(
+			$("<div>").addClass("anniv-sale-flyer-text").append(
+				$("<div>").addClass("anniv-sale-flyer-title").text(L['annivSaleTitle']),
+				$("<div>").addClass("anniv-sale-flyer-sub").text(L['annivSaleText'].replace("{V1}", (last.getUTCMonth() + 1) + "." + last.getUTCDate()))
+			),
+			annivSaleBurst("anniv-sale-flyer-burst", L['annivSaleMax'], Math.max.apply(null, res.tiers.map(function (need, i) { return annivSaleOff(res.saleFrom[i], need); })))
+		));
+	}
 	$body.append($("<div>").addClass("anniv-sky anniv-star-sky").append(svg));
 	// 팔이 가운데에서부터 커지는 모습 (SVG 안 CSS transform-origin은 브라우저마다 달라서 꼭짓점을 직접 늘린다)
 	var t0 = null;
@@ -1490,7 +1517,24 @@ function annivDrawStar($body, res) {
 
 	$body.append($("<div>").addClass("anniv-help").text(L['annivStarHelp']));
 	res.tiers.forEach(function (need, i) {
-		$grid.append(annivRewardCell(res.rewards[i], i + 1, L['annivNeedEach'].replace("{V1}", commify(need)), min >= need, res.claimed.indexOf(i + 1) !== -1, 'star'));
+		var $cell = annivRewardCell(res.rewards[i], i + 1, L['annivNeedEach'].replace("{V1}", commify(need)), min >= need, res.claimed.indexOf(i + 1) !== -1, 'star');
+		var was = res.saleFrom && res.saleFrom[i];
+
+		// 마감 세일: 전단지 가격표처럼 원래 기준은 작게 취소선, 낮아진 기준은 숫자만 크게. 왼쪽 위에 톱니 별 할인율 딱지
+		if (was > need) {
+			var each = L['annivNeedEach'].split("{V1}");
+
+			$cell.addClass("anniv-cell-sale").append(annivSaleBurst("anniv-sale-off", null, annivSaleOff(was, need)));
+			$cell.find(".anniv-cell-need").empty().append(
+				$("<s>").addClass("anniv-cell-need-was").text(L['annivNeedEach'].replace("{V1}", commify(was))),
+				$("<div>").addClass("anniv-cell-need-now").append(
+					document.createTextNode(each[0]),
+					$("<label>").addClass("anniv-cell-need-num").text(commify(need)),
+					document.createTextNode(each[1] || "")
+				)
+			);
+		}
+		$grid.append($cell);
 	});
 	$body.append($grid, $conv, $legend);
 	annivDrawConvert($conv, res);

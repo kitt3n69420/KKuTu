@@ -3082,10 +3082,16 @@ exports.notifyGameOver = function (roomId, rankings) {
 
     if (!rankings || !Array.isArray(rankings) || rankings.length === 0) return;
 
+    // 사람만: 이번 판에 받은 경험치·핑
+    const gainText = function (r, fmt) {
+        if (r.robot || typeof r.exp !== 'number') return '';
+        return ` (경험치 +${fmt(r.exp)}, 핑 +${fmt(r.ping || 0)})`;
+    };
+
     if (!isBotAvailable()) {
         const lines = rankings.map(function (r) {
             const score = (typeof r.score === 'number') ? r.score : 0;
-            return `${r.rank + 1}위 ${r.name}${r.robot ? '(봇)' : ''}: ${score}점`;
+            return `${r.rank + 1}위 ${r.name}${r.robot ? '(봇)' : ''}: ${score}점${gainText(r, String)}`;
         });
         logToFile(`[게임종료] ${roomId}번 방 ${lines.join(', ')}`);
         return;
@@ -3097,7 +3103,7 @@ exports.notifyGameOver = function (roomId, rankings) {
             const medal = medals[r.rank] || `**${r.rank + 1}.**`;
             const bot = r.robot ? ' 🤖' : '';
             const score = (typeof r.score === 'number') ? r.score : 0;
-            return `${medal} ${r.name}${bot}: ${score.toLocaleString()}점`;
+            return `${medal} ${r.name}${bot}: ${score.toLocaleString()}점${gainText(r, function (n) { return n.toLocaleString(); })}`;
         });
 
         const embed = new EmbedBuilder()

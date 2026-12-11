@@ -1467,6 +1467,37 @@ body {
 	background-color: rgba(0, 0, 0, 0.7);
 }
 
+/* 스피드퀴즈 복사 방지 (rule_quiz.js reverseQuizText): 문제 글자는 생성 글자(::before)라 선택·복사가 안 되고, 위에 덮은 투명한 대체 문구만 긁힘.
+   대체 문구를 고르면 반투명 파란색이 문제 위에 깔려 문제를 고른 것처럼 보임 (글자는 계속 투명) */
+.quiz-guard {
+	position: relative;
+}
+.quiz-q {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	pointer-events: none;
+}
+.quiz-q::before {
+	content: attr(data-q);
+}
+.quiz-decoy {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	color: transparent;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.quiz-decoy::selection {
+	color: transparent;
+	background-color: rgba(51, 144, 255, 0.45);
+}
+
 /* 시장에 가면: 단어 줄은 가운데 정렬, 단어 창보다 길어지면 오른쪽에 붙고 앞(왼쪽)이 잘려 끝 단어가 보임 (rule_market.js).
    넘치는 줄은 시작 쪽에 붙는데 rtl이면 시작이 오른쪽. 박자 글자(.display-text, 8글자 이하)는 늘 들어가므로 그대로 */
 .jjo-display.mk-line {

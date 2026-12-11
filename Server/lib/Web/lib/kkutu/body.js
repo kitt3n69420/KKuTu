@@ -870,6 +870,10 @@ function onMessage(data) {
 		case 'raingameWord':
 			if ($lib.Raingame && $lib.Raingame.onWord) $lib.Raingame.onWord(data);
 			break;
+		case 'pqAnswer':
+			// 그림퀴즈: 그리는 사람에게만 오는 정답. 바로 뒤에 오는 roundReady가 쓴다 (방 전체 roundReady에는 글자 수만큼의 ○만 옴)
+			$data._pqSecret = data.answer;
+			break;
 		case 'typingMean':
 			// 타자 대결: 내가 맞힌 단어를 뜻과 함께 단어 기록에 넣음 (서버가 사전을 찾은 뒤 나에게만 보냄, 없는 단어는 뜻 없이)
 			if ($data.room) pushHistory(data.value, data.mean || "", data.theme, data.wc);
@@ -1785,6 +1789,7 @@ function processRoom(data) {
 				$data.users[i].game.ready = data.room.readies[i].r;
 				$data.users[i].game.form = data.room.readies[i].f;
 				$data.users[i].game.team = data.room.readies[i].t;
+				$data.users[i].game.practice = data.room.readies[i].p;
 			}
 		} else {
 			$data.setRoom(data.room.id, null);
@@ -3480,6 +3485,9 @@ function roundEnd(result, data) {
 			? (commify(data.chains[r.id] || 0) + " " + chainLabel)
 			: data.scores
 				? (L['avg'] + " " + commify(data.scores[r.id]) + L['kpm'])
+				: (isSurvival && typeof r.hp === 'number')
+					// 스피드퀴즈 서바이벌: 생존이면 남은 체력만, 탈락이면 "사망"만 (사용자 지시)
+					? (isKO ? L['survivalDead'] : commify(r.hp) + " HP")
 				: isSurvival
 					? ((isKO ? L['survivalDead'] : L['survivalAlive']) + " (" + L['survivalAttack'] + ": " + commify(r.attack || 0) + ")")
 					: (commify(r.score || 0) + L['PTS']);

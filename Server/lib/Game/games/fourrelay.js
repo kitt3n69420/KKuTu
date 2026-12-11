@@ -221,6 +221,7 @@ exports.submit = function (client, text, data) {
 		my.game.roundTime = Math.max(0, my.game.roundTime - t);
 		client.game.coopTurns = (client.game.coopTurns || 0) + 1;
 		client.game.score += score;
+		my.markActed(client, score);
 		if (!client.robot) client.invokeWordPiece(full, 1);
 		nextProblem = my.game.problems[my.game.chain.length];
 

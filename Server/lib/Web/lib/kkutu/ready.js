@@ -1643,6 +1643,19 @@ $(document).ready(function () {
 		});
 	});
 
+	// 스피드퀴즈 서바이벌은 문제 번호마다 난이도가 정해짐 → 서바이벌 ↔ 쉬움·보통·어려움 상호배타 (서버는 서바이벌이면 난이도 규칙을 무시)
+	window.RULE_CHECKBOXES['survival'].on('change', function () {
+		if ($(this).is(':checked')) ['quizeasy', 'quiznormal', 'quizhard'].forEach(function (opt) {
+			window.RULE_CHECKBOXES[opt].prop('checked', false);
+		});
+	});
+	['quizeasy', 'quiznormal', 'quizhard'].forEach(function (opt) {
+		window.RULE_CHECKBOXES[opt].on('change', function () {
+			// change를 일으켜 체력 칸도 라운드 칸으로 되돌림
+			if ($(this).is(':checked') && window.RULE_CHECKBOXES['survival'].is(':checked')) window.RULE_CHECKBOXES['survival'].prop('checked', false).trigger('change');
+		});
+	});
+
 	// 도돌이 금지 - 첫말잇기/랜덤잇기 상호배타
 	window.RULE_CHECKBOXES['nododoli'].on('change', function () {
 		if ($(this).is(':checked')) {
@@ -3678,15 +3691,16 @@ $(document).ready(function () {
 		if ((isSurvival || isAlwaysSurvival) && supportsSurvival) {
 			// 라운드 수 1로 고정하고 숨김
 			$("#room-round").val(1).prop('disabled', true).hide();
-			// HP 선택 드롭다운 표시 (라운드 위치에)
-			$("#room-sur-hp").show();
+			// HP 선택 드롭다운 표시 (라운드 위치에). 스피드퀴즈 서바이벌은 1000 고정 (보이되 못 바꿈, 서버 room.js set도 1000으로 맞춤)
+			if (rule.rule === "Quiz") $("#room-sur-hp").val(1000).prop('disabled', true).show();
+			else $("#room-sur-hp").prop('disabled', false).show();
 			// 라벨 변경
 			$("#room-round-label").text(L['survivalHP']);
 		} else {
 			// 원상복구
 			$("#room-round").prop('disabled', false).show();
 			// HP 선택 드롭다운 숨김
-			$("#room-sur-hp").hide();
+			$("#room-sur-hp").prop('disabled', false).hide();
 			// 라벨 원상복구 (모바일: 라운드 수, 데스크톱: 라운드 설정)
 			$("#room-round-label").text(mobile ? L['numRound'] : L['roundSetting']);
 		}

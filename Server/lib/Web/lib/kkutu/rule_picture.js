@@ -493,7 +493,9 @@ $lib.Picture.roundReady = function (data, spec) {
     $data._fastTime = 10000;
     $data._pqDrawer = data.drawer;
     $data._pqTheme = data.theme;
-    $data._pqAnswer = data.answer;
+    // 정답은 그리는 사람에게만 pqAnswer로 먼저 따로 온다. 나머지는 글자 수만큼의 ○ (글자 수 표시용)
+    $data._pqAnswer = ($data.id === data.drawer && $data._pqSecret) ? $data._pqSecret : data.answer;
+    delete $data._pqSecret;
     $data._pqStrokes = [];
     if ($data._pqUndo) pqUndoPool = pqUndoPool.concat($data._pqUndo);
     $data._pqUndo = [];

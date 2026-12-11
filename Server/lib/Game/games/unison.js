@@ -201,6 +201,7 @@ exports.turnEnd = function () {
 	list.forEach(function (o) {
 		if (res.sides.indexOf(picks[o.id]) !== -1) {
 			o.game.score += SCORE;
+			my.markActed(o, SCORE); // 고른 쪽이 이겼을 때만 (안 고른 사람은 여기 오지 않음)
 			win.push(o.id);
 		}
 		scores[o.id] = o.game.score;

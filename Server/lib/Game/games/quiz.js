@@ -18,14 +18,16 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var AnswerMask = require('./answer-mask');
 var DB;
 var DIC;
 
 var ROBOT_CATCH_RATE = [0.1, 0.3, 0.5, 0.7, 0.99, 1];
 var ROBOT_TYPE_COEF = [2000, 1200, 800, 300, 0, 0];
 
-var DIFFICULTY_CATCH_MOD = { 'qz1': 1.2, 'qz2': 0.8, 'qz3': 0.4 };
-var DIFFICULTY_TYPE_MOD  = { 'qz1': 0.5, 'qz2': 1.0, 'qz3': 2.0 };
+// 4·5는 퀴즈 서바이벌 전용 (봇 확률 0.2·0.1은 사용자 결정, 타자 속도는 말씀이 없어 어려움과 같게)
+var DIFFICULTY_CATCH_MOD = { 'qz1': 1.2, 'qz2': 0.8, 'qz3': 0.4, 4: 0.2, 5: 0.1 };
+var DIFFICULTY_TYPE_MOD  = { 'qz1': 0.5, 'qz2': 1.0, 'qz3': 2.0, 4: 2.0, 5: 2.0 };
 
 function getDiffMod(difficulty) {
 	return {
@@ -35,18 +37,102 @@ function getDiffMod(difficulty) {
 }
 
 // 난이도별 MATH chain 값
+// 4·5는 숨긴 난이도: 퀴즈 서바이벌만 숫자 4·5로 넘긴다. 방 옵션(getDifficulty)에서는 절대 나오지 않음
 var DIFFICULTY_CHAIN = {
 	'qz1': 0,   // 쉬움
 	'qz2': 20,  // 보통
-	'qz3': 40   // 어려움
+	'qz3': 40,  // 어려움
+	4: 60,
+	5: 80
 };
+
+// 4·5단계 문제가 없는 주제: 4·5를 달라고 하면 이 단계들에서 대신 고른다 (표시 난이도는 그대로 4·5)
+var HIDDEN_LEVEL_SOURCE = {
+	'CAPI': [3],
+	'CNTR': [3],
+	'DAJK': [2, 3]
+};
+
+function toLevel(difficulty) {
+	if (difficulty === 4 || difficulty === 5) return difficulty;
+	return difficulty === 'qz1' ? 1 : (difficulty === 'qz2' ? 2 : 3);
+}
 
 // 난이도별 점수 배수
 var DIFFICULTY_BONUS = {
 	'qz1': 20,  // 쉬움
 	'qz2': 30,  // 보통
-	'qz3': 40   // 어려움
+	'qz3': 40,  // 어려움
+	4: 50,      // 매우 어려움 (퀴즈 서바이벌 전용)
+	5: 60       // ??? (퀴즈 서바이벌 전용)
 };
+
+// 스피드퀴즈 서바이벌 (서바이벌 규칙 sur를 켠 스피드퀴즈, 2026-12-10 사용자 확정)
+// - 60문제: 1~5 쉬움, 6~15 보통, 16~30 어려움, 31~45 4단계, 46~60 5단계 (4·5단계는 여기서만 나옴)
+// - 힌트: 16번부터 초성 없음, 31번부터 글자 수도 없음
+// - 체력은 1000 고정(room.js set). 못 맞히면(포기 포함) 50 + 5 × (문제 번호 − 1)만큼 깎이고,
+//   맞히면 (내 점수 ÷ 1등이 바로 맞혔을 때 점수) × 그 피해 ÷ 12만큼 회복 (정수 반올림, 최대 체력까지)
+// - 점수는 체력과 따로 game.quizScore에 쌓고 결과·보상에 쓴다 (room.js buildRoundResult)
+// - 60문제를 다 풀거나, 생존자가 1명 이하이거나, 살아 있는 사람이 없으면(봇만 남음) 끝
+var SURVIVAL_STAGES = 60;
+
+function survivalDifficulty(stage) {
+	if (stage <= 5) return 'qz1';
+	if (stage <= 15) return 'qz2';
+	if (stage <= 30) return 'qz3';
+	if (stage <= 45) return 4;
+	return 5;
+}
+
+function survivalDamage(stage) {
+	return 50 + 5 * (stage - 1);
+}
+
+// 생존자 1명 이하(팀전은 팀 하나), 또는 살아 있는 사람이 없으면 끝
+function survivalOver(my) {
+	var aliveHumans = 0;
+
+	if (Const.checkSurvivalStatus(my, DIC).gameOver) return true;
+	(my.game.seq || []).forEach(function (s) {
+		var p = DIC[s] || s;
+		if (p && !p.robot && p.game && p.game.alive) aliveHumans++;
+	});
+	return aliveHumans === 0;
+}
+
+function endSurvival(my, delay) {
+	var i;
+
+	my.game.ended = true;
+	my.game.late = true;
+	clearTimeout(my.game.qTimer);
+	clearTimeout(my.game.hintTimer);
+	clearTimeout(my.game.hintTimer2);
+	for (i in my.game.robots) clearTimeout(my.game.robots[i]._timer);
+	clearTimeout(my.game._rrt);
+	my.game._rrt = setTimeout(my.roundEnd, delay);
+}
+
+// 정답 공개 때: 살아 있는데 못 맞힌 사람(포기 포함)의 체력을 깎는다. 돌려주는 값 = [{ id, hp, damage, ko }]
+function hitMissed(my) {
+	var hits = [];
+
+	(my.game.seq || []).forEach(function (s) {
+		var p = DIC[s] || s;
+		var ko;
+
+		if (!p || !p.game || !p.game.alive) return;
+		if (my.game.winner.indexOf(p.id) !== -1) return;
+		p.game.score = Math.max(0, p.game.score - my.game.damage);
+		ko = p.game.score <= 0;
+		if (ko) {
+			p.game.alive = false;
+			Const.recordSurvivalKO(my, p);
+		}
+		hits.push({ id: p.id, hp: p.game.score, damage: my.game.damage, ko: ko });
+	});
+	return hits;
+}
 
 exports.init = function (_DB, _DIC) {
 	DB = _DB;
@@ -86,7 +172,7 @@ exports.getTitle = function () {
 	my.game.done = new Set();
 	var topics = my.opts.quizpick;
 	if (topics && Array.isArray(topics) && topics.length > 0) {
-		my.game.themeQueue = buildThemeQueue(topics, my.round);
+		my.game.themeQueue = buildThemeQueue(topics, my.opts.survival ? SURVIVAL_STAGES : my.round);
 	} else {
 		my.game.themeQueue = [];
 	}
@@ -121,7 +207,21 @@ exports.roundReady = function () {
 	my.game.round++;
 	my.game.roundTime = my.time * 1000;
 
-	if (my.game.round <= my.round) {
+	// 서바이벌: 난이도·피해는 문제 번호로 정함 (방 옵션 쉬움·보통·어려움은 무시)
+	if (my.opts.survival) {
+		if (my.game.ended) return;
+		if (my.game.round === 1) {
+			(my.game.seq || []).forEach(function (s) {
+				var p = DIC[s] || s;
+				if (p && p.game) p.game.quizScore = 0;
+			});
+		}
+		my.game.difficulty = survivalDifficulty(my.game.round);
+		my.game.difficultyBonus = DIFFICULTY_BONUS[my.game.difficulty];
+		my.game.damage = survivalDamage(my.game.round);
+	}
+
+	if (my.game.round <= (my.opts.survival ? SURVIVAL_STAGES : my.round)) {
 		my.game.topic = (my.game.themeQueue && my.game.themeQueue.length > 0)
 			? my.game.themeQueue.shift()
 			: topics[Math.floor(Math.random() * ijl)];
@@ -158,6 +258,8 @@ exports.turnStart = function () {
 function turnHint() {
 	var my = this;
 
+	// 서바이벌 16번 문제부터는 힌트가 하나뿐이고, 31번부터는 없다
+	if (my.game.hintCount >= my.game.hints.length) return;
 	my.byMaster('turnHint', {
 		hint: my.game.hints[my.game.hintCount++]
 	}, true);
@@ -171,15 +273,21 @@ exports.turnEnd = function () {
 
 	if (my.game.question) {
 		my.game.late = true;
-		my.byMaster('turnEnd', {
+		// 서바이벌: 못 맞힌 생존자의 체력을 깎고 그 결과를 정답 공개와 함께 보낸다
+		var hits = my.opts.survival ? hitMissed(my) : null;
+		my.byMaster('turnEnd', hits ? {
+			answer: my.game.answer || "",
+			hits: hits
+		} : {
 			answer: my.game.answer || ""
 		});
 		if (typeof my.sendQuizRoundEnd === 'function') {
 			var _ans = my.game.answer || "";
 			var _winners = (my.game.winner || []).slice();
 			var _giveup = (my.game.giveup || []).slice();
-			// seq의 봇은 객체라 id로 바꿔서 비교 (예전에는 맞힌 봇도 못 맞힌 사람에 "[object Object]"로 나왔음)
-			var _missed = (my.game.seq || []).map(function (s) { return (s && typeof s === 'object') ? s.id : s; }).filter(function (id) {
+			// seq의 봇은 객체라 id로 바꿔서 비교 (예전에는 맞힌 봇도 못 맞힌 사람에 "[object Object]"로 나왔음).
+			// 서바이벌은 이미 탈락한 사람을 빼려고 이번에 체력이 깎인 사람에서 고른다
+			var _missed = (hits ? hits.map(function (h) { return h.id; }) : (my.game.seq || []).map(function (s) { return (s && typeof s === 'object') ? s.id : s; })).filter(function (id) {
 				return _winners.indexOf(id) === -1 && _giveup.indexOf(id) === -1;
 			});
 			my.sendQuizRoundEnd(_ans, _winners, _missed, _giveup, my.game.round, null, my.game.question);
@@ -192,14 +300,25 @@ exports.turnEnd = function () {
 	}
 
 	clearTimeout(my.game._rrt);
+	// 서바이벌: 정답 공개를 보여 준 뒤 게임 끝 (같은 문제에서 모두 탈락하면 생존자 없이 끝남)
+	if (my.opts.survival && survivalOver(my)) return endSurvival(my, 3000);
 	my.game._rrt = setTimeout(my.roundReady, 2500);
+};
+
+// 서바이벌에서 사람이 나가 seq에서 빠진 뒤 room.js가 부른다 (나간 사람은 room.js가 KO로 알림)
+exports.checkGameOver = function () {
+	var my = this;
+
+	if (!my.opts.survival || my.game.ended || !my.game.round) return;
+	if (survivalOver(my)) endSurvival(my, 2000);
 };
 
 exports.submit = function (client, text) {
 	var my = this;
 	var score, t, i;
 	var now = (new Date()).getTime();
-	var play = (my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot;
+	// 서바이벌에서 탈락한 사람은 관전 (채팅만)
+	var play = ((my.game.seq ? my.game.seq.includes(client.id) : false) || client.robot) && !(my.opts.survival && client.game && !client.game.alive);
 	var gu = my.game.giveup ? my.game.giveup.includes(client.id) : false;
 
 	if (my.game.late) return;
@@ -241,13 +360,24 @@ exports.submit = function (client, text) {
 		if (typeof client.game.score !== 'number' || isNaN(client.game.score)) {
 			client.game.score = 0;
 		}
-		client.game.score += score;
+		var heal;
+		if (my.opts.survival) {
+			// 서바이벌: 점수는 따로 쌓고 점수 칸(game.score)은 체력. 1등이 바로 맞혔을 때 점수에 견준 비율만큼 회복
+			client.game.quizScore = (client.game.quizScore || 0) + score;
+			client.game.survivalSubmitted = true;
+			heal = Math.min(my.opts.surHP || 500,
+				client.game.score + Math.round(score / scoreAt(my, 0, 0) * my.game.damage / 12)) - client.game.score;
+			client.game.score += heal;
+		} else client.game.score += score;
+		my.markActed(client, score); // 서바이벌도 체력 회복이 아니라 맞혀서 얻은 점수로 판정
+		// 맞힌 글(value)은 보내지 않는다: 방 전체에 가므로 개발자 도구로 정답이 보였음.
+		// 서바이벌의 heal은 실제로 오른 체력 (최대 체력에 막힌 만큼 빠짐) — 클라이언트가 점수 대신 이 숫자를 띄움
 		client.publish('turnEnd', {
 			target: client.id,
 			ok: true,
-			value: text,
 			score: score,
 			bonus: 0,
+			heal: heal,
 			totalScore: client.game.score
 		}, true);
 		client.invokeWordPiece(text, 0.9);
@@ -261,13 +391,9 @@ exports.submit = function (client, text) {
 			giveup: true
 		}, true);
 	} else {
-		if (my.game.winner.indexOf(client.id) !== -1) {
-			client.chat(maskText(text, my.game.answer));
-		} else {
-			client.chat(text);
-		}
+		client.chat(exports.maskChat.call(my, client, text));
 	}
-	if (play) if (my.game.primary + my.game.giveup.length >= my.game.seq.length) {
+	if (play) if (my.game.primary + my.game.giveup.length >= (my.opts.survival ? Const.checkSurvivalStatus(my, DIC).aliveCount : my.game.seq.length)) {
 		clearTimeout(my.game.hintTimer);
 		clearTimeout(my.game.hintTimer2);
 		clearTimeout(my.game.qTimer);
@@ -275,10 +401,22 @@ exports.submit = function (client, text) {
 	}
 };
 
-exports.getScore = function (text, delay) {
+// 채팅 정답 가리기 (answer-mask.js): 정답이 공개되기 전에만, 별칭도 함께. 맞힌 사람은 정답을 아는 사람으로 본다.
+// submit 말고도 slave.js가 relay 없는 채팅·귓속말·정답 공개 뒤 채팅에 room.maskChat으로 부른다
+exports.maskChat = function (client, text) {
 	var my = this;
+
+	if (my.game.late || !my.game.answer || !my.game.winner) return text;
+	return AnswerMask.chat(my.game, client.id, text, [my.game.answer].concat(my.game.aliases || []), my.game.winner.indexOf(client.id) !== -1);
+};
+
+exports.getScore = function (text, delay) {
+	return scoreAt(this, (typeof this.game.primary === 'number') ? this.game.primary : 0, delay);
+};
+
+// primary명이 먼저 맞힌 뒤 delay(ms) 만에 맞혔을 때의 점수. 서바이벌 회복량의 기준(1등이 바로 맞혔을 때)도 이 식으로 구한다
+function scoreAt(my, primary, delay) {
 	var hum = (typeof my.game.hum === 'number') ? my.game.hum : 1;
-	var primary = (typeof my.game.primary === 'number') ? my.game.primary : 0;
 	var roundTime = (typeof my.game.roundTime === 'number' && my.game.roundTime > 0) ? my.game.roundTime : 1;
 	var difficultyBonus = (typeof my.game.difficultyBonus === 'number') ? my.game.difficultyBonus : 30;
 
@@ -293,11 +431,12 @@ exports.getScore = function (text, delay) {
 	var result = Math.round(score * difficultyBonus);
 
 	return isNaN(result) ? 0 : result;
-};
+}
 
 exports.readyRobot = function (robot) {
 	if (robot.level === -1) return;
 	var my = this;
+	if (my.opts.survival && robot.game && !robot.game.alive) return;
 	var level = robot.level;
 	var delay;
 	var i;
@@ -356,41 +495,68 @@ function getQuestion(topic, difficulty, ignoreDone) {
 				question: problem.question,
 				answer: String(problem.answer),
 				aliases: null,
-				difficulty: difficulty === 'qz1' ? 1 : (difficulty === 'qz2' ? 2 : 3)
+				difficulty: toLevel(difficulty)
 			});
 		}, 10);
 		return R;
 	}
 
-	// DB에서 문제 가져오기
-	var difficultyNum = difficulty === 'qz1' ? 1 : (difficulty === 'qz2' ? 2 : 3);
+	// MTH2(방정식·부등식, 한국어 전용)도 실시간 생성. 4·5단계 유형은 숫자 4·5로 받을 때만 나온다
+	if (topic === 'MTH2') {
+		var eq = Const.generateEquationProblem(toLevel(difficulty));
+
+		setTimeout(function () {
+			R.go({
+				topic: 'MTH2',
+				question: eq.question,
+				answer: String(eq.answer),
+				aliases: null,
+				difficulty: toLevel(difficulty)
+			});
+		}, 10);
+		return R;
+	}
+
+	// DB에서 문제 가져오기 (일반 스피드퀴즈는 난이도 1~3만. 4·5는 퀴즈 서바이벌 전용이라 여기서 나오면 안 됨)
+	var difficultyNum = toLevel(difficulty);
+	var levels = (difficultyNum >= 4 && HIDDEN_LEVEL_SOURCE[topic]) || [difficultyNum];
 	var args = [];
 
 	// 조건 추가: topic과 difficulty는 항상 포함
 	args.push(['topic', topic]);
-	args.push(['difficulty', difficultyNum]);
+	args.push(['difficulty', levels.length > 1 ? { $in: levels } : levels[0]]);
 
-	// ignoreDone이 false일 때만 done 제외 조건 추가
+	// ignoreDone이 false일 때만 done 제외 조건 추가 (문제 번호로)
 	if (!ignoreDone) {
-		args.push(['question', { $nin: Array.from(my.game.done) }]);
+		args.push(['id', { $nin: Array.from(my.game.done) }]);
 	}
 
 	DB.kkutu.quiz.find(...args).on(function ($res) {
 		if (!$res || $res.length === 0) return R.go(null);
 
-		var pick = Math.floor(Math.random() * $res.length);
-		var q = $res[pick];
+		var q = pickLeastRecent($res);
 
 		R.go({
+			id: q.id,
 			topic: q.topic,
 			question: q.question,
 			answer: lang === 'ko' ? q.answer_ko : q.answer_en,
 			aliases: lang === 'ko' ? q.aliases_ko : q.aliases_en,
-			difficulty: q.difficulty
+			difficulty: difficultyNum
 		});
 	});
 
 	return R;
+}
+
+// 최근에 나온 문제를 피해서 고른다: 등장 시각(last_used, 안 나왔으면 0)이 오래된 절반 안에서 무작위.
+// 그래서 한 번 나온 문제는 같은 주제·난이도의 다른 문제가 절반쯤 나올 때까지 다시 안 나온다
+function pickLeastRecent(rows) {
+	var times = rows.map(function (r) { return Number(r.last_used) || 0; }).sort(function (a, b) { return a - b; });
+	var cutoff = times[Math.ceil(times.length / 2) - 1];
+	var pool = rows.filter(function (r) { return (Number(r.last_used) || 0) <= cutoff; });
+
+	return pool[Math.floor(Math.random() * pool.length)];
 }
 
 // 난이도가 부족할 때 대신 시도할 순서 (보통을 우선 거치고, 마지막으로 남은 난이도까지)
@@ -428,7 +594,8 @@ function tryDifficulties(topic, difficultyOrder, index, onExhausted) {
 function tryQuizTopic(triedTopics, candidates, attemptsLeft) {
 	var my = this;
 	var topic = my.game.topic;
-	var difficultyOrder = [my.game.difficulty].concat(DIFFICULTY_FALLBACK_ORDER[my.game.difficulty] || []);
+	// 서바이벌은 문제 번호마다 난이도가 정해져 있으므로 다른 난이도로 바꾸지 않는다 (바닥나면 같은 난이도에서 중복 허용)
+	var difficultyOrder = [my.game.difficulty].concat(my.opts.survival ? [] : (DIFFICULTY_FALLBACK_ORDER[my.game.difficulty] || []));
 
 	tryDifficulties.call(my, topic, difficultyOrder, 0, function () {
 		// 이 주제는 모든 난이도의 새 문제가 바닥남 → 원래 난이도로 중복 허용
@@ -464,10 +631,15 @@ function processQuestion($q, isFallback) {
 	my.game.question = $q.question;
 	my.game.answer = $q.answer;
 	my.game.aliases = $q.aliases ? $q.aliases.split(',').map(function (s) { return s.trim(); }) : [];
-	my.game.done.add($q.question);
+	if ($q.id != null) {
+		my.game.done.add($q.id);
+		DB.kkutu.quiz.update(['id', $q.id]).set(['last_used', Date.now()]).on();
+	}
 
 	// 힌트 생성: 1차 = N글자, 2차 = 첫 글자
 	my.game.hints = getHints($q.answer, lang);
+	// 서바이벌: 16번 문제부터 초성(2차) 힌트 없음, 31번부터 글자 수(1차) 힌트도 없음
+	if (my.opts.survival) my.game.hints = my.game.hints.slice(0, my.game.round > 30 ? 0 : (my.game.round > 15 ? 1 : 2));
 
 	my.byMaster('roundReady', {
 		round: my.game.round,
@@ -543,8 +715,8 @@ function getHints(answer, lang) {
 function checkAnswer(input, answer, aliases, topic, lang) {
 	if (!input || !answer) return false;
 
-	// MATH: 숫자 비교
-	if (topic === 'MATH') {
+	// MATH·MTH2: 숫자 비교
+	if (topic === 'MATH' || topic === 'MTH2') {
 		return Number(input) === Number(answer);
 	}
 
@@ -573,34 +745,4 @@ function checkAnswer(input, answer, aliases, topic, lang) {
 		}
 	}
 	return false;
-}
-
-// 텍스트 마스킹 함수
-function maskText(text, answer) {
-	if (!answer || answer.length === 0) return text;
-
-	var mask = new Array(text.length).fill(false);
-	var found = false;
-	var lowerAns = answer.toLowerCase();
-	var lowerText = text.toLowerCase();
-
-	for (var i = 0; i < text.length; i++) {
-		for (var len = 2; i + len <= text.length; len++) {
-			var sub = lowerText.substr(i, len);
-			if (lowerAns.includes(sub)) {
-				for (var k = 0; k < len; k++) mask[i + k] = true;
-				found = true;
-			}
-		}
-	}
-
-	if (found) {
-		var censored = "";
-		for (var j = 0; j < text.length; j++) {
-			censored += mask[j] ? "○" : text[j];
-		}
-		return censored;
-	} else {
-		return text;
-	}
 }

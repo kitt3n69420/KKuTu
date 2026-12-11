@@ -246,6 +246,7 @@ exports.submit = function (client, text) {
 
 			score = my.getScore(text);
 			client.game.score += score;
+			my.markActed(client, score);
 			client.game.brawlWords = (client.game.brawlWords || 0) + 1;
 			my.game.used.push(text);
 			my.game.brawlCount++;

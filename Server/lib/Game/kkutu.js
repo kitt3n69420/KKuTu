@@ -1422,7 +1422,8 @@ exports.Client = function (socket, profile, sid) {
 			my.sendError(400);
 		}
 	};
-	my.applyEquipOptions = function (rw) {
+	// idle: 게임 동안 + 득점도 공격도 한 번 안 한 사람(잠수, room.js markActed). 분당 효과(hEXP·hMNY)를 주지 않는다
+	my.applyEquipOptions = function (rw, idle) {
 		var $obj;
 		var i, j;
 		var pm = rw.playTime / 60000;
@@ -1436,6 +1437,7 @@ exports.Client = function (socket, profile, sid) {
 			if (!$obj) continue;
 			if (!$obj.options) continue;
 			for (j in $obj.options) {
+				if (idle && (j == "hEXP" || j == "hMNY")) continue;
 				if (j == "gEXP") rw.score += rw._score * $obj.options[j];
 				else if (j == "hEXP") rw.score += $obj.options[j] * pm;
 				else if (j == "gMNY") rw.money += rw._money * $obj.options[j];

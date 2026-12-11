@@ -281,6 +281,7 @@ exports.submit = function (client, text) {
 
 		client.game.semi += score;
 		client.game.score += score;
+		my.markActed(client, score);
 		client.publish('turnEnd', {
 			target: client.id,
 			ok: true,

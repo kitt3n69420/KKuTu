@@ -312,7 +312,10 @@ function reveal(my, token) {
 	}
 	p = playerOf(my, from);
 	score = pickScore(g.bpm);
-	if (p && p.game) p.game.score += score;
+	if (p && p.game) {
+		p.game.score += score;
+		my.markActed(p, score);
+	}
 	g.turns++;
 	if (p) my.logChainWord(g.tofu ? "두부 " + pick.n + "모" : g.names[pick.id] + " " + pick.n, p);
 	my.byMaster('imgPick', {
@@ -394,6 +397,7 @@ exports.submit = function (client, text) {
 		g.numOk = true;
 		score = numScore(g.bpm);
 		client.game.score += score;
+		my.markActed(client, score);
 		my.byMaster('imgOk', { id: client.id, score: score, totalScore: client.game.score }, true);
 		botAct(my, client, g.imgToken, 0);
 		return;

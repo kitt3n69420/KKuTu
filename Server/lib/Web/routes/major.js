@@ -1350,7 +1350,7 @@ exports.run = function (Server, page) {
         Object.keys(ANNIV.ITEM).forEach(function (c) { stars[c] = annivHave(user.box, ANNIV.ITEM[c]); });
         res.json({
           active: true, start: Number(ev.start), end: Number(ev.end),
-          stars: stars, cycle: ANNIV.CYCLE, modes: ANNIV.MODES, tiers: ANNIV.TIERS, rewards: ANNIV.REWARDS, claimed: claimedOf(ANNIV.EVENT_ID),
+          stars: stars, cycle: ANNIV.CYCLE, modes: ANNIV.MODES, tiers: ANNIV.TIERS, saleFrom: ANNIV.SALE_FROM, rewards: ANNIV.REWARDS, claimed: claimedOf(ANNIV.EVENT_ID),
           party: { best: _party ? _party.best : 0, tiers: ANNIV.PARTY_TIERS, rewards: ANNIV.PARTY_REWARDS, claimed: claimedOf(ANNIV.PARTY_CLAIM_ID) },
           wish: _wish ? _wish.text : null
         });

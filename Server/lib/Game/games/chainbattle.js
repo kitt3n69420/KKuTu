@@ -584,6 +584,7 @@ exports.submit = function (client, text) {
 
 				var score = my.getScore(text);
 				client.game.score += score;
+				my.markActed(client, score);
 
 				state.chain.push(text);
 				state.dic[text] = (state.dic[text] || 0) + 1;

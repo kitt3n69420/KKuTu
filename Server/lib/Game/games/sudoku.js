@@ -227,6 +227,7 @@ exports.submit = function (client, text, data) {
 		board.cells[idx] = value;
 		board.owners[idx] = client.id;
 		client.game.score += POINTS_PER_CELL;
+		my.markActed(client, POINTS_PER_CELL);
 		client.publish('turnEnd', {
 			target: client.id,
 			pos: [b, idx],

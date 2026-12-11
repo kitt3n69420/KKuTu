@@ -428,7 +428,8 @@ KKuTu.onClientMessage = function ($c, msg) {
             break;
           }
           var lateVal = (temp.opts.noswear && KKuTu.checkSwearWords(msg.value, true).length > 0) ? KKuTu.censorSwearWords(msg.value, true) : msg.value;
-          $c.chat(lateVal);
+          // 그림퀴즈는 라운드 시작 전(late인 동안)에도 그리는 사람이 새 정답을 알고 있어서 가린다. 정답이 공개된 뒤면 그대로
+          $c.chat(temp.maskChat($c, lateVal));
         } else if (!temp.game.loading) {
           var safeData = Array.isArray(msg.data) ? msg.data : undefined;
           if (typeof msg.strategy === 'number' && msg.strategy >= 0 && msg.strategy <= 2) {
@@ -471,6 +472,8 @@ KKuTu.onClientMessage = function ($c, msg) {
         } else if (!msg.whisper && isUnisonMuted(chatRoom, $c)) {
           $c.send("chat", { notice: true, code: "unisonNoChat" });
         } else if (msg.whisper) {
+          // 퀴즈류 게임 중 귓속말도 정답을 가린다 (그림퀴즈는 위에서 귓속말 자체를 막음)
+          if (chatRoom) chatVal = chatRoom.maskChat($c, chatVal);
           process.send({ type: "tail-report", id: $c.id, chan: CHAN, place: $c.place, msg: msg });
           process.send({ type: "whisper-log", profile: $c.profile, message: chatVal, targets: msg.whisper });
           msg.whisper.split(",").forEach((v) => {
@@ -481,6 +484,8 @@ KKuTu.onClientMessage = function ($c, msg) {
             }
           });
         } else {
+          // 스피드퀴즈·초성퀴즈: 맞힌 뒤 게임 입력칸이 숨겨지는 기본 UI 데스크톱 등에서 relay 없이 온 채팅도 정답을 가린다
+          if (chatRoom && chatRoom.rule && (chatRoom.rule.rule === "Quiz" || chatRoom.rule.rule === "Jaqwi")) chatVal = chatRoom.maskChat($c, chatVal);
           $c.chat(chatVal);
         }
       }

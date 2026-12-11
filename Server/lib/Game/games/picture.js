@@ -23,6 +23,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var AnswerMask = require('./answer-mask');
 var File = require('fs');
 var DB;
 var DIC;
@@ -79,6 +80,18 @@ exports.init = function (_DB, _DIC) {
     DB = _DB;
     DIC = _DIC;
 };
+
+// roundReady 보내기: 정답은 그리는 사람에게만 먼저 따로 보내고(pqAnswer), 방 전체에는 글자 수만 알 수 있게 ○로 바꿔 보낸다
+// (예전에는 정답을 모두에게 보내고 화면에서만 숨겨서 개발자 도구로 보였음. 중도 관전자용 specRR에도 ○만 남는다)
+function sendRoundReady(data) {
+    var my = this;
+    var answer = data.answer || "";
+
+    my.game.answerShown = false;
+    if (DIC[data.drawer]) DIC[data.drawer].send('pqAnswer', { answer: answer });
+    data.answer = "○".repeat(answer.replace(/\s/g, "").length);
+    my.byMaster('roundReady', data, true);
+}
 
 exports.getTitle = function () {
     var R = new Lizard.Tail();
@@ -185,13 +198,13 @@ exports.roundReady = function () {
             my.game._currentStroke = null;
             my.game._undoable = 0;
 
-            my.byMaster('roundReady', {
+            sendRoundReady.call(my, {
                 round: my.game.round,
                 theme: "catch",
                 drawer: drawerId,
                 answer: my.game.answer._id,
                 passCount: my.game.passCount
-            }, true);
+            });
             my.game._turnStartTimer = setTimeout(my.turnStart, 2400);
         } else {
             my.game.theme = (my.game.themeQueue && my.game.themeQueue.shift()) || my.opts.injpick[Math.floor(Math.random() * ijl)];
@@ -206,13 +219,13 @@ exports.roundReady = function () {
                 my.game._currentStroke = null;
                 my.game._undoable = 0;
 
-                my.byMaster('roundReady', {
+                sendRoundReady.call(my, {
                     round: my.game.round,
                     theme: my.game.theme,
                     drawer: drawerId,
-                    answer: my.game.answer._id, // Only drawer should see this (handled client-side)
+                    answer: my.game.answer._id,
                     passCount: my.game.passCount
-                }, true);
+                });
                 my.game._turnStartTimer = setTimeout(my.turnStart, 2400);
             });
         }
@@ -262,9 +275,11 @@ exports.turnEnd = function () {
     var drawerClient = DIC[drawerId] || my.game.drawer;
     if (drawerClient && drawerClient.game) {
         drawerClient.game.score += drawerScore;
+        my.markActed(drawerClient, drawerScore); // 누가 맞혀야 +가 된다 (아무도 못 맞히면 −10)
     }
 
     my.game.late = true;
+    my.game.answerShown = true;
     my.byMaster('turnEnd', {
         answer: my.game.answer ? my.game.answer._id : "",
         drawerScore: drawerScore,
@@ -318,7 +333,7 @@ exports.submit = function (client, text) {
 
     // Drawer cannot chat or guess (Modified: Drawer can chat but filtered)
     if (client.id === drawerId) {
-        client.chat(maskText(text, my.game.answer ? my.game.answer._id : ""));
+        client.chat(exports.maskChat.call(my, client, text));
         return;
     }
 
@@ -330,11 +345,7 @@ exports.submit = function (client, text) {
 
     // Check if already guessed or given up
     if (my.game.winner.indexOf(client.id) !== -1 || gu) {
-        if (my.game.winner.indexOf(client.id) !== -1) {
-            client.chat(maskText(text, my.game.answer ? my.game.answer._id : ""));
-        } else {
-            client.chat(text);
-        }
+        client.chat(exports.maskChat.call(my, client, text));
         return;
     }
 
@@ -381,11 +392,12 @@ exports.submit = function (client, text) {
             client.game.score = 0;
         }
         client.game.score += score;
+        my.markActed(client, score);
 
+        // 맞힌 글(value)은 보내지 않는다: 방 전체에 가므로 개발자 도구로 정답이 보였음
         client.publish('turnEnd', {
             target: client.id,
             ok: true,
-            value: text,
             score: score,
             bonus: 0,
             totalScore: client.game.score
@@ -394,9 +406,21 @@ exports.submit = function (client, text) {
 
         checkAllDone.call(my, drawerId);
     } else {
-        // Wrong answer - just chat it
-        client.chat(text);
+        // Wrong answer - just chat it (관전자가 친 정답, 대소문자만 다른 정답은 가린다)
+        client.chat(exports.maskChat.call(my, client, text));
     }
+};
+
+// 채팅 정답 가리기 (answer-mask.js): 정답이 공개되기 전에만. 라운드 시작 전(그리는 사람만 정답을 받은 동안)도 가린다.
+// 그리는 사람과 맞힌 사람은 정답을 아는 사람으로 본다. submit 말고도 slave.js가 정답 공개 뒤(late) 채팅에 room.maskChat으로 부른다
+exports.maskChat = function (client, text) {
+    var my = this;
+    var drawerId = my.game.drawer;
+    if (drawerId && drawerId.id) drawerId = drawerId.id;
+
+    if (my.game.answerShown || !my.game.answer || !my.game.answer._id) return text;
+    var knows = client.id === drawerId || (my.game.winner || []).indexOf(client.id) !== -1;
+    return AnswerMask.chat(my.game, client.id, text, [my.game.answer._id], knows);
 };
 
 function checkAllDone(drawerId) {
@@ -427,6 +451,7 @@ exports.onLeave = function (clientId) {
         // Drawer left - end round immediately
         clearTimeout(my.game.qTimer);
         my.game.late = true;
+        my.game.answerShown = true;
         my.byMaster('turnEnd', {
             answer: my.game.answer ? my.game.answer._id : "",
             drawerLeft: true
@@ -654,14 +679,14 @@ exports.handlePass = function (client) {
         my.game._currentStroke = null;
         my.game._undoable = 0;
 
-        my.byMaster('roundReady', {
+        sendRoundReady.call(my, {
             round: my.game.round,
             theme: "catch",
             drawer: newDrawerId,
             answer: my.game.answer._id,
             passCount: my.game.passCount,
             passed: true
-        }, true);
+        });
         my.game._turnStartTimer = setTimeout(my.turnStart, 2400);
     } else {
         my.game.theme = (my.game.themeQueue && my.game.themeQueue.shift()) || my.opts.injpick[Math.floor(Math.random() * ijl)];
@@ -676,14 +701,14 @@ exports.handlePass = function (client) {
             my.game._currentStroke = null;
             my.game._undoable = 0;
 
-            my.byMaster('roundReady', {
+            sendRoundReady.call(my, {
                 round: my.game.round,
                 theme: my.game.theme,
                 drawer: newDrawerId,
                 answer: my.game.answer._id,
                 passCount: my.game.passCount,
                 passed: true // Flag to indicate this is a pass
-            }, true);
+            });
             my.game._turnStartTimer = setTimeout(my.turnStart, 2400);
         });
     }
@@ -701,33 +726,6 @@ function getCatchWord() {
     var word = available[Math.floor(Math.random() * available.length)];
     my.game.done.add(word);
     return word;
-}
-
-function maskText(text, answer) {
-    if (!answer || answer.length === 0) return text;
-
-    var mask = new Array(text.length).fill(false);
-    var found = false;
-
-    for (var i = 0; i < text.length; i++) {
-        for (var len = 2; i + len <= text.length; len++) {
-            var sub = text.substr(i, len);
-            if (answer.includes(sub)) {
-                for (var k = 0; k < len; k++) mask[i + k] = true;
-                found = true;
-            }
-        }
-    }
-
-    if (found) {
-        var censored = "";
-        for (var j = 0; j < text.length; j++) {
-            censored += mask[j] ? "○" : text[j];
-        }
-        return censored;
-    } else {
-        return text;
-    }
 }
 
 function getAnswer(theme) {

@@ -538,6 +538,7 @@ exports.submit = function(client, text, data) {
 		var recovered = isKo ? queryText.length : Math.ceil(queryText.length / 2);
 		client.game.score = Math.min(surHP, client.game.score + recovered);
 		client.game.attackScore = (client.game.attackScore || 0) + recovered * 3;
+		my.markActed(client, recovered); // 단어를 쳐서 회복·공격 (자동 공격은 사람 몫으로 세지 않음)
 
 		var aliveCount = 0;
 		traverse(my, function(o) { if (o.game.alive) aliveCount++; });

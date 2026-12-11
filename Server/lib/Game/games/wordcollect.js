@@ -116,6 +116,7 @@ exports.submit = function (client, text, data) {
 		my.game.words.push(text);
 		my.game.totalScore += score;
 		client.game.score += score;
+		my.markActed(client, score);
 		client.publish('turnEnd', {
 			target: client.id,
 			value: text,

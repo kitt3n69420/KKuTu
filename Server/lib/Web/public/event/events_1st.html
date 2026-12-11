@@ -10,6 +10,14 @@
 			font-family: 'NBGothic';
 			src: url('../media/NanumBarunGothicLight.woff') format('woff');
 		}
+		/* 마감 세일 전단지의 굵은 글자 */
+		@font-face {
+			font-family: 'Pretendard Sale';
+			font-weight: 45 920;
+			font-style: normal;
+			font-display: swap;
+			src: url('../media/PretendardVariable.woff2') format('woff2-variations'), url('../media/PretendardVariable.woff2') format('woff2');
+		}
 
 		/* 탭마다 테마가 다르다: 이벤트 1(파티)과 신상품은 생일 파티, 이벤트 2(별빛: 별가루·소원)는 우주(밤하늘) */
 		:root {
@@ -333,6 +341,138 @@
 		.x-rainbow_nick { background-image: linear-gradient(90deg, #ff4479, #fecb12, #39b83d, #339fe2, #ad58e6, #ff4479); }
 		.x-shine_nick { background-image: linear-gradient(70deg, #707070, #707070, #707070, #8daf9e, #8EE6F2, #8FB6FF, #B9A2FF, #F2A0E6, #FFB3C1, #FFD9A0, #E8F59A, #9FF0C8, #89bec5, #707070, #707070, #707070); }
 
+		/* ===== 마감 세일 (별가루 단계 기준): 마트 전단지를 밤하늘에 붙인 느낌 =====
+		   노랑 종이 + 빨강 굵은 글자 + 톱니 별 딱지. 게임 안 이벤트 창(in_game_kkutu_shop.css)과 같은 색 */
+		.sale-chip {
+			display: inline-block;
+			padding: 0 6px;
+			background: #E60012;
+			color: #FFE13A;
+			font-family: 'Pretendard Sale', 'Malgun Gothic', sans-serif;
+			font-weight: 900;
+			letter-spacing: 0.5px;
+			transform: rotate(-4deg);
+		}
+		.section h3 .sale-chip { margin-left: 6px; font-size: 0.75em; vertical-align: 2px; }
+		.flyer {
+			position: relative;
+			max-width: 440px;
+			margin: 26px auto 8px;
+			border: 6px solid #FFFFFF;
+			background: radial-gradient(rgba(230, 0, 18, 0.13) 1.2px, transparent 1.7px) 0 0 / 9px 9px, #FFE13A;
+			color: #1A1A1A;
+			font-family: 'Pretendard Sale', 'Malgun Gothic', sans-serif;
+			text-align: left;
+			transform: rotate(-2deg);
+			box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
+		}
+		/* 모서리 테이프 */
+		.flyer-tape {
+			position: absolute;
+			top: -16px;
+			z-index: 2;
+			width: 84px;
+			height: 26px;
+			background: rgba(255, 252, 235, 0.6);
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+		}
+		.flyer-tape-l { left: -30px; transform: rotate(-35deg); }
+		.flyer-tape-r { right: -30px; transform: rotate(35deg); }
+		.flyer-band {
+			padding: 6px 0;
+			background: #E60012;
+			color: #FFFFFF;
+			text-align: center;
+			font-size: 1.05em;
+			font-weight: 900;
+			letter-spacing: 4px;
+		}
+		.flyer-main { display: flex; align-items: center; gap: 6px; padding: 12px 10px 10px 18px; }
+		.flyer-text { flex: 1; min-width: 0; }
+		.flyer-kicker {
+			display: inline-block;
+			padding: 3px 12px;
+			background: #1A1A1A;
+			color: #FFE13A;
+			font-size: 0.95em;
+			font-weight: 800;
+			transform: skew(-10deg);
+		}
+		.flyer-title {
+			margin-top: 6px;
+			font-size: 3.2em;
+			font-weight: 900;
+			line-height: 1.05;
+			letter-spacing: -1px;
+			color: #E60012;
+			white-space: nowrap;
+			transform: skew(-7deg);
+			transform-origin: left bottom;
+			text-shadow: 3px 0 #FFFFFF, -3px 0 #FFFFFF, 0 3px #FFFFFF, 0 -3px #FFFFFF, 2px 2px #FFFFFF, -2px -2px #FFFFFF, 2px -2px #FFFFFF, -2px 2px #FFFFFF, 5px 5px 0 #1A1A1A;
+		}
+		.flyer-sub { margin-top: 8px; font-size: 1.3em; font-weight: 900; word-break: keep-all; }
+		.flyer-sub strong { color: #E60012; }
+		.flyer-foot {
+			padding: 7px 0;
+			background: #1A1A1A;
+			color: #FFE13A;
+			text-align: center;
+			font-size: 1.15em;
+			font-weight: 900;
+			letter-spacing: 1px;
+		}
+		/* 톱니 별 딱지: 바깥(흰 테두리)과 안(빨강)을 같은 톱니 모양으로 자른다 */
+		.burst, .burst-in {
+			box-sizing: border-box;
+			clip-path: polygon(50% 0%, 56.4% 9.5%, 65.5% 2.4%, 68.6% 13.5%, 79.4% 9.5%, 79% 21%, 90.5% 20.6%, 86.5% 31.4%, 97.6% 34.5%, 90.5% 43.6%, 100% 50%, 90.5% 56.4%, 97.6% 65.5%, 86.5% 68.6%, 90.5% 79.4%, 79% 79%, 79.4% 90.5%, 68.6% 86.5%, 65.5% 97.6%, 56.4% 90.5%, 50% 100%, 43.6% 90.5%, 34.5% 97.6%, 31.4% 86.5%, 20.6% 90.5%, 21% 79%, 9.5% 79.4%, 13.5% 68.6%, 2.4% 65.5%, 9.5% 56.4%, 0% 50%, 9.5% 43.6%, 2.4% 34.5%, 13.5% 31.4%, 9.5% 20.6%, 21% 21%, 20.6% 9.5%, 31.4% 13.5%, 34.5% 2.4%, 43.6% 9.5%);
+		}
+		.burst { flex-shrink: 0; padding: 4px; background: #FFFFFF; }
+		.burst-in {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			width: 100%;
+			height: 100%;
+			background: #E60012;
+			color: #FFE13A;
+			font-family: 'Pretendard Sale', 'Malgun Gothic', sans-serif;
+			font-weight: 900;
+			line-height: 1;
+			text-align: center;
+		}
+		.burst-in b { letter-spacing: -1px; }
+		.burst-in small { color: #FFFFFF; font-size: 0.42em; }
+		.flyer-burst { width: 118px; height: 118px; font-size: 2.1em; transform: rotate(12deg); }
+		.flyer-burst small { margin: 2px 0; }
+		/* 보상 카드 = 전단지 상품 칸: 할인율 별 딱지 + 노란 가격표 (원래 기준은 작게 취소선, 지금 기준은 숫자만 크게) */
+		.reward-card .burst {
+			position: absolute;
+			top: -14px;
+			right: -10px;
+			z-index: 1;
+			width: 64px;
+			height: 64px;
+			padding: 3px;
+			font-size: 1.15em;
+			transform: rotate(12deg);
+		}
+		.reward-card .burst small { font-size: 0.5em; }
+		.price-tag {
+			display: inline-flex;
+			align-items: baseline;
+			flex-wrap: wrap;
+			gap: 0 6px;
+			margin-top: 5px;
+			padding: 2px 8px 1px;
+			background: #FFE13A;
+			font-family: 'Pretendard Sale', 'Malgun Gothic', sans-serif;
+			line-height: 1.15;
+		}
+		.price-tag s { font-size: 0.8em; font-weight: 600; color: #6d5b4c; }
+		.price-tag strong { font-size: 0.9em; font-weight: 800; color: #E60012; }
+		.price-tag strong b { margin: 0 1px; font-size: 1.9em; font-weight: 900; letter-spacing: -1px; }
+
 		.closing {
 			position: relative;
 			z-index: 1;
@@ -355,6 +495,17 @@
 			.bunting i { border-left-width: 9px; border-right-width: 9px; border-top-width: 15px; }
 			.section h2 { font-size: 1.35em; }
 			.reward-board { grid-template-columns: 1fr; }
+			.flyer { margin-left: 6px; margin-right: 6px; border-width: 5px; }
+			.flyer-band { font-size: 0.95em; letter-spacing: 2px; }
+			.flyer-main { padding: 10px 6px 8px 12px; }
+			.flyer-kicker { font-size: 0.85em; }
+			.flyer-title { font-size: 2.35em; }
+			.flyer-sub { font-size: 1.05em; }
+			.flyer-foot { font-size: 1em; }
+			.flyer-burst { width: 88px; height: 88px; font-size: 1.6em; }
+			.flyer-tape { width: 64px; height: 22px; top: -13px; }
+			.flyer-tape-l { left: -22px; }
+			.flyer-tape-r { right: -22px; }
 			.color-row { flex-direction: column; gap: 4px; }
 			.color-name { flex-basis: auto; }
 			.tab { flex-basis: 50%; padding: 7px 6px; font-size: 0.92em; }
@@ -371,7 +522,7 @@
 
 	<nav class="tabs">
 		<a class="tab on" href="#party" data-tab="party"><small>이벤트 1</small>끄투엔 생일 파티</a>
-		<a class="tab" href="#star" data-tab="star"><small>이벤트 2</small>별님에게 물어봐</a>
+		<a class="tab" href="#star" data-tab="star"><small>이벤트 2 · <b class="sale-chip">마감 세일</b></small>별님에게 물어봐</a>
 	</nav>
 	<!-- 화면 양옆 화살표로도 탭을 넘긴다 (갈 수 있는 쪽만 보임) -->
 	<a class="side-arrow side-prev" href="#party" aria-label="이전 탭" hidden>&#8249;</a>
@@ -482,8 +633,22 @@
 			<div class="hero-summary">
 				게임을 하면서 다섯 가지 별가루를 모으고, 하루에 한 번 별에게 소원을 빌어 보세요.
 			</div>
+			<!-- 마감 세일 전단지 -->
+			<div class="flyer">
+				<i class="flyer-tape flyer-tape-l"></i><i class="flyer-tape flyer-tape-r"></i>
+				<div class="flyer-band">★ 이벤트 마감 임박 ★</div>
+				<div class="flyer-main">
+					<div class="flyer-text">
+						<div class="flyer-kicker">별가루 단계 보상</div>
+						<div class="flyer-title">마감 SALE</div>
+						<div class="flyer-sub">기준 개수 <strong>대폭 인하!</strong></div>
+					</div>
+					<div class="burst flyer-burst"><div class="burst-in"><small>최대</small><b>73%</b><small>할인</small></div></div>
+				</div>
+				<div class="flyer-foot">12월 15일까지! 놓치면 끝!</div>
+			</div>
 			<div class="event-badges">
-				<div class="event-badge">2-1 별가루 모으기</div>
+				<div class="event-badge">2-1 별가루 모으기 <b class="sale-chip">SALE</b></div>
 				<div class="event-badge">2-2 별에게 소원 빌기</div>
 			</div>
 		</div>
@@ -540,32 +705,38 @@
 				<p>받고 싶은 별가루의 <strong>양옆에 있는 두 별가루를 하나씩</strong> 내면 그 별가루 하나를 받아요.</p>
 				<div class="example">예) 꿈의 별가루 1개 + 열정의 별가루 1개 → 희망의 별가루 1개</div>
 
-				<h3>단계 보상</h3>
+				<h3>단계 보상 <b class="sale-chip">마감 세일</b></h3>
 				<p>다섯 별가루가 <strong>모두</strong> 기준 개수를 넘으면 그 단계의 보상을 받을 수 있어요. 보상을 받아도 별가루는 줄지 않아요.</p>
 				<div class="reward-board">
 					<div class="reward-card">
+						<div class="burst"><div class="burst-in"><b>40%</b><small>할인</small></div></div>
 						<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/star_wand.png" alt=""></div>
-						<div class="card-info"><div class="card-step">1단계 · 각 5개</div><div class="card-name">별 요술봉</div></div>
+						<div class="card-info"><div class="card-step">1단계</div><div class="card-name">별 요술봉</div><div class="price-tag"><s>각 5개</s><strong>각 <b>3</b>개</strong></div></div>
 					</div>
 					<div class="reward-card">
+						<div class="burst"><div class="burst-in"><b>50%</b><small>할인</small></div></div>
 						<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/head/star_hat.png" alt=""></div>
-						<div class="card-info"><div class="card-step">2단계 · 각 10개</div><div class="card-name">머리 위 별</div></div>
+						<div class="card-info"><div class="card-step">2단계</div><div class="card-name">머리 위 별</div><div class="price-tag"><s>각 10개</s><strong>각 <b>5</b>개</strong></div></div>
 					</div>
 					<div class="reward-card">
+						<div class="burst"><div class="burst-in"><b>60%</b><small>할인</small></div></div>
 						<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/star_sunglasses.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
-						<div class="card-info"><div class="card-step">3단계 · 각 25개</div><div class="card-name">별 선글라스</div></div>
+						<div class="card-info"><div class="card-step">3단계</div><div class="card-name">별 선글라스</div><div class="price-tag"><s>각 25개</s><strong>각 <b>10</b>개</strong></div></div>
 					</div>
 					<div class="reward-card">
+						<div class="burst"><div class="burst-in"><b>70%</b><small>할인</small></div></div>
 						<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/clothes/galaxy_cloth.png" alt=""></div>
-						<div class="card-info"><div class="card-step">4단계 · 각 50개</div><div class="card-name">은하수 옷</div></div>
+						<div class="card-info"><div class="card-step">4단계</div><div class="card-name">은하수 옷</div><div class="price-tag"><s>각 50개</s><strong>각 <b>15</b>개</strong></div></div>
 					</div>
 					<div class="reward-card">
+						<div class="burst"><div class="burst-in"><b>73%</b><small>할인</small></div></div>
 						<div class="card-icon"><img src="/img/kkutu/moremi/back/shooting_stars.gif" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
-						<div class="card-info"><div class="card-step">5단계 · 각 75개</div><div class="card-name">별똥별</div></div>
+						<div class="card-info"><div class="card-step">5단계</div><div class="card-name">별똥별</div><div class="price-tag"><s>각 75개</s><strong>각 <b>20</b>개</strong></div></div>
 					</div>
 					<div class="reward-card">
+						<div class="burst"><div class="burst-in"><b>70%</b><small>할인</small></div></div>
 						<div class="card-icon name-icon"><label class="x-rainbow_nick">끄투엔</label></div>
-						<div class="card-info"><div class="card-step">6단계 · 각 100개</div><div class="card-name">무지개 이름</div></div>
+						<div class="card-info"><div class="card-step">6단계</div><div class="card-name">무지개 이름</div><div class="price-tag"><s>각 100개</s><strong>각 <b>30</b>개</strong></div></div>
 					</div>
 				</div>
 			</div>

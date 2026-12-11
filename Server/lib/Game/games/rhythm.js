@@ -333,6 +333,7 @@ function applyHit(my, client, lane, t) {
 	else cb.chain++;
 	score = SCORE[j] + Math.floor(SCORE[j] * Math.max(0, cb.chain - 1) / COMBO_DIV);
 	client.game.score += score;
+	my.markActed(client, score);
 	client.publish('turnEnd', {
 		target: client.id,
 		score: score,

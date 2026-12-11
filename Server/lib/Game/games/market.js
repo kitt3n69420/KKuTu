@@ -234,6 +234,7 @@ exports.submit = function (client, text) {
 		my.logChainWord(word, client);
 		my.game.roundTime = Math.max(0, my.game.roundTime - t);
 		client.game.score += score;
+		my.markActed(client, score);
 		// 원작처럼 앞사람들이 부른 단어까지 모두 들려줌 (띄어쓰기 하나로 맞춘 줄). 기록(히스토리)은 남기지 않음
 		client.publish('turnEnd', {
 			ok: true,

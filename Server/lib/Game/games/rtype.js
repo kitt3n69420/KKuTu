@@ -285,6 +285,7 @@ function hitNote(my, client, st, t) {
 	if (st.worst[note.w] === undefined || j > st.worst[note.w]) st.worst[note.w] = j;
 	score = SCORE[j] + Math.floor(SCORE[j] * Math.max(0, st.chain - 1) / COMBO_DIV);
 	client.game.score += score;
+	my.markActed(client, score); // 단어 완성 보너스(advance)는 노트를 친 뒤에만 나오므로 여기서 충분
 	publishScore(client, score, j);
 	advance(my, client, st);
 }

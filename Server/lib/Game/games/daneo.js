@@ -543,6 +543,7 @@ exports.submit = function (client, text, data) {
 
 				score = my.applyChaosMult(score, client); // 카오스 플러스 인플레이션·꼴찌 2배
 				client.game.score += score;
+				my.markActed(client, score);
 				client.publish('turnEnd', {
 					ok: true,
 					value: text,

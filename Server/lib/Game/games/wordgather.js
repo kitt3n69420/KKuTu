@@ -299,6 +299,7 @@ exports.submit = function (client, text) {
 		my.game.words.push(word);
 		my.game.roomScore += score;
 		client.game.score += score;
+		my.markActed(client, score); // 라운드 성공 시간 보너스는 내가 모은 점수(wgRound)에 비례하므로 따로 안 셈
 		client.game.wgRound = (client.game.wgRound || 0) + score;
 		client.invokeWordPiece(word, 0.5);
 		client.publish('turnEnd', {

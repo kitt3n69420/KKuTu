@@ -506,6 +506,8 @@ function Room(room, channel) {
 					r: o.ready || o.game.ready,
 					f: o.form || o.game.form,
 					t: o.team || o.game.team,
+					// 연습 중(워커는 subPlace, 마스터는 user-publish로 받은 game.practice): 연습 시작 뒤에 들어온 사람도 알 수 있게
+					p: o.subPlace || o.game.practice,
 					profile: o.profile,
 					equip: o.equip,
 					score: o.data ? o.data.score : 0
@@ -1005,9 +1007,10 @@ function Room(room, channel) {
 						// 턴제가 아닌 모드(비 게임·단어 쌓기)는 차례가 없으므로 turnNext를 부르지 않는다 (부르면 turnStart가 타이머를 또 띄움)
 						var liveTurn = isTurn && my.rule.ewq && !(my.game.late && my.game.inTurn);
 						my.spliceSeq(seqIndex, false);
-						if (!my.opts.survival) {
+						if (!my.opts.survival || my.rule.rule === 'Quiz') {
 							// 단어비·워드스택(늘 서바이벌, 차례 없음): 끝 판정은 규칙이 한다 (점수를 공격 점수로 바꾸고 타이머를 멈춤.
 							// 라운드 시작 전에는 생존 표시가 없어 판정하지 않음 — 공용 판정은 모두 탈락으로 보고 게임을 끝냈음)
+							// 스피드퀴즈 서바이벌도 규칙이 판정한다 (봇만 남아도 끝, 문제 타이머 정리)
 							if (Cluster.isWorker) my.route("checkGameOver");
 						}
 						// 마스터는 IPC로 직렬화된 사본만 가지므로 게임 콜백은 워커에서만 예약한다
@@ -1195,6 +1198,8 @@ function Room(room, channel) {
 			} else {
 				my.opts.surHP = 500;
 			}
+			// 스피드퀴즈 서바이벌: 보상이 남은 체력 비율에 비례하므로 체력은 1000으로 고정 (사용자 결정, 체력 칸은 보이되 못 바꿈)
+			if (my.opts.survival && my.rule.rule === 'Quiz') my.opts.surHP = 1000;
 		}
 		// APL (Bad Apple) 옵션 체크: opts 복사 후에 수행
 		if (my.opts && my.opts.apple) {
@@ -1293,9 +1298,15 @@ function Room(room, channel) {
 			my.start();
 		} else DIC[my.master].sendError(412);
 	};
+	// 잠수 판정: 각 모드가 + 점수를 얻었을 때(amount = 얻은 점수)나 다른 사람·봇을 공격했을 때(amount = 공격량) 부른다.
+	// 게임 동안 한 번도 없으면 roundEnd에서 분당 아이템 효과(hEXP·hMNY)를 주지 않는다. 팀이 나눠 받은 점수는 세지 않음
+	my.markActed = function (client, amount) {
+		if (client && amount > 0) client.playActed = true;
+	};
 	// 게임 참가자 한 명의 게임 상태 초기화 (게임 시작 시, 게임 중 참여 시 공용)
 	my.initGamePlayer = function (o, now) {
 		o.playAt = now;
+		o.playActed = false; // 잠수가 아님 (markActed가 표시). 없으면 분당 아이템 효과 없음. o.game 밖이라 크레이지 믹스 라운드가 바뀌어도 남음
 		o.ready = false;
 		// 서바이벌 모드: 점수 대신 체력으로 초기화
 		if (my.opts.survival) {
@@ -2032,6 +2043,9 @@ function Room(room, channel) {
 		// 서바이벌에서 나간 사람은 seq에서 빠지지만, 경험치는 예전처럼 KO된 상대로 보고 센다
 		humanCount += my.game.survivalLeftHumans || 0;
 
+		// 스피드퀴즈 서바이벌: 점수 칸(game.score)은 체력이고, 점수는 quizScore에 따로 쌓았다 (quiz.js)
+		var quizSurvival = !!(my.opts.survival && my.rule.rule === 'Quiz');
+
 		// 2. Build Result List (Including Bots)
 		for (i in my.game.seq) {
 			o = DIC[my.game.seq[i]] || my.game.seq[i];
@@ -2039,7 +2053,8 @@ function Room(room, channel) {
 			if (!o.game) continue; // Fix: o.game이 없으면 스킵
 
 			// Fix: null/undefined/NaN 점수를 0으로 처리 (typeof NaN === 'number'이므로 isNaN도 체크)
-			var rawScore = (my.opts.survival && my.game.survivalDamageTracking)
+			var rawScore = quizSurvival ? o.game.quizScore
+				: (my.opts.survival && my.game.survivalDamageTracking)
 				? o.game.survivalDamageDealt
 				: o.game.score;
 			var playerScore = (typeof rawScore === 'number' && !isNaN(rawScore)) ? rawScore : 0;
@@ -2060,8 +2075,10 @@ function Room(room, channel) {
 				robot: o.robot,
 				team: actualTeam,
 				alive: o.game.alive,
-				// 서바이벌 결과창 "공격: n": 서바이벌 옵션은 준 데미지 합, 항상 서바이벌 모드(단어비·워드스택)는 공격 점수
-				attack: my.opts.survival ? (o.game.survivalDamageDealt || 0) : my.rule.survival ? (o.game.attackScore || 0) : undefined
+				// 서바이벌 결과창 "공격: n": 서바이벌 옵션은 준 데미지 합, 항상 서바이벌 모드(단어비·워드스택)는 공격 점수.
+				// 스피드퀴즈 서바이벌은 공격 대신 남은 체력(hp)을 보여 주고 보상에 곱한다
+				attack: quizSurvival ? undefined : my.opts.survival ? (o.game.survivalDamageDealt || 0) : my.rule.survival ? (o.game.attackScore || 0) : undefined,
+				hp: quizSurvival ? Math.max(0, o.game.score) : undefined
 			});
 		}
 
@@ -2168,6 +2185,31 @@ function Room(room, channel) {
 		// 코옵 모드: 개별 기본 보상(아이템효과 적용 전)을 풀링해서 턴 수 비율로 재분배
 		var coopRewardMap = my.rule.coop ? getCoopRewards(my, res, humanCount, data && data.coopSuccess) : null;
 
+		// 스피드퀴즈 서바이벌 (사용자 결정 2026-12-12): 생존자는 원 보상 × (남은 체력 ÷ 최대 체력),
+		// 사망자는 생존자 평균 원 보상 × 내 점수 ÷ (20 × 생존자 평균 점수). 원 보상 = getRewards 값(체력 비율·아이템 효과 전)
+		var quizSurvivalRw = !!(my.opts.survival && my.rule.rule === 'Quiz');
+		var qsRaw = {}, qsDead = null;
+		if (quizSurvivalRw) {
+			var qsN = 0, qsScore = 0, qsSum = { score: 0, money: 0, annivBase: 0 }, qsTogether = false;
+			for (i in res) {
+				if (res[i].robot || !(res[i].hp > 0)) continue;
+				o = DIC[res[i].id];
+				if (!o || !o.game) continue;
+				qsRaw[o.id] = getRewards(my.mode, res[i].score / res[i].dim, o.game.bonus, userRankMap[o.id], humanCount, sumScore, my.opts);
+				qsN++;
+				qsScore += res[i].score;
+				qsSum.score += qsRaw[o.id].score;
+				qsSum.money += qsRaw[o.id].money;
+				qsSum.annivBase += qsRaw[o.id].annivBase;
+				qsTogether = !!qsRaw[o.id].together;
+			}
+			// 생존자가 없거나(같은 문제에서 모두 탈락) 생존자 평균 점수가 0이면 사망자 보상 없음
+			if (qsN > 0 && qsScore > 0) qsDead = {
+				score: qsSum.score / qsN, money: qsSum.money / qsN, annivBase: qsSum.annivBase / qsN,
+				avgScore: qsScore / qsN, together: qsTogether
+			};
+		}
+
 		// 달가루 모으기: 봇을 뺀 사람(손님 포함) 플레이어가 2명 이상 참여 시, 손님을 제외한 점수 합을 서버 전역 달가루 카운터에 누적
 		if (my.rule.rule === 'Wordcollect') {
 			var moonHumanCount = 0, moonSumScore = 0;
@@ -2217,21 +2259,32 @@ function Room(room, channel) {
 			var myHumanRank = userRankMap[o.id];
 			// 서바이벌 모드: 한 번도 단어를 입력하지 않은 플레이어는 0점 처리 (경험치/보상 없음)
 			var noReward = false;
-			if (my.opts && my.opts.survival && !o.game.survivalSubmitted) {
+			if (my.opts && my.opts.survival && (!o.game.survivalSubmitted || (quizSurvivalRw && !(res[i].hp > 0) && !qsDead))) {
 				// applyEquipOptions를 스킵하므로 클라이언트 explainReward()가 참조하는 필드 직접 초기화
 				rw = { score: 0, money: 0, _score: 0, _money: 0, _blog: [] };
 				noReward = true;
+			} else if (quizSurvivalRw && !(res[i].hp > 0)) {
+				// 스피드퀴즈 서바이벌 사망자: 생존자 평균 원 보상 × 내 점수 ÷ (20 × 생존자 평균 점수), 아이템 효과는 그 뒤에
+				var qsMul = res[i].score / (20 * qsDead.avgScore);
+				rw = { score: qsDead.score * qsMul, money: qsDead.money * qsMul, annivBase: qsDead.annivBase * qsMul, together: qsDead.together };
 			} else if (coopRewardMap) {
 				rw = coopRewardMap[o.id] ? coopRewardMap[o.id].rw : { score: 0, money: 0, _score: 0, _money: 0, _blog: [] };
 			} else if (my.crazy) {
 				// 크레이지 믹스: 라운드마다 쌓은 원 경험치·원 핑 합계 (모드별 보정은 라운드마다 이미 넣음)
 				rw = my.crazyReward(o, humanCount);
 			} else {
-				rw = getRewards(my.mode, res[i].score / res[i].dim, o.game.bonus, myHumanRank, humanCount, sumScore, my.opts);
+				// 스피드퀴즈 서바이벌 생존자: 위에서 구한 원 보상 × (남은 체력 ÷ 최대 체력), 아이템 효과는 그 뒤에
+				rw = qsRaw[o.id] || getRewards(my.mode, res[i].score / res[i].dim, o.game.bonus, myHumanRank, humanCount, sumScore, my.opts);
+				if (quizSurvivalRw) {
+					var hpMul = Math.min(1, res[i].hp / (my.opts.surHP || 500));
+					rw.score *= hpMul;
+					rw.money *= hpMul;
+					rw.annivBase *= hpMul;
+				}
 			}
 
 			rw.playTime = now - o.playAt;
-			if (!noReward) o.applyEquipOptions(rw); // 착용 아이템 보너스 적용 (무행동 시 미적용)
+			if (!noReward) o.applyEquipOptions(rw, !o.playActed); // 착용 아이템 보너스 적용 (무행동 시 미적용, 잠수면 분당 효과만 빠짐)
 			applyModeCaps(my, rw);
 			// 1주년 이벤트: 2-1 이 모드 색의 별가루 지급(아이템 효과·혼자 감산 전 경험치 기준), 1 파티 최고 인원 기록.
 			// 손님과, 게임 중에 나간 사람(서바이벌 KO로 seq에 남은 경우)은 받지 않는다.
@@ -2424,7 +2477,8 @@ function Room(room, channel) {
 				var p = DIC[r.id] || (my.players && my.players.find ? my.players.find(function (pl) { return pl && pl.id === r.id; }) : null)
 					|| (my.game.robots ? my.game.robots.find(function (pl) { return pl && pl.id === r.id; }) : null); // 핵 분신은 players에 없음
 				var name = (p && p.profile) ? (p.profile.title || p.profile.name) : r.id;
-				return { name: name, score: r.score, rank: r.rank, robot: r.robot };
+				// exp·ping: 이번 판에 실제로 받은 경험치·핑 (아이템 효과·이벤트 배율 뒤, 결과창과 같은 값). 봇은 표시 안 함
+				return { name: name, score: r.score, rank: r.rank, robot: r.robot, exp: r.reward && r.reward.score, ping: r.reward && r.reward.money };
 			});
 			if (Cluster.isMaster) {
 				DiscordRelay("game-over", { room: my.id, rankings: rankings });
@@ -3616,6 +3670,13 @@ function Room(room, channel) {
 			return;
 		}
 		return my.route("submit", client, text, data);
+	};
+	// 퀴즈류 채팅 정답 가리기 (규칙의 maskChat, answer-mask.js): slave.js가 귓속말·relay 없는 채팅·정답 공개 뒤(late) 채팅에 쓴다.
+	// maskChat이 없는 규칙이거나 게임 중이 아니면 그대로
+	my.maskChat = function (client, text) {
+		var c = my.gaming && my.game && my.rule && Rule[my.rule.rule];
+
+		return (c && c.maskChat) ? c.maskChat.call(my, client, text) : text;
 	};
 	my.handleDraw = function (client, msg) {
 		return my.route("handleDraw", client, msg);

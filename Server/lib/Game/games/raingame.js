@@ -565,6 +565,7 @@ exports.submit = function(client, text, data) {
 
 	client.game.activeWords = client.game.activeWords.filter(function(a) { return a.id !== found.id; });
 	client.game.attackScore = (client.game.attackScore || 0) + found.len * 3;
+	my.markActed(client, found.len); // 단어를 쳐서 공격 (자동 공격은 사람 몫으로 세지 않음)
 	tryPushFromQueue(my, client);
 
 	var targetId = selectTarget(my, client);

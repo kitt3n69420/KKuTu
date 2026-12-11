@@ -236,6 +236,7 @@ exports.submit = function (client, text) {
 		if (!client.game) client.game = { score: 0, bonus: 0, team: 0 };
 		if (typeof client.game.score !== 'number' || isNaN(client.game.score)) client.game.score = 0;
 		client.game.score += score;
+		my.markActed(client, score);
 
 		client.publish('turnEnd', {
 			target: client.id,

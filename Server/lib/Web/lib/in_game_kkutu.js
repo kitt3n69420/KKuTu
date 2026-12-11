@@ -1785,6 +1785,19 @@ $(document).ready(function () {
 		});
 	});
 
+	// 스피드퀴즈 서바이벌은 문제 번호마다 난이도가 정해짐 → 서바이벌 ↔ 쉬움·보통·어려움 상호배타 (서버는 서바이벌이면 난이도 규칙을 무시)
+	window.RULE_CHECKBOXES['survival'].on('change', function () {
+		if ($(this).is(':checked')) ['quizeasy', 'quiznormal', 'quizhard'].forEach(function (opt) {
+			window.RULE_CHECKBOXES[opt].prop('checked', false);
+		});
+	});
+	['quizeasy', 'quiznormal', 'quizhard'].forEach(function (opt) {
+		window.RULE_CHECKBOXES[opt].on('change', function () {
+			// change를 일으켜 체력 칸도 라운드 칸으로 되돌림
+			if ($(this).is(':checked') && window.RULE_CHECKBOXES['survival'].is(':checked')) window.RULE_CHECKBOXES['survival'].prop('checked', false).trigger('change');
+		});
+	});
+
 	// 도돌이 금지 - 첫말잇기/랜덤잇기 상호배타
 	window.RULE_CHECKBOXES['nododoli'].on('change', function () {
 		if ($(this).is(':checked')) {
@@ -3820,15 +3833,16 @@ $(document).ready(function () {
 		if ((isSurvival || isAlwaysSurvival) && supportsSurvival) {
 			// 라운드 수 1로 고정하고 숨김
 			$("#room-round").val(1).prop('disabled', true).hide();
-			// HP 선택 드롭다운 표시 (라운드 위치에)
-			$("#room-sur-hp").show();
+			// HP 선택 드롭다운 표시 (라운드 위치에). 스피드퀴즈 서바이벌은 1000 고정 (보이되 못 바꿈, 서버 room.js set도 1000으로 맞춤)
+			if (rule.rule === "Quiz") $("#room-sur-hp").val(1000).prop('disabled', true).show();
+			else $("#room-sur-hp").prop('disabled', false).show();
 			// 라벨 변경
 			$("#room-round-label").text(L['survivalHP']);
 		} else {
 			// 원상복구
 			$("#room-round").prop('disabled', false).show();
 			// HP 선택 드롭다운 숨김
-			$("#room-sur-hp").hide();
+			$("#room-sur-hp").prop('disabled', false).hide();
 			// 라벨 원상복구 (모바일: 라운드 수, 데스크톱: 라운드 설정)
 			$("#room-round-label").text(mobile ? L['numRound'] : L['roundSetting']);
 		}
@@ -6652,7 +6666,9 @@ $lib.Picture.roundReady = function (data, spec) {
     $data._fastTime = 10000;
     $data._pqDrawer = data.drawer;
     $data._pqTheme = data.theme;
-    $data._pqAnswer = data.answer;
+    // 정답은 그리는 사람에게만 pqAnswer로 먼저 따로 온다. 나머지는 글자 수만큼의 ○ (글자 수 표시용)
+    $data._pqAnswer = ($data.id === data.drawer && $data._pqSecret) ? $data._pqSecret : data.answer;
+    delete $data._pqSecret;
     $data._pqStrokes = [];
     if ($data._pqUndo) pqUndoPool = pqUndoPool.concat($data._pqUndo);
     $data._pqUndo = [];
@@ -8918,6 +8934,33 @@ function fitQuizDisplay() {
 	$el.css('font-size', lo + 'px');
 }
 
+// 복사 방지 (사용자 요청, 2026-12-12): 문제를 긁어 검색하지 못하게
+// ① 문제 글자는 DOM 글자가 아니라 CSS 생성 글자(.quiz-q::before, data-q 속성)로만 그림 → 어느 브라우저에서도,
+//    확장 프로그램이 선택 막기를 풀어도 선택·복사 자체가 안 됨 (user-select: none은 Safari 등에서 둘러싼 선택에 섞여 복사될 수 있음)
+// ② data-q에는 글자 순서를 뒤집고 RLO(오른쪽→왼쪽 강제)로 감싼 글을 넣어 화면에는 바르게 보임 → 개발자 도구로 속성을 봐도 거꾸로 된 글
+// ③ 그 위에 투명한 대체 문구(.quiz-decoy)를 덮어, 긁으면 그 문구가 대신 복사됨
+// (글자 사이에 안 보이는 가짜 글자를 끼우던 방식은 뺌: 문제 글자가 복사되지 않으니 가짜 글자만 복사되어 오히려 문제의 글자 구성이 새어 나감)
+// 국기처럼 여러 글자가 한 모양인 것은 묶음째로 뒤집음 (🇸🇪가 🇪🇸로 바뀌지 않게).
+// 괄호·부등호처럼 RTL에서 거울로 그려지는 글자는 LRO로 따로 감싸 원래 모양 그대로 보이게 함
+var QUIZ_BIDI = (function () {
+	try {
+		return {
+			cluster: new RegExp("\\p{RI}\\p{RI}|\\P{M}[\\p{M}\\p{EMod}\\uFE0F]*(?:\\u200D\\P{M}[\\p{M}\\p{EMod}\\uFE0F]*)*|[^]", "gu"),
+			mirrored: new RegExp("\\p{Bidi_M}", "u")
+		};
+	} catch (e) {
+		// 유니코드 속성 정규식을 모르는 옛 브라우저: 뒤집지 않고 그대로 보임 (①③은 그대로 동작)
+		return null;
+	}
+})();
+
+function reverseQuizText(str) {
+	if (!QUIZ_BIDI) return str;
+	return "\u202E" + (str.match(QUIZ_BIDI.cluster) || []).reverse().map(function (c) {
+		return QUIZ_BIDI.mirrored.test(c) ? "\u202D" + c + "\u202C" : c;
+	}).join("") + "\u202C";
+}
+
 $lib.Quiz.roundReady = function (data) {
 	var tv = L['quiz_' + data.topic] + (data.isFallback ? '(!)' : '');
 	var dv = "(" + L['quiz_' + data.difficulty] + ")";
@@ -8932,7 +8975,8 @@ $lib.Quiz.roundReady = function (data) {
 		.width("100%")
 		.html(tv)
 		.css('text-align', "center");
-	drawRound(data.round);
+	// 스피드퀴즈 서바이벌: 다른 서바이벌처럼 1라운드로만 표시 (data.round는 문제 번호 1~60)
+	drawRound($data.room.opts.survival ? 1 : data.round);
 	playSound('round_start');
 	clearInterval($data._tTime);
 };
@@ -8940,7 +8984,10 @@ $lib.Quiz.roundReady = function (data) {
 $lib.Quiz.turnStart = function (data) {
 	$(".game-user-current").removeClass("game-user-current");
 	$(".game-user-bomb").removeClass("game-user-bomb");
-	if ($data.room.game.seq.indexOf($data.id) >= 0) {
+	// 서바이벌에서 탈락한 사람은 관전처럼 (입력칸 숨김)
+	var me = $data.users[$data.id];
+	var ko = $data.room.opts.survival && me && me.game && me.game.alive === false;
+	if ($data.room.game.seq.indexOf($data.id) >= 0 && !ko) {
 		$stage.game.here.css('opacity', 1).show();
 	} else if (mobile) {
 		$stage.game.here.css('opacity', 0.5).show();
@@ -8948,10 +8995,13 @@ $lib.Quiz.turnStart = function (data) {
 		$stage.game.here.hide();
 	}
 
-	// 문제 표시 (jaqwi와 다른 부분)
-	var qVal = data.question;
-	if ($data.room.opts.drg) qVal = "<label style='color:" + getRandomColor() + "'>" + qVal + "</label>";
-	$stage.game.display.html($data._question = qVal);
+	// 문제 표시 (jaqwi와 다른 부분). 복사 방지 구조는 위 QUIZ_BIDI 설명 참고
+	var $q = $("<label>").addClass("quiz-q").attr("data-q", reverseQuizText(data.question));
+	if ($data.room.opts.drg) $q.css('color', getRandomColor());
+	$stage.game.display.empty().append($("<label>").addClass("quiz-guard").append(
+		$q,
+		$("<label>").addClass("quiz-decoy").text(L['quizCopyDecoy'])
+	));
 	fitQuizDisplay();
 
 	clearInterval($data._tTime);
@@ -8989,7 +9039,8 @@ $lib.Quiz.turnHint = function (data) {
 };
 
 $lib.Quiz.turnEnd = function (id, data) {
-	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
+	// 서바이벌은 점수 칸이 체력이므로 얻은 점수 대신 실제로 오른 체력(heal)을 띄운다
+	var $sc = $("<div>").addClass("deltaScore").html("+" + (typeof data.heal === 'number' ? data.heal : data.score));
 	var $uc = $("#game-user-" + id);
 
 	if (data.giveup) {
@@ -9009,6 +9060,10 @@ $lib.Quiz.turnEnd = function (id, data) {
 		updateScore(id, getScore(id)).addClass("game-user-current");
 		playSound('success');
 	}
+	// 스피드퀴즈 서바이벌: 정답 공개 때 못 맞힌 사람의 체력이 깎임 (0이면 KO). 맞힌 사람은 위에서 totalScore(= 체력)로 맞춤
+	if (data.hits) data.hits.forEach(function (h) {
+		handleSurvivalDamage({ survival: true, survivalDamage: { targetId: h.id, newHP: h.hp, damage: h.damage, ko: h.ko } });
+	});
 };
 
 /**
@@ -12524,11 +12579,15 @@ function annivRender(keepScroll) {
 
 	// 탭 순서: 이벤트 1 파티 → 이벤트 2 별빛(별가루·소원)
 	[["party", "annivTabParty"], ["star", "annivTabStar"], ["wish", "annivTabWish"]].forEach(function (t) {
-		$tabs.append($("<div>").addClass("anniv-tab" + (st.tab === t[0] ? " anniv-tab-on" : "")).text(L[t[1]]).on('click', function () {
+		var $tab = $("<div>").addClass("anniv-tab" + (st.tab === t[0] ? " anniv-tab-on" : "")).text(L[t[1]]).on('click', function () {
 			if (st.tab === t[0]) return;
 			st.tab = t[0];
 			annivRender(false);
-		}));
+		});
+
+		// 마감 세일 중에는 별가루 탭에 SALE 딱지
+		if (t[0] === 'star' && st.res.saleFrom) $tab.append($("<label>").addClass("anniv-sale-chip").text("SALE"));
+		$tabs.append($tab);
 	});
 	$panel.empty().append($tabs, $body);
 	if (st.tab === 'star') annivDrawStar($body, st.res);
@@ -12583,6 +12642,18 @@ function annivStarProgress(n, tiers) {
 		prev = tiers[i];
 	}
 	return 1;
+}
+// 마감 세일 할인율(%): 원래 기준 was에서 지금 기준 now로 내려간 비율
+function annivSaleOff(was, now) {
+	return Math.round(100 - now * 100 / was);
+}
+// 전단지 톱니 별 딱지: 위 작은 글(없으면 생략) / 큰 할인율 / 아래 작은 "할인"
+function annivSaleBurst(cls, top, off) {
+	var $in = $("<div>").addClass("anniv-burst-in");
+
+	if (top) $in.append($("<div>").addClass("anniv-burst-small").text(top));
+	$in.append($("<div>").addClass("anniv-burst-big").text(off + "%"), $("<div>").addClass("anniv-burst-small").text(L['annivSaleOff']));
+	return $("<div>").addClass("anniv-burst " + cls).append($in);
 }
 // 보상 칸 그림: 모레미 아이템은 모레미에 입혀서, 나머지(이름 등)는 상점 그림
 function annivItemIcon(itemId) {
@@ -12966,6 +13037,17 @@ function annivDrawStar($body, res) {
 		text.appendChild(t2);
 		svg.appendChild(text);
 	});
+	// 마감 세일: 맨 위에 마트 전단지 같은 띠 (제목 / 마지막 날 / 톱니 별 딱지에 원래 기준 대비 가장 많이 내려간 비율)
+	if (res.saleFrom) {
+		var last = new Date(res.end - 1 + 9 * 3600000); // 마지막 날 (KST, end는 다음 날 0시)
+		$body.append($("<div>").addClass("anniv-sale-flyer").append(
+			$("<div>").addClass("anniv-sale-flyer-text").append(
+				$("<div>").addClass("anniv-sale-flyer-title").text(L['annivSaleTitle']),
+				$("<div>").addClass("anniv-sale-flyer-sub").text(L['annivSaleText'].replace("{V1}", (last.getUTCMonth() + 1) + "." + last.getUTCDate()))
+			),
+			annivSaleBurst("anniv-sale-flyer-burst", L['annivSaleMax'], Math.max.apply(null, res.tiers.map(function (need, i) { return annivSaleOff(res.saleFrom[i], need); })))
+		));
+	}
 	$body.append($("<div>").addClass("anniv-sky anniv-star-sky").append(svg));
 	// 팔이 가운데에서부터 커지는 모습 (SVG 안 CSS transform-origin은 브라우저마다 달라서 꼭짓점을 직접 늘린다)
 	var t0 = null;
@@ -12982,7 +13064,24 @@ function annivDrawStar($body, res) {
 
 	$body.append($("<div>").addClass("anniv-help").text(L['annivStarHelp']));
 	res.tiers.forEach(function (need, i) {
-		$grid.append(annivRewardCell(res.rewards[i], i + 1, L['annivNeedEach'].replace("{V1}", commify(need)), min >= need, res.claimed.indexOf(i + 1) !== -1, 'star'));
+		var $cell = annivRewardCell(res.rewards[i], i + 1, L['annivNeedEach'].replace("{V1}", commify(need)), min >= need, res.claimed.indexOf(i + 1) !== -1, 'star');
+		var was = res.saleFrom && res.saleFrom[i];
+
+		// 마감 세일: 전단지 가격표처럼 원래 기준은 작게 취소선, 낮아진 기준은 숫자만 크게. 왼쪽 위에 톱니 별 할인율 딱지
+		if (was > need) {
+			var each = L['annivNeedEach'].split("{V1}");
+
+			$cell.addClass("anniv-cell-sale").append(annivSaleBurst("anniv-sale-off", null, annivSaleOff(was, need)));
+			$cell.find(".anniv-cell-need").empty().append(
+				$("<s>").addClass("anniv-cell-need-was").text(L['annivNeedEach'].replace("{V1}", commify(was))),
+				$("<div>").addClass("anniv-cell-need-now").append(
+					document.createTextNode(each[0]),
+					$("<label>").addClass("anniv-cell-need-num").text(commify(need)),
+					document.createTextNode(each[1] || "")
+				)
+			);
+		}
+		$grid.append($cell);
 	});
 	$body.append($grid, $conv, $legend);
 	annivDrawConvert($conv, res);
@@ -15489,6 +15588,10 @@ function onMessage(data) {
 		case 'raingameWord':
 			if ($lib.Raingame && $lib.Raingame.onWord) $lib.Raingame.onWord(data);
 			break;
+		case 'pqAnswer':
+			// 그림퀴즈: 그리는 사람에게만 오는 정답. 바로 뒤에 오는 roundReady가 쓴다 (방 전체 roundReady에는 글자 수만큼의 ○만 옴)
+			$data._pqSecret = data.answer;
+			break;
 		case 'typingMean':
 			// 타자 대결: 내가 맞힌 단어를 뜻과 함께 단어 기록에 넣음 (서버가 사전을 찾은 뒤 나에게만 보냄, 없는 단어는 뜻 없이)
 			if ($data.room) pushHistory(data.value, data.mean || "", data.theme, data.wc);
@@ -16404,6 +16507,7 @@ function processRoom(data) {
 				$data.users[i].game.ready = data.room.readies[i].r;
 				$data.users[i].game.form = data.room.readies[i].f;
 				$data.users[i].game.team = data.room.readies[i].t;
+				$data.users[i].game.practice = data.room.readies[i].p;
 			}
 		} else {
 			$data.setRoom(data.room.id, null);
@@ -18099,6 +18203,9 @@ function roundEnd(result, data) {
 			? (commify(data.chains[r.id] || 0) + " " + chainLabel)
 			: data.scores
 				? (L['avg'] + " " + commify(data.scores[r.id]) + L['kpm'])
+				: (isSurvival && typeof r.hp === 'number')
+					// 스피드퀴즈 서바이벌: 생존이면 남은 체력만, 탈락이면 "사망"만 (사용자 지시)
+					? (isKO ? L['survivalDead'] : commify(r.hp) + " HP")
 				: isSurvival
 					? ((isKO ? L['survivalDead'] : L['survivalAlive']) + " (" + L['survivalAttack'] + ": " + commify(r.attack || 0) + ")")
 					: (commify(r.score || 0) + L['PTS']);

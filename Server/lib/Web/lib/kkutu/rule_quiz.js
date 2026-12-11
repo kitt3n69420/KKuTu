@@ -36,6 +36,33 @@ function fitQuizDisplay() {
 	$el.css('font-size', lo + 'px');
 }
 
+// 복사 방지 (사용자 요청, 2026-12-12): 문제를 긁어 검색하지 못하게
+// ① 문제 글자는 DOM 글자가 아니라 CSS 생성 글자(.quiz-q::before, data-q 속성)로만 그림 → 어느 브라우저에서도,
+//    확장 프로그램이 선택 막기를 풀어도 선택·복사 자체가 안 됨 (user-select: none은 Safari 등에서 둘러싼 선택에 섞여 복사될 수 있음)
+// ② data-q에는 글자 순서를 뒤집고 RLO(오른쪽→왼쪽 강제)로 감싼 글을 넣어 화면에는 바르게 보임 → 개발자 도구로 속성을 봐도 거꾸로 된 글
+// ③ 그 위에 투명한 대체 문구(.quiz-decoy)를 덮어, 긁으면 그 문구가 대신 복사됨
+// (글자 사이에 안 보이는 가짜 글자를 끼우던 방식은 뺌: 문제 글자가 복사되지 않으니 가짜 글자만 복사되어 오히려 문제의 글자 구성이 새어 나감)
+// 국기처럼 여러 글자가 한 모양인 것은 묶음째로 뒤집음 (🇸🇪가 🇪🇸로 바뀌지 않게).
+// 괄호·부등호처럼 RTL에서 거울로 그려지는 글자는 LRO로 따로 감싸 원래 모양 그대로 보이게 함
+var QUIZ_BIDI = (function () {
+	try {
+		return {
+			cluster: new RegExp("\\p{RI}\\p{RI}|\\P{M}[\\p{M}\\p{EMod}\\uFE0F]*(?:\\u200D\\P{M}[\\p{M}\\p{EMod}\\uFE0F]*)*|[^]", "gu"),
+			mirrored: new RegExp("\\p{Bidi_M}", "u")
+		};
+	} catch (e) {
+		// 유니코드 속성 정규식을 모르는 옛 브라우저: 뒤집지 않고 그대로 보임 (①③은 그대로 동작)
+		return null;
+	}
+})();
+
+function reverseQuizText(str) {
+	if (!QUIZ_BIDI) return str;
+	return "\u202E" + (str.match(QUIZ_BIDI.cluster) || []).reverse().map(function (c) {
+		return QUIZ_BIDI.mirrored.test(c) ? "\u202D" + c + "\u202C" : c;
+	}).join("") + "\u202C";
+}
+
 $lib.Quiz.roundReady = function (data) {
 	var tv = L['quiz_' + data.topic] + (data.isFallback ? '(!)' : '');
 	var dv = "(" + L['quiz_' + data.difficulty] + ")";
@@ -50,7 +77,8 @@ $lib.Quiz.roundReady = function (data) {
 		.width("100%")
 		.html(tv)
 		.css('text-align', "center");
-	drawRound(data.round);
+	// 스피드퀴즈 서바이벌: 다른 서바이벌처럼 1라운드로만 표시 (data.round는 문제 번호 1~60)
+	drawRound($data.room.opts.survival ? 1 : data.round);
 	playSound('round_start');
 	clearInterval($data._tTime);
 };
@@ -58,7 +86,10 @@ $lib.Quiz.roundReady = function (data) {
 $lib.Quiz.turnStart = function (data) {
 	$(".game-user-current").removeClass("game-user-current");
 	$(".game-user-bomb").removeClass("game-user-bomb");
-	if ($data.room.game.seq.indexOf($data.id) >= 0) {
+	// 서바이벌에서 탈락한 사람은 관전처럼 (입력칸 숨김)
+	var me = $data.users[$data.id];
+	var ko = $data.room.opts.survival && me && me.game && me.game.alive === false;
+	if ($data.room.game.seq.indexOf($data.id) >= 0 && !ko) {
 		$stage.game.here.css('opacity', 1).show();
 	} else if (mobile) {
 		$stage.game.here.css('opacity', 0.5).show();
@@ -66,10 +97,13 @@ $lib.Quiz.turnStart = function (data) {
 		$stage.game.here.hide();
 	}
 
-	// 문제 표시 (jaqwi와 다른 부분)
-	var qVal = data.question;
-	if ($data.room.opts.drg) qVal = "<label style='color:" + getRandomColor() + "'>" + qVal + "</label>";
-	$stage.game.display.html($data._question = qVal);
+	// 문제 표시 (jaqwi와 다른 부분). 복사 방지 구조는 위 QUIZ_BIDI 설명 참고
+	var $q = $("<label>").addClass("quiz-q").attr("data-q", reverseQuizText(data.question));
+	if ($data.room.opts.drg) $q.css('color', getRandomColor());
+	$stage.game.display.empty().append($("<label>").addClass("quiz-guard").append(
+		$q,
+		$("<label>").addClass("quiz-decoy").text(L['quizCopyDecoy'])
+	));
 	fitQuizDisplay();
 
 	clearInterval($data._tTime);
@@ -107,7 +141,8 @@ $lib.Quiz.turnHint = function (data) {
 };
 
 $lib.Quiz.turnEnd = function (id, data) {
-	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
+	// 서바이벌은 점수 칸이 체력이므로 얻은 점수 대신 실제로 오른 체력(heal)을 띄운다
+	var $sc = $("<div>").addClass("deltaScore").html("+" + (typeof data.heal === 'number' ? data.heal : data.score));
 	var $uc = $("#game-user-" + id);
 
 	if (data.giveup) {
@@ -127,4 +162,8 @@ $lib.Quiz.turnEnd = function (id, data) {
 		updateScore(id, getScore(id)).addClass("game-user-current");
 		playSound('success');
 	}
+	// 스피드퀴즈 서바이벌: 정답 공개 때 못 맞힌 사람의 체력이 깎임 (0이면 KO). 맞힌 사람은 위에서 totalScore(= 체력)로 맞춤
+	if (data.hits) data.hits.forEach(function (h) {
+		handleSurvivalDamage({ survival: true, survivalDamage: { targetId: h.id, newHP: h.hp, damage: h.damage, ko: h.ko } });
+	});
 };

@@ -158,7 +158,8 @@ function formatDiscordFallback(type, data) {
     case "notify-game-over": {
       var lines = (data.rankings || []).map(function (r) {
         var score = (typeof r.score === "number") ? r.score : 0;
-        return `${r.rank + 1}위 ${r.name}${r.robot ? "(봇)" : ""}: ${score}점`;
+        var gain = (!r.robot && typeof r.exp === "number") ? ` (경험치 +${r.exp}, 핑 +${r.ping || 0})` : ""; // 사람만: 이번 판에 받은 경험치·핑
+        return `${r.rank + 1}위 ${r.name}${r.robot ? "(봇)" : ""}: ${score}점${gain}`;
       });
       return `[게임종료] ${data.roomId}번 방 ${lines.join(", ")}`;
     }

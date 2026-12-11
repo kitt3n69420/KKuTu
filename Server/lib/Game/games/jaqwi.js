@@ -18,6 +18,7 @@
 
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var AnswerMask = require('./answer-mask');
 var DB;
 var DIC;
 
@@ -220,10 +221,11 @@ exports.submit = function (client, text) {
 			client.game.score = 0;
 		}
 		client.game.score += score;
+		my.markActed(client, score);
+		// 맞힌 글(value)은 보내지 않는다: 방 전체에 가므로 개발자 도구로 정답이 보였음
 		client.publish('turnEnd', {
 			target: client.id,
 			ok: true,
-			value: text,
 			score: score,
 			bonus: 0,
 			totalScore: client.game.score
@@ -239,14 +241,7 @@ exports.submit = function (client, text) {
 			giveup: true
 		}, true);
 	} else {
-
-		// Start of Masking Logic
-		if (my.game.winner.indexOf(client.id) !== -1) {
-			client.chat(maskText(text, my.game.answer ? my.game.answer._id : ""));
-		} else {
-			client.chat(text);
-		}
-		// End of Masking Logic
+		client.chat(exports.maskChat.call(my, client, text));
 	}
 	if (play) if (my.game.primary + my.game.giveup.length >= my.game.seq.length) {
 		clearTimeout(my.game.hintTimer);
@@ -254,6 +249,14 @@ exports.submit = function (client, text) {
 		clearTimeout(my.game.qTimer);
 		my.turnEnd();
 	}
+};
+// 채팅 정답 가리기 (answer-mask.js): 정답이 공개되기 전에만. 맞힌 사람은 정답을 아는 사람으로 본다.
+// submit 말고도 slave.js가 relay 없는 채팅·귓속말·정답 공개 뒤 채팅에 room.maskChat으로 부른다
+exports.maskChat = function (client, text) {
+	var my = this;
+
+	if (my.game.late || !my.game.answer || !my.game.winner) return text;
+	return AnswerMask.chat(my.game, client.id, text, [my.game.answer._id], my.game.winner.indexOf(client.id) !== -1);
 };
 exports.getScore = function (text, delay) {
 	var my = this;

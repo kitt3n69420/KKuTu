@@ -639,9 +639,9 @@ exports.RULE = {
 	'KQZ': {
 		lang: "ko",
 		rule: "Quiz",
-		opts: ["qij", "qz1", "qz2", "qz3", "drg", "ljn"],
+		opts: ["qij", "qz1", "qz2", "qz3", "sur", "drg", "ljn"],
 		time: 0.1,
-		ai: true,
+		ai: false, // 스피드퀴즈는 봇 금지 (사용자 결정 2026-12-10)
 		big: false,
 		ewq: false,
 		survival: false
@@ -649,9 +649,9 @@ exports.RULE = {
 	'EQZ': {
 		lang: "en",
 		rule: "Quiz",
-		opts: ["qij", "qz1", "qz2", "qz3", "drg", "ljn"],
+		opts: ["qij", "qz1", "qz2", "qz3", "sur", "drg", "ljn"],
 		time: 0.1,
-		ai: true,
+		ai: false, // 스피드퀴즈는 봇 금지 (사용자 결정 2026-12-10)
 		big: false,
 		ewq: false,
 		survival: false
@@ -1231,28 +1231,41 @@ exports.KO_THEME = [
 	"140", "190", "150", "160",
 	"170", "220", "230", "240", "270",
 	"310", "320", "350", "360", "420",
-	"430", "440", "450", "490", "530", "1001"
+	"430", "440", "450", "490", "530", 
+	"1001"
 ];
 exports.EN_THEME = [
 	"e05", "e08", "e12", "e13", "e15",
 	"e18", "e20", "e43"
 ];
 exports.JA_THEME = [
-	"j01", "j02", "j03", "j04", "j05", "j06", "j07", "j08", "j09", "j10",
-	"j11", "j12", "j13", "j14", "j15", "j16", "j17", "j18", "j19", "j20",
+	"j01", "j02", "j03", "j04", "j05",
+	"j06", "j07", "j08", "j09", "j10",
+	"j11", "j12", "j13", "j14", "j15",
+	"j16", "j17", "j18", "j19", "j20",
 	"j21", "j22", "j23", "j24"
 ];
 exports.JA_INJEONG = [
-	"PLC", "EKI", "ORG", "CMP", "WRK", "PRD", "SRV", "CHR", "EVT", "FIC"
+	"PLC", "EKI", "ORG", "CMP", "WRK",
+	"PRD", "SRV", "CHR", "EVT", "FIC"
 ];
 exports.IJP_EXCEPT = [
-	"TPW", "40", "MMM", "MKK", "1001", "HRH", "MNG", "LVL", "KGR", "KRR", "DOT"
+	"TPW", "40", "MMM", "MKK", "1001",
+	"HRH", "MNG", "LVL", "KGR", "KRR",
+	"DOT"
 ];
 exports.QUIZ_TOPIC = [
-	"MATH", "CAPI", "CHEM", "UNIT", "NUMG", "ASTR", "ARTS", "ANML", "GAME", "LITR", "DAJK", "CHTR", "FDCK", "SBTR" /*, "CNTR" */
+	"MATH", "MTH2", "CAPI", "CHEM", "UNIT",
+	"NUMG", "ASTR", "ARTS", "ANML", "GAME",
+	"LITR", "DAJK", "CHTR", "FDCK", "SBTR",
+	"PLNT", "PHYS", "MUSC", "COMP", "ECON",
+	"SPRT" /*, "CNTR" */
 ];
 exports.QUIZ_TOPIC_EN = [
-	"CAPI", "CHEM", "UNIT", "ASTR", "ARTS", "ANML", "GAME", "LITR", "CHTR", "FDCK", "SBTR" /*, "CNTR" */
+	"CAPI", "CHEM", "UNIT", "ASTR", "ARTS",
+	"ANML", "GAME", "LITR", "CHTR", "FDCK",
+	"SBTR", "PLNT", "PHYS", "MUSC", "COMP",
+	"ECON", "SPRT" /*, "CNTR" */
 ];
 exports.KO_IJP = exports.KO_THEME.concat(exports.KO_INJEONG).filter(function (item) { return !exports.IJP_EXCEPT.includes(item); });
 exports.EN_IJP = exports.EN_INJEONG.concat(exports.EN_THEME).filter(function (item) { return !exports.IJP_EXCEPT.includes(item); });
@@ -1552,7 +1565,9 @@ exports.ANNIV = {
 		P: ["XBB", "KJM", "EFR", "CNC", "KRT", "XRG", "KWR", "EWR", "KPF", "EPF", "KLG", "CSD", "XIG", "XDB", "XIM"]
 	},
 	MODE_COLOR: {}, // 모드 코드 → 색 (아래에서 MODES로 채움)
-	TIERS: [5, 10, 25, 50, 75, 100], // 다섯 별가루가 모두 이 개수 이상이면 그 단계 보상
+	TIERS: [3, 5, 10, 15, 20, 30], // 다섯 별가루가 모두 이 개수 이상이면 그 단계 보상 (2026-12-11 마감 세일로 낮춤)
+	// 마감 세일 전 단계 기준: 이벤트 창이 취소선·할인율로 보여 준다. 세일 표시를 없애려면 null
+	SALE_FROM: [5, 10, 25, 50, 75, 100],
 	REWARDS: ["star_wand", "star_hat", "star_sunglasses", "galaxy_cloth", "shooting_stars", "rainbow_nick"],
 	PARTY_TIERS: [3, 4, 5, 6, 8, 10], // 게임이 끝날 때 함께한 인원(봇 제외, 손님 포함)의 개인 최고 기록
 	PARTY_REWARDS: ["party_horn", "conical_hat", "b2_1staniv", "shine_nick", "kkt_garland", "cake_cloth"],

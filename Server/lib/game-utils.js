@@ -67,6 +67,130 @@ exports.generateCalcProblem = function (chainLength) {
 	return { question: question, answer: answer, op: op, a: a, b: b };
 };
 
+// ========== 방정식·부등식 퀴즈 (스피드퀴즈 MTH2, 한국어 전용) ==========
+// 단계(1~5)마다 유형 하나를 골라 실시간으로 만든다. 답은 언제나 정수 하나이고, 음수 답은 3단계부터 나온다.
+// 4·5단계는 퀴즈 서바이벌만 쓰는 숨긴 난이도. 조사는 숫자 받침에 따라 바뀌지 않는 "의", "일 때"만 쓴다.
+
+function _ri(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+function _nz(lo, hi) { var v; do { v = _ri(lo, hi); } while (v === 0); return v; }
+// 첫 항: 3x, -x, x
+function _lead(c, v) { return c === 1 ? v : (c === -1 ? '-' + v : c + v); }
+// 다음 항: " + 3x", " - x", " - 5", 0이면 빈 글자
+function _more(c, v) {
+	if (c === 0) return '';
+	var abs = Math.abs(c);
+	return (c < 0 ? ' - ' : ' + ') + (v && abs === 1 ? '' : abs) + (v || '');
+}
+// ax + b
+function _lin(a, b) { return _lead(a, 'x') + _more(b, ''); }
+// k(x - r1)(x - r2)를 펼친 식
+function _quad(k, r1, r2) { return _lead(k, 'x²') + _more(-k * (r1 + r2), 'x') + _more(k * r1 * r2, ''); }
+// 정수 해 범위 p..q가 되게 경계값을 고른다 (strict면 <, 아니면 ≤)
+function _lowBound(a, b, p, strict) { return a * (p - 1) + b + (strict ? _ri(0, a - 1) : _ri(1, a)); }
+function _highBound(a, b, q, strict) { return a * q + b + (strict ? _ri(1, a) : _ri(0, a - 1)); }
+
+var _EQ_LEVELS = [
+	null,
+	// 1단계: 한 번에 푸는 일차방정식 (답은 자연수)
+	function () {
+		var x = _ri(1, 20), a, q;
+		switch (_ri(0, 3)) {
+			case 0: a = _ri(1, 30); return ['x + ' + a + ' = ' + (x + a), x];
+			case 1: x = _ri(8, 40); a = _ri(1, x - 1); return ['x - ' + a + ' = ' + (x - a), x];
+			case 2: a = _ri(2, 9); x = _ri(2, 12); return [a + 'x = ' + (a * x), x];
+			default: a = _ri(2, 9); q = _ri(2, 12); return ['x ÷ ' + a + ' = ' + q, a * q];
+		}
+	},
+	// 2단계: 두 번에 푸는 일차방정식, 일차부등식의 가장 큰 자연수 해 (답은 자연수)
+	function () {
+		var a = _ri(2, 9), x = _ri(1, 15), b, strict;
+		switch (_ri(0, 2)) {
+			case 0:
+				b = _nz(-20, 20);
+				return [_lin(a, b) + ' = ' + (a * x + b), x];
+			case 1:
+				b = _nz(-9, 9);
+				if (x + b === 0) b = -b;
+				return [a + '(' + _lin(1, b) + ') = ' + (a * (x + b)), x];
+			default:
+				b = _nz(-15, 15);
+				strict = Math.random() < 0.5;
+				return ['부등식 ' + _lin(a, b) + (strict ? ' < ' : ' ≤ ') + _highBound(a, b, x, strict) + '의 해 중 가장 큰 자연수는?', x];
+		}
+	},
+	// 3단계: 양변에 x가 있는 방정식, 연립방정식, 연립부등식의 정수 해 개수 (음수 답 가능)
+	function () {
+		var a, b, c, d, x, y, a2, b2, p, q, s1, s2;
+		switch (_ri(0, 2)) {
+			case 0:
+				a = _ri(2, 9);
+				do { c = _ri(1, 9); } while (c === a);
+				x = _nz(-10, 15); b = _nz(-20, 20);
+				return [_lin(a, b) + ' = ' + _lin(c, (a - c) * x + b), x];
+			case 1:
+				x = _nz(-9, 12); y = _nz(-9, 12);
+				do { a = _ri(1, 4); b = _nz(-4, 4); a2 = _ri(1, 4); b2 = _nz(-4, 4); } while (a * b2 - a2 * b === 0);
+				c = Math.random() < 0.5;
+				return [_lead(a, 'x') + _more(b, 'y') + ' = ' + (a * x + b * y) + ', ' + _lead(a2, 'x') + _more(b2, 'y') + ' = ' + (a2 * x + b2 * y), c ? x : y, c ? 'x' : 'y'];
+			default:
+				a = _ri(1, 5); b = _nz(-9, 9); p = _ri(-8, 5); q = p + _ri(0, 9);
+				s1 = Math.random() < 0.5; s2 = Math.random() < 0.5;
+				return ['부등식 ' + _lowBound(a, b, p, s1) + (s1 ? ' < ' : ' ≤ ') + _lin(a, b) + (s2 ? ' < ' : ' ≤ ') + _highBound(a, b, q, s2) + '의 정수 해의 개수는?', q - p + 1];
+		}
+	},
+	// 4단계: 이차방정식의 근, 절댓값 부등식의 정수 해 개수, 지수방정식
+	function () {
+		var r1, r2, k, a, b, n, strict, cnt, i, base, maxK, e, x;
+		switch (_ri(0, 2)) {
+			case 0:
+				do { r1 = _ri(-9, 12); r2 = _ri(-9, 12); } while (r1 === r2);
+				k = Math.random() < 0.7 ? 1 : _ri(2, 3);
+				a = Math.random() < 0.5;
+				return [_quad(k, r1, r2) + ' = 0의 두 근 중 ' + (a ? '큰' : '작은') + ' 근은?', a ? Math.max(r1, r2) : Math.min(r1, r2)];
+			case 1:
+				a = _ri(1, 4); b = _nz(-9, 9); n = _ri(1, 15); strict = Math.random() < 0.5; cnt = 0;
+				for (i = -100; i <= 100; i++) if (strict ? Math.abs(a * i + b) < n : Math.abs(a * i + b) <= n) cnt++;
+				if (cnt === 0) return _EQ_LEVELS[4]();
+				return ['부등식 |' + _lin(a, b) + '|' + (strict ? ' < ' : ' ≤ ') + n + '의 정수 해의 개수는?', cnt];
+			default:
+				base = [2, 3, 5][_ri(0, 2)]; maxK = { 2: 10, 3: 6, 5: 4 }[base];
+				do { k = _ri(2, maxK); a = _ri(1, 3); b = _nz(-5, 5); } while ((k - b) % a !== 0);
+				x = (k - b) / a;
+				return [base + '의 (' + _lin(a, b) + ')제곱이 ' + Math.pow(base, k), x];
+		}
+	},
+	// 5단계: 이차부등식의 정수 해 개수, 로그, 나머지 정리, 근과 계수의 관계
+	function () {
+		var r1, r2, k, strict, base, maxK, b, c, d, r, sub;
+		switch (_ri(0, 3)) {
+			case 0:
+				strict = Math.random() < 0.5;
+				do { r1 = _ri(-9, 12); r2 = _ri(-9, 12); } while (r2 - r1 < (strict ? 2 : 1));
+				k = Math.random() < 0.7 ? 1 : 2;
+				return ['부등식 ' + _quad(k, r1, r2) + (strict ? ' < ' : ' ≤ ') + '0의 정수 해의 개수는?', r2 - r1 + (strict ? -1 : 1)];
+			case 1:
+				base = [2, 3, 5][_ri(0, 2)]; maxK = { 2: 9, 3: 6, 5: 4 }[base]; sub = { 2: '₂', 3: '₃', 5: '₅' }[base];
+				k = _ri(2, maxK); b = _nz(-9, 9);
+				if (Math.pow(base, k) - b === 0) b = -b;
+				return ['log' + sub + '(' + _lin(1, b) + ') = ' + k, Math.pow(base, k) - b];
+			case 2:
+				b = _ri(-6, 6); c = _ri(-6, 6); d = _nz(-6, 6); r = _nz(-3, 3);
+				return ['(' + _lead(1, 'x³') + _more(b, 'x²') + _more(c, 'x') + _more(d, '') + ') ÷ (' + _lin(1, -r) + ')의 나머지는?', r * r * r + b * r * r + c * r + d];
+			default:
+				do { b = _nz(-9, 9); c = _nz(-9, 9); } while (b * b - 4 * c <= 0);
+				return [_lead(1, 'x²') + _more(b, 'x') + _more(c, '') + ' = 0의 두 근 α, β에 대해 α² + β²는?', b * b - 2 * c];
+		}
+	}
+];
+
+exports.generateEquationProblem = function (level) {
+	var made = _EQ_LEVELS[Math.min(5, Math.max(1, level || 1))]();
+	var question = made[0];
+	// 물음 꼴이 따로 없으면 "…일 때 x의 값은?"을 붙인다
+	if (question.slice(-1) !== '?') question += '일 때 ' + (made[2] || 'x') + '의 값은?';
+	return { question: question, answer: made[1] };
+};
+
 exports.generateWrongAnswer = function (correct) {
 	var digits = String(correct).split('');
 	if (digits.length === 0) return "0";
@@ -362,6 +486,7 @@ exports.applySurvivalDamage = function (my, DIC, damage, currentTurn) {
 		var attacker = (typeof attackerEntry === 'string') ? DIC[attackerEntry] : attackerEntry;
 		if (attacker && attacker.game) {
 			attacker.game.survivalDamageDealt = (attacker.game.survivalDamageDealt || 0) + actualDamage;
+			my.markActed(attacker, actualDamage); // 공격했으니 잠수 아님
 		}
 
 		return {

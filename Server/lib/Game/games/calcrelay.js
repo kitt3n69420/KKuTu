@@ -412,6 +412,7 @@ exports.submit = function (client, text, data) {
 		if (my.rule.coop) {
 			client.game.coopTurns = (client.game.coopTurns || 0) + 1;
 			client.game.score += score;
+			my.markActed(client, score);
 
 			client.publish('turnEnd', {
 				ok: true,
@@ -442,6 +443,7 @@ exports.submit = function (client, text, data) {
 		// ========== 코옵 모드 끝 ==========
 
 		client.game.score += score;
+		my.markActed(client, score);
 
 		client.publish('turnEnd', {
 			ok: true,

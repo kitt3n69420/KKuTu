@@ -251,6 +251,7 @@ exports.turnEnd = function () {
 			scores[o.id] = Math.round(totalPool * (cellCounts[o.id] || 0) / BOARD_SIZE);
 		}
 		o.game.score += scores[o.id];
+		my.markActed(o, cellCounts[o.id]); // 팀 몫이 아니라 내가 차지한 칸으로 판정
 	});
 
 	my.byMaster('turnEnd', { ok: false, scores: scores }, true);
