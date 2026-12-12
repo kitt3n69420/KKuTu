@@ -113,25 +113,46 @@ function endSurvival(my, delay) {
 	my.game._rrt = setTimeout(my.roundEnd, delay);
 }
 
-// 정답 공개 때: 살아 있는데 못 맞힌 사람(포기 포함)의 체력을 깎는다. 돌려주는 값 = [{ id, hp, damage, ko }]
+// 한 사람의 체력을 이번 피해만큼 깎는다 (0이면 KO). 돌려주는 값 = { id, hp, damage, ko }
+function hitOne(my, p) {
+	var ko;
+
+	p.game.score = Math.max(0, p.game.score - my.game.damage);
+	ko = p.game.score <= 0;
+	if (ko) {
+		p.game.alive = false;
+		Const.recordSurvivalKO(my, p);
+	}
+	return { id: p.id, hp: p.game.score, damage: my.game.damage, ko: ko };
+}
+
+// 정답 공개 때: 살아 있는데 못 맞힌 사람의 체력을 깎는다. 포기한 사람은 포기한 순간에 이미 깎였다 (submit). 돌려주는 값 = [hitOne 결과]
 function hitMissed(my) {
 	var hits = [];
 
 	(my.game.seq || []).forEach(function (s) {
 		var p = DIC[s] || s;
-		var ko;
 
 		if (!p || !p.game || !p.game.alive) return;
 		if (my.game.winner.indexOf(p.id) !== -1) return;
-		p.game.score = Math.max(0, p.game.score - my.game.damage);
-		ko = p.game.score <= 0;
-		if (ko) {
-			p.game.alive = false;
-			Const.recordSurvivalKO(my, p);
-		}
-		hits.push({ id: p.id, hp: p.game.score, damage: my.game.damage, ko: ko });
+		if (my.game.giveup.indexOf(p.id) !== -1) return;
+		hits.push(hitOne(my, p));
 	});
 	return hits;
+}
+
+// 아직 답하지 않은(맞히지도 포기하지도 않은) 생존자 수. 0이면 바로 정답 공개
+function survivalPending(my) {
+	var n = 0;
+
+	(my.game.seq || []).forEach(function (s) {
+		var p = DIC[s] || s;
+
+		if (!p || !p.game || !p.game.alive) return;
+		if (my.game.winner.indexOf(p.id) !== -1 || my.game.giveup.indexOf(p.id) !== -1) return;
+		n++;
+	});
+	return n;
 }
 
 exports.init = function (_DB, _DIC) {
@@ -273,8 +294,9 @@ exports.turnEnd = function () {
 
 	if (my.game.question) {
 		my.game.late = true;
-		// 서바이벌: 못 맞힌 생존자의 체력을 깎고 그 결과를 정답 공개와 함께 보낸다
-		var hits = my.opts.survival ? hitMissed(my) : null;
+		// 서바이벌: 못 맞힌 생존자의 체력을 깎고 그 결과를 정답 공개와 함께 보낸다.
+		// 포기로 이미 게임이 끝났으면(생존자 1명 이하) 남은 사람은 깎지 않는다
+		var hits = my.opts.survival ? (survivalOver(my) ? [] : hitMissed(my)) : null;
 		my.byMaster('turnEnd', hits ? {
 			answer: my.game.answer || "",
 			hits: hits
@@ -386,14 +408,20 @@ exports.submit = function (client, text) {
 		}
 	} else if (play && !gu && (text == "gg" || text == "ㅈㅈ")) {
 		my.game.giveup.push(client.id);
-		client.publish('turnEnd', {
+		// 서바이벌: 포기한 순간 체력을 깎는다 (정답 공개 때는 다시 깎지 않음)
+		client.publish('turnEnd', my.opts.survival ? {
+			target: client.id,
+			giveup: true,
+			hits: [hitOne(my, client)]
+		} : {
 			target: client.id,
 			giveup: true
 		}, true);
 	} else {
 		client.chat(exports.maskChat.call(my, client, text));
 	}
-	if (play) if (my.game.primary + my.game.giveup.length >= (my.opts.survival ? Const.checkSurvivalStatus(my, DIC).aliveCount : my.game.seq.length)) {
+	// 모두 맞히거나 포기하면 바로 정답 공개. 서바이벌은 남은 생존자만 세고, 포기로 생존자가 1명 이하가 되면 그 자리에서 끝낸다
+	if (play) if (my.opts.survival ? (survivalPending(my) === 0 || survivalOver(my)) : (my.game.primary + my.game.giveup.length >= my.game.seq.length)) {
 		clearTimeout(my.game.hintTimer);
 		clearTimeout(my.game.hintTimer2);
 		clearTimeout(my.game.qTimer);

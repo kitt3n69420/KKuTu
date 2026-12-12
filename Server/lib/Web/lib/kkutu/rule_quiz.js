@@ -79,6 +79,11 @@ $lib.Quiz.roundReady = function (data) {
 		.css('text-align', "center");
 	// 스피드퀴즈 서바이벌: 다른 서바이벌처럼 1라운드로만 표시 (data.round는 문제 번호 1~60)
 	drawRound($data.room.opts.survival ? 1 : data.round);
+	// 서바이벌 16번 문제부터 초성 힌트, 31번부터 모든 힌트가 빠지므로 그 문제 시작 전에 알림 (quiz.js processQuestion의 slice와 같은 구간)
+	if ($data.room.opts.survival) {
+		if (data.round === 16) notice(L['quizSurNoChosung']);
+		else if (data.round === 31) notice(L['quizSurNoHint']);
+	}
 	playSound('round_start');
 	clearInterval($data._tTime);
 };

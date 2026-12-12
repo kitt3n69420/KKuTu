@@ -2203,11 +2203,29 @@ function Room(room, channel) {
 				qsSum.annivBase += qsRaw[o.id].annivBase;
 				qsTogether = !!qsRaw[o.id].together;
 			}
-			// 생존자가 없거나(같은 문제에서 모두 탈락) 생존자 평균 점수가 0이면 사망자 보상 없음
+			// 생존자 평균 점수가 0이면 사망자 보상 없음
 			if (qsN > 0 && qsScore > 0) qsDead = {
 				score: qsSum.score / qsN, money: qsSum.money / qsN, annivBase: qsSum.annivBase / qsN,
 				avgScore: qsScore / qsN, together: qsTogether
 			};
+			// 모두 탈락(같은 문제에서 동시 탈락): 1등(점수가 가장 높은 사람)이 체력 100을 남기고 살았다고 보고,
+			// 그 깎인 보상(원 보상 × 100 ÷ 최대 체력)을 기준으로 1등까지 모두 사망자 식을 쓴다 (사용자 결정 2026-12-12)
+			if (qsN === 0) {
+				var qsTop = null;
+				for (i in res) {
+					if (res[i].robot || !DIC[res[i].id] || !DIC[res[i].id].game) continue;
+					if (!qsTop || res[i].score > qsTop.score) qsTop = res[i];
+				}
+				if (qsTop && qsTop.score > 0) {
+					o = DIC[qsTop.id];
+					var qsTopRaw = getRewards(my.mode, qsTop.score / qsTop.dim, o.game.bonus, userRankMap[o.id], humanCount, sumScore, my.opts);
+					var qsTopMul = Math.min(1, 100 / (my.opts.surHP || 500));
+					qsDead = {
+						score: qsTopRaw.score * qsTopMul, money: qsTopRaw.money * qsTopMul, annivBase: qsTopRaw.annivBase * qsTopMul,
+						avgScore: qsTop.score, together: !!qsTopRaw.together
+					};
+				}
+			}
 		}
 
 		// 달가루 모으기: 봇을 뺀 사람(손님 포함) 플레이어가 2명 이상 참여 시, 손님을 제외한 점수 합을 서버 전역 달가루 카운터에 누적
