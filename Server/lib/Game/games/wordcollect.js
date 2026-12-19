@@ -117,6 +117,7 @@ exports.submit = function (client, text, data) {
 		my.game.totalScore += score;
 		client.game.score += score;
 		my.markActed(client, score);
+		client.eventWord(text); // 이벤트 낱말 훅 (글자조각은 주지 않으므로 invokeWordPiece 대신)
 		client.publish('turnEnd', {
 			target: client.id,
 			value: text,

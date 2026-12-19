@@ -307,24 +307,29 @@ function checkManner(my, endChar, endSubChar) {
 	if (my.opts.strict)   state |= 2;
 	if (my.opts.loanword) state |= 4;
 	var col = 'startall_' + state;
+	// 2글자 금지: 2글자 단어로는 지울 수 없으니 빼고 셈 (그 글자가 공격으로 쌓이면 못 지움)
+	var col2 = my.opts.no2 ? 'start2_' + state : null;
 	var total = 0;
 	var chars = [endChar];
 	if (endSubChar) chars.push(endSubChar);
 	chars.forEach(function(c) {
 		var doc = (DB.statsData && DB.statsData.ko && DB.statsData.ko[c]) || null;
 		if (doc && doc[col]) total += doc[col];
+		if (col2 && doc && doc[col2]) total -= doc[col2];
 	});
 	return total > 0;
 }
 
 function getAutoWords(my, char, subChar, callback) {
 	var isKo = my.rule.lang === 'ko';
+	// 2글자 금지: 50개 안에 쓸 수 없는 2글자 단어가 섞이지 않게 3글자 이상만 가져옴
+	var more = my.opts.no2 ? '..' : '';
 	if (isKo) {
 		var chars = [char];
 		if (subChar) chars.push(subChar);
 		var regexStr = '^(' + chars.map(function(c) {
 			return c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		}).join('|') + ')';
+		}).join('|') + ')' + more;
 		var conditions = [
 			['_id', new RegExp(regexStr)],
 			['type', Const.KOR_GROUP]
@@ -337,7 +342,7 @@ function getAutoWords(my, char, subChar, callback) {
 			.on(function(docs) { callback(docs || []); });
 	} else {
 		DB.kkutu['en'].find(
-			['_id', new RegExp('^' + char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))],
+			['_id', new RegExp('^' + char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + more)],
 			['_id', Const.ENG_ID]
 		).limit(['_id', true]).limit(50)
 		 .on(function(docs) { callback(docs || []); });
@@ -460,6 +465,12 @@ exports.submit = function(client, text, data) {
 	var isKo = my.rule.lang === 'ko';
 	var stack = client.game.stack;
 	var queryText = isKo ? text : text.toLowerCase();
+
+	// 2글자 금지: 2글자 이하는 틀린 단어처럼 처리 (이 모드는 다른 실패도 채팅이 아니라 오류로 알림)
+	if (my.opts.no2 && queryText.length <= 2) {
+		if (!client.robot) client.send('turnEnd', { error: true });
+		return;
+	}
 
 	// 스택에서 일치하는 글자 인덱스 탐색
 	var idx = findMatchInStack(my, stack, queryText);
@@ -625,7 +636,7 @@ exports.playRobot = function(robot) {
 			if (my.game.late || !robot.game || !robot.game.alive) return;
 
 			list = list.filter(function(w) {
-				if (w._id.length < 2) return false;
+				if (w._id.length < (my.opts.no2 ? 3 : 2)) return false;
 				if (robot.game.usedWords[w._id]) return false;
 				if (isKo) {
 					if (!my.opts.injeong && (w.flag & Const.KOR_FLAG.INJEONG)) return false;

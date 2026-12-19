@@ -357,6 +357,7 @@ function handleDiscordProcessMessage(msg) {
     }
     case "yell": {
       KKuTu.publish("yell", { value: msg.message });
+      discordSend("notify-yell", { message: msg.message }); // 공지 채널에도
       JLog.info("[Discord] yell: " + msg.message);
       try {
         discordProcess.send({ type: "yell-result", _reqId: msg._reqId, ok: true });
@@ -518,6 +519,7 @@ function processAdmin(id, value) {
   switch (cmd) {
     case "yell":
       KKuTu.publish("yell", { value: value });
+      discordSend("notify-yell", { message: value }); // 공지 채널에도
       return null;
     case "kill":
       if ((temp = DIC[value])) {
@@ -1401,6 +1403,7 @@ function processClientRequest($c, msg) {
       if (!$c.admin) return;
 
       $c.publish("yell", { value: msg.value });
+      discordSend("notify-yell", { message: msg.value }); // 공지 채널에도
       break;
     case "refresh":
       $c.refresh();

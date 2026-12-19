@@ -45,6 +45,7 @@ var NULL_USER = {
 };
 var MOREMI_PART;
 var AVAIL_EQUIP;
+var ENHANCE_RULE; // 아이템 강화 규칙 (서버 Web/enhance.js rule(): MAX·RATE·PROTECT·MUL·EFFECT)
 var RULE;
 var OPTIONS;
 var KO_INJEONG;

@@ -419,6 +419,7 @@ div#nk-portal(data-me=SESSION.profile ? SESSION.profile.id : '', data-nick-limit
 					div.np-set-label= L('myExordial')
 					input#np-prof-exor.np-input(type='text', maxlength='100', placeholder=L('myExordialX'))
 			div.np-dlg-foot
+				button#np-prof-withdraw.np-btn.danger(type='button')= L('withdraw')
 				button#np-prof-logout.np-btn.danger(type='button')= L('nkLogout')
 				button#np-prof-cancel.np-btn(type='button')= L('NO')
 				button#np-prof-ok.np-btn.primary(type='button')= L('OK')
@@ -427,6 +428,7 @@ div#nk-portal(data-me=SESSION.profile ? SESSION.profile.id : '', data-nick-limit
 		div.np-dlg.np-dlg-sm
 			div.np-dlg-body
 				div#np-msg-text
+				input#np-msg-input.np-input(type='text', maxlength='12', spellcheck='false')
 			div.np-dlg-foot
 				button#np-msg-no.np-btn(type='button')= L('NO')
 				button#np-msg-ok.np-btn.primary(type='button')= L('OK')

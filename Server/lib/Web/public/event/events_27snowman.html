@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>눈사람 키우기 - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --blue: #3E8ED0; --blue-soft: #CFE4F5; --deep: #24557F; --carrot: #F08A24; --paper: #FFFFFF; --ink: #1F3550; --ink-soft: #5A6E86; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: #EEF6FC; color: var(--ink); min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+
+		/* 겨울 하늘 + 천천히 내리는 눈 */
+		.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; overflow: hidden; background: linear-gradient(180deg, #A9D1F2 0%, #DDEDFA 55%, #F7FBFF 100%); }
+		.bg i { position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%; background: #FFFFFF; opacity: 0.9; animation: snow-fall 12s linear infinite; }
+		.bg i:nth-child(1) { left: 6%; animation-delay: 0s; }
+		.bg i:nth-child(2) { left: 17%; width: 4px; height: 4px; animation-delay: -3s; animation-duration: 15s; }
+		.bg i:nth-child(3) { left: 29%; animation-delay: -7s; }
+		.bg i:nth-child(4) { left: 41%; width: 8px; height: 8px; animation-delay: -1s; animation-duration: 10s; }
+		.bg i:nth-child(5) { left: 53%; width: 4px; height: 4px; animation-delay: -9s; animation-duration: 16s; }
+		.bg i:nth-child(6) { left: 64%; animation-delay: -5s; }
+		.bg i:nth-child(7) { left: 75%; width: 7px; height: 7px; animation-delay: -2s; animation-duration: 11s; }
+		.bg i:nth-child(8) { left: 86%; width: 4px; height: 4px; animation-delay: -6s; animation-duration: 14s; }
+		.bg i:nth-child(9) { left: 95%; animation-delay: -10s; }
+		@keyframes snow-fall { 0% { transform: translate(0, 0); } 50% { transform: translate(18px, 50vh); } 100% { transform: translate(0, 102vh); } }
+
+		.hero { position: relative; z-index: 1; padding: 24px 16px 10px; text-align: center; }
+		.hero-scene { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-bottom: 10px; }
+		.hero-moremi { position: relative; width: 110px; height: 110px; }
+		.hero-moremi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.hero-snowman { width: 150px; height: 150px; }
+		.hero h1 { font-size: 2.4em; color: var(--blue); letter-spacing: 1px; text-shadow: 0 2px 0 #FFFFFF, 0 0 18px rgba(255, 255, 255, 0.9); }
+		.hero h3 { margin-top: 6px; font-size: 1.1em; font-weight: normal; color: var(--deep); }
+		.event-sub { margin: 16px 0 0; color: var(--ink-soft); }
+		.hero-summary { max-width: 640px; margin: 14px auto 0; line-height: 1.7; }
+		.hero-summary strong { color: var(--deep); }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: var(--blue); color: #FFFFFF; font-weight: bold; border: 2px solid #FFFFFF; box-shadow: 0 0 14px rgba(62, 142, 208, 0.35); }
+		.badge-warm { background: var(--carrot); box-shadow: 0 0 14px rgba(240, 138, 36, 0.35); }
+
+		.section { position: relative; z-index: 1; padding: 14px 16px 0; }
+		.inner { max-width: 920px; margin: 0 auto; padding-bottom: 20px; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto; padding: 26px 22px 16px; border: 2px solid var(--blue-soft); border-radius: 18px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 4px 16px rgba(62, 142, 208, 0.12); }
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 1.6em; margin-bottom: 22px; color: var(--deep); }
+		.section h2::before, .section h2::after { content: "❄"; font-size: 0.75em; color: var(--blue); }
+		.section h3 { font-size: 1.15em; margin: 26px 0 10px; color: var(--blue); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; color: var(--ink); }
+		.rules li::before { content: "●"; position: absolute; left: 2px; top: 6px; color: var(--carrot); font-size: 11px; }
+		.rules strong, .section p strong { color: var(--deep); }
+
+		/* 일일 과제 예시 */
+		.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+		.tier { padding: 10px 12px; border-radius: 10px; border-left: 5px solid #8FBF6A; background: #F3F8FC; }
+		.tier-1 { border-left-color: #E8A33A; }
+		.tier-2 { border-left-color: #D9534F; }
+		.tier-name { font-weight: bold; color: var(--deep); }
+		.tier-ping { float: right; font-size: 0.9em; font-weight: bold; color: var(--ink-soft); }
+		.tier ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.88em; line-height: 1.6; color: var(--ink-soft); }
+
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); color: var(--ink); border: 2px solid var(--blue-soft); box-shadow: 0 2px 5px rgba(36, 85, 127, 0.12); }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #EEF5FC; overflow: hidden; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: var(--carrot); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		.card-price { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: #E1ECF9; color: var(--deep); font-size: 0.85em; font-weight: bold; }
+
+		/* 얼음 이름 미리 보기 (게임의 in_game_kkutu_shop.css .x-ice_nick과 같게) */
+		.ice-name {
+			display: inline-block; font-weight: bold;
+			-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+			background-image: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%), linear-gradient(180deg, #BDE9FF, #4FA8DE);
+			background-size: 300% 100%, 100% 100%;
+			animation: ice-glint 3.5s ease-in-out infinite;
+			filter: drop-shadow(0 0 1.5px rgba(70, 160, 225, 0.9));
+		}
+		@keyframes ice-glint { 0% { background-position: 100% 0, 0 0; } 40%, 100% { background-position: 0% 0, 0 0; } }
+
+		.closing { position: relative; z-index: 1; text-align: center; padding: 34px 16px 14px; font-size: 1.15em; font-weight: bold; color: var(--deep); }
+		.ground { position: relative; z-index: 1; display: block; width: 100%; height: 100px; }
+
+		@media (max-width: 760px) {
+			.board { grid-template-columns: 1fr 1fr; }
+			.tiers { grid-template-columns: 1fr; }
+		}
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.75em; }
+			.hero-moremi { width: 78px; height: 78px; }
+			.hero-snowman { width: 110px; height: 110px; }
+			.panel { padding: 22px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { font-size: 1.35em; gap: 6px; }
+			.board { grid-template-columns: 1fr; }
+			.ground { height: 70px; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.bg i, .ice-name { animation: none; }
+		}
+	</style>
+</head>
+
+<body>
+	<div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+	<header class="hero">
+		<div class="hero-scene">
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/pompom_beanie.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/muffler.png" alt=""></div>
+			<svg class="hero-snowman" viewBox="0 0 100 100" aria-hidden="true">
+				<ellipse cx="50" cy="94" rx="40" ry="5" fill="#FFFFFF"/>
+				<path d="M30,62 L10,48 M18,54 l-3,-8 M70,62 L90,48 M82,54 l3,-8" stroke="#7A4E2D" stroke-width="3" stroke-linecap="round" fill="none"/>
+				<circle cx="50" cy="70" r="24" fill="#FFFFFF" stroke="#B4CFE6" stroke-width="1.5"/>
+				<circle cx="50" cy="34" r="16" fill="#FFFFFF" stroke="#B4CFE6" stroke-width="1.5"/>
+				<circle cx="44" cy="30" r="2" fill="#2E2E2E"/><circle cx="56" cy="30" r="2" fill="#2E2E2E"/>
+				<path d="M50,33 L64,36 L50,38 Z" fill="#F08A24"/>
+				<circle cx="50" cy="62" r="2" fill="#2E2E2E"/><circle cx="50" cy="72" r="2" fill="#2E2E2E"/>
+			</svg>
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/long_padding.png" alt=""><img src="/img/kkutu/moremi/eye/ski_goggles.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+		</div>
+		<h1>눈사람 키우기</h1>
+		<h3>첫눈부터 설날까지, 매일 과제를 깨며 내 눈사람을 굴려 키워요</h3>
+		<p class="event-sub">이벤트 기간: 2027.12.21 ~ 2028.01.31</p>
+		<div class="hero-summary">
+			<strong>일일 과제</strong> 보상을 받을 때마다 내 눈덩이가 데굴데굴 굴러 커져요.
+			눈덩이가 커질수록 <strong>눈사람 꾸밈</strong>을 받고, 받은 꾸밈은 내 눈사람에도 붙어요.
+			이벤트 기간에는 게임으로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge">경험치 1.5배 · 핑 1.5배</div>
+			<div class="badge badge-warm">성탄·설 연휴에는 두 번 굴러가요</div>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>눈덩이 굴리기</h2>
+			<ul class="rules">
+				<li>날마다 <strong>일일 과제</strong> 3개(쉬움·보통·어려움)가 나와요. 컴퓨터는 로비의 <strong>일일 과제</strong> 단추, 휴대폰은 이벤트 창의 <strong>일일 과제</strong> 탭에서 볼 수 있어요.</li>
+				<li>과제를 끝내고 <strong>받기</strong>를 누르면 핑을 받고, 눈덩이도 <strong>한 번</strong> 굴러 크기가 1 커져요. 하루에 최대 3번 굴릴 수 있어요.</li>
+				<li><strong>12월 24~25일</strong>과 <strong>설 연휴(1월 25~27일)</strong>에는 과제 하나에 눈덩이가 <strong>두 번</strong> 굴러가요.</li>
+				<li>과제는 매일 0시(한국 시각)에 바뀌어요. 받지 않은 보상은 0시가 지나면 사라지니, <strong>그날 받아야</strong> 눈덩이도 굴러가요.</li>
+				<li>로비의 <strong>이벤트</strong> 단추를 누르면 내 눈사람과 눈덩이 크기를 볼 수 있어요.</li>
+			</ul>
+
+			<h3>일일 과제는 이런 것들이에요</h3>
+			<div class="tiers">
+				<div class="tier"><div class="tier-ping">200핑</div><div class="tier-name">쉬움</div><ul><li>다른 사람과 한국어 끝말잇기 1판</li><li>경험치 3,000 얻기</li><li>글자 조각 3개 얻기</li></ul></div>
+				<div class="tier tier-1"><div class="tier-ping">300핑</div><div class="tier-name">보통</div><ul><li>다른 사람과 단어 대결 3판</li><li>경험치 10,000 얻기</li><li>다른 사람과 함께한 판에서 1등</li></ul></div>
+				<div class="tier tier-2"><div class="tier-ping">500핑</div><div class="tier-name">어려움</div><ul><li>다른 사람과 한국어 모드 10판</li><li>경험치 25,000 얻기</li><li>사람이 3명 이상인 판에서 1등</li></ul></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>눈사람 꾸밈</h2>
+			<p>눈덩이 크기가 단계에 닿으면 이벤트 창 아래에서 <strong>받기</strong>를 눌러 받아요. 받은 꾸밈은 이벤트 창의 눈사람 그림에도 붙어요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/snow_carrot.png" alt=""></div>
+					<div class="card-info"><div class="card-step">크기 5</div><div class="card-name">당근 코</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/twig_arms.png" alt=""></div>
+					<div class="card-info"><div class="card-step">크기 15</div><div class="card-name">나뭇가지 팔</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/coal_eyes.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">크기 30</div><div class="card-name">숯 눈</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/shop/ice_nick.png" alt=""></div>
+					<div class="card-info"><div class="card-step">크기 45</div><div class="card-name">얼음 이름</div><div class="card-desc">이름이 <label class="ice-name">꽁꽁 언 얼음</label>처럼 바뀌어요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/igloo.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">크기 60</div><div class="card-name">이글루</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/snowman_family.png" alt=""></div>
+					<div class="card-info"><div class="card-step">크기 80</div><div class="card-name">눈사람 가족</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>겨울 신상품</h2>
+			<p>12월 21일부터 상점에서 살 수 있어요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/snowflake.png" alt=""></div>
+					<div class="card-info"><div class="card-name">눈송이</div><div class="card-desc">다른 모든 눈송이와 아주 비슷하게 생긴 단 하나의...</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/muffler.png" alt=""></div>
+					<div class="card-info"><div class="card-name">목도리</div><div class="card-desc">코끝까지 칭칭 감으면 찬바람도 문제없습니다. 모레미는 목이 없지만 어쨌든 감깁니다.</div><div class="card-price">400핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/pompom_beanie.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">방울 털모자</div><div class="card-desc">꼭대기의 방울이 걸을 때마다 통통 튀는 포근한 털모자입니다.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/ski_goggles.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">스키 고글</div><div class="card-desc">이 고글을 쓰면 눈 덮인 슬로프를 시속 100km로 내달릴 수 있을 것 같습니다. 기분만요.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/long_padding.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">롱패딩</div><div class="card-desc">발목까지 포근하게 감싸 주는 롱패딩입니다. 겨울의 교복이라 불릴 만큼 누구나 하나쯤은 갖고 있죠.</div><div class="card-price">700핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/snowy_village.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">눈 덮인 마을</div><div class="card-desc">소복소복 눈이 쌓인 조용한 겨울 마을이에요.</div><div class="card-price">1,000핑</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>유의사항</h2>
+			<ul class="rules">
+				<li>모든 이벤트는 <strong>로그인한 플레이어만</strong> 참여할 수 있어요.</li>
+				<li>눈덩이는 이벤트 기간(2027.12.21 ~ 2028.01.31)에 받은 일일 과제 보상만큼만 굴러가요.</li>
+				<li><strong>눈덩이 크기와 받지 않은 꾸밈은 이벤트가 끝나면 사라져요.</strong> 받은 아이템은 그대로 남아요. 이벤트가 끝나기 전에 꼭 받아 주세요.</li>
+				<li>일일 과제는 이벤트가 끝난 뒤에도 그대로 이어져요. 핑 보상도 그대로예요.</li>
+				<li>게임 플레이 중에는 이벤트 창이 닫혀요. 보상은 게임을 하지 않을 때 받아 주세요.</li>
+				<li>부당하게 아이템을 획득한 경우, 아이템이 회수되고 제재를 받을 수 있습니다.</li>
+			</ul>
+		</div>
+	</section>
+
+	<div class="closing">올겨울, 나만의 눈사람을 끝까지 굴려 봐요!</div>
+	<svg class="ground" viewBox="0 0 1200 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#FFFFFF" d="M0 40Q300 22 600 34T1200 30V100H0Z"/><path fill="#E3F0FA" d="M0 70Q300 58 600 66T1200 62V100H0Z"/></svg>
+</body>
+
+</html>

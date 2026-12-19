@@ -19,9 +19,11 @@
 var MainDB = require("../db");
 var JLog = require("../../sub/jjlog");
 var { validateInput } = require("../validators");
+var BagSync = require("../../sub/bag-sync");
 
 exports.run = function (Server, page) {
-  Server.post("/consume/:id", function (req, res) {
+  // 사람 줄을 통째로 다시 쓰므로 가방 잠금을 건다 (sub/bag-sync.js, 2026-12-18)
+  Server.post("/consume/:id", BagSync.route(function (req, res) {
     if (!req.session.profile) return res.json({ error: 400 });
     var uid = req.session.profile.id;
     var gid = req.params.id;
@@ -73,7 +75,7 @@ exports.run = function (Server, page) {
             });
         });
     });
-  });
+  }));
 };
 function useItem($user, $item, gid) {
   var R = { gain: [] };

@@ -19,6 +19,7 @@
 var Cluster = require("cluster");
 var JLog = require('../sub/jjlog');
 var Const = require('../const');
+var EventTasks = require('../sub/event-tasks');
 // 중도 입장 스냅샷에 roundReady/turnStart 재생을 쓰지 않는 규칙 (전용 처리가 있거나 정답이 노출됨)
 var SPEC_REPLAY_SKIP = ["Crossword", "Landgrab", "Flip", "Center", "Sudoku", "Wordcollect", "Picture", "Rhythm", "Rtype", "Wordgather"];
 var DB, DIC, ROOM, CHAN, Rule, checkSwearWords, censorSwearWords, narrate, publish, Robot, getEventMults, isEventLive, DiscordRelay;
@@ -1323,6 +1324,9 @@ function Room(room, channel) {
 		o.game.coopTurns = 0;
 		o.game.item = [/*0, 0, 0, 0, 0, 0*/];
 		o.game.wpc = [];
+		o.game.taskWords = 0; // 과제 판정기용 (kkutu.js invokeWordPiece)
+		o.game.taskMaxLen = 0;
+		o.game.evWords = []; // 이벤트 낱말 훅용 (kkutu.js eventWord)
 		delete o.game.lastWord;
 		delete o.game.lastWordLen;
 		o.game.straightStreak = 0;
@@ -2258,6 +2262,37 @@ function Room(room, channel) {
 			o = my.game.seq[i];
 			if (typeof o === 'string' && DIC[o] && my.players.indexOf(o) !== -1) annivCount++;
 		}
+		// 2027부터의 이벤트(재화·쪽지·낱말·사진·과제)는 이번 판에 득점·공격을 한 번이라도 한 사람만 "함께한 사람"으로 센다 (손님도 했으면 셈, 2026-12-18 사용자 결정).
+		// 잠수하는 손님 창을 띄워 혼자 감산을 피하거나, 사람 수를 부풀려 순위 배율(10명 1등 5.77배)을 키우지 못하게. 기본 경험치·핑은 그대로
+		var evActed = {}, evActedN = 0;
+		for (i in res) if (!res[i].robot && DIC[res[i].id] && DIC[res[i].id].playActed) {
+			evActed[res[i].id] = true;
+			evActedN++;
+		}
+		var evTogether = evActedN >= 2;
+		var evTurnBased = TURN_RULES.indexOf(my.rule.rule) !== -1;
+		// 행동한 사람 중 내 등수 (사람 등수가 나보다 앞선 행동한 사람 수)
+		function evActedRank(id) {
+			var r = userRankMap[id] || 0, n = 0, k;
+			for (k in evActed) if ((userRankMap[k] || 0) < r) n++;
+			return n;
+		}
+		// 이벤트 기준 경험치에서 잠수한 사람 때문에 커진 순위 배율만큼 덜어 낸다 (코옵은 모두 등수 1, 인원은 2 이상으로 셈: getCoopRewards와 같음)
+		function evExp(id, exp) {
+			if (!exp) return 0;
+			var coop = !!my.rule.coop;
+			var full = rankMul(coop ? Math.max(2, humanCount) : humanCount, coop ? 1 : (userRankMap[id] || 0), evTurnBased);
+			var acted = rankMul(coop ? Math.max(2, evActedN) : Math.max(1, evActedN), coop ? 1 : evActedRank(id), evTurnBased);
+			return full > 0 ? exp * Math.min(1, acted / full) : exp;
+		}
+		// 2주년 이벤트 1(함께 찍은 사진): 판이 끝날 때 남아 있는 사람(봇·손님 제외, 이번 판에 행동한 사람만)과 그때 모습. 연습·언노운(이름을 숨기는 방) 판은 찍지 않음
+		var photoMates = [];
+		if (isEventLive && isEventLive(Const.ANNIV2.EVENT_ID) && !my.practice && !my.opts.unknown) for (i in my.game.seq) {
+			o = my.game.seq[i];
+			if (typeof o === 'string' && DIC[o] && !DIC[o].guest && evActed[o] && my.players.indexOf(o) !== -1) photoMates.push({
+				id: o, nick: String(DIC[o].profile.title || DIC[o].profile.name || ''), look: JSON.stringify(DIC[o].equip || {})
+			});
+		}
 
 		for (i in res) {
 
@@ -2314,6 +2349,29 @@ function Room(room, channel) {
 			if (!o.guest && my.players.indexOf(o.id) !== -1 && isEventLive && isEventLive(Const.XMAS.EVENT_ID)) {
 				xmasLightSum += giveXmasLight(my, o, noReward ? 0 : rw.annivBase, rw.together);
 			}
+			// 2027 벚꽃부터의 이벤트 재화 (받는 사람 조건은 1주년 별가루와 같고, 잠수 판은 0)
+			if (!o.guest && my.players.indexOf(o.id) !== -1 && isEventLive) Const.EVENT_EARN.forEach(function (cfg) {
+				if (isEventLive(cfg.EVENT_ID)) giveEventEarn(my, o, cfg, (noReward || !o.playActed) ? 0 : evExp(o.id, rw.annivBase), rw.together && evTogether);
+			});
+			// 2027 말모이: 한국어 놀이에서 쓴 우리말 낱말로 쪽지 (받는 사람 조건은 위와 같고, 잠수 판은 0)
+			if (!o.guest && my.players.indexOf(o.id) !== -1 && isEventLive && isEventLive(Const.MALMOI.EVENT_ID) && my.rule.lang === "ko") {
+				giveMalmoiNotes(my, o, (noReward || !o.playActed) ? 0 : evExp(o.id, rw.annivBase), rw.together && evTogether);
+			}
+			// 2028 잠든 낱말: 낱말을 받아 줄 때 히트를 올리는 한국어 놀이만 (받는 사람 조건은 위와 같고, 잠수 판은 0)
+			if (!o.guest && my.players.indexOf(o.id) !== -1 && isEventLive && isEventLive(Const.WAKEWORD.EVENT_ID) && my.rule.lang === "ko" && Const.WAKEWORD.RULES.indexOf(my.rule.rule) !== -1) {
+				giveWakeWords(my, o, (noReward || !o.playActed) ? 0 : evExp(o.id, rw.annivBase), rw.together && evTogether);
+			}
+			// 2027 2주년 함께 찍은 사진: 나는 잠수가 아니어야 함 (받는 사람 조건은 위와 같음)
+			if (photoMates.length > 1 && !o.guest && my.players.indexOf(o.id) !== -1 && !noReward && o.playActed) {
+				giveAnniv2Photos(o, photoMates);
+			}
+			// 2027 운동회: 이번 판에 이룬 빙고 과제 (받는 사람 조건은 위와 같고, 잠수 판·연습은 세지 않음)
+			// 일일 과제도 같은 조건 (아래 경험치 배수를 곱한 뒤 giveDailyProgress)
+			var taskOK = !o.guest && my.players.indexOf(o.id) !== -1 && !noReward && o.playActed && !my.practice;
+			var tctx = taskOK ? taskContext(my, o, res[i], res, evActedN, evActedRank(o.id), data) : null; // 사람 수·등수는 행동한 사람끼리
+			if (taskOK && isEventLive && isEventLive(Const.SPORTS.EVENT_ID)) {
+				giveSportsCells(o, EventTasks.check(Const.SPORTS.TASKS, tctx));
+			}
 			var _em = getEventMults();
 			if (rw.together) {
 				if (o.game.wpc) o.game.wpc.forEach(function (item) { o.obtain("$WPC" + item, 1); }); // 글자 조각 획득 처리
@@ -2330,6 +2388,11 @@ function Room(room, channel) {
 			}
 			rw.score = Math.round((rw.score || 0) * _em.expmul);
 			rw.money = Math.round((rw.money || 0) * _em.mnymul);
+			if (tctx && Const.eventNow() >= Const.DAILY.START) {
+				tctx.exp = rw.score;
+				tctx.pieces = (rw.together && o.game.wpc) ? o.game.wpc.length : 0; // 위에서 실제로 받은 조각 수
+				giveDailyProgress(o, tctx);
+			}
 			res[i].reward = rw;
 			if (typeof o.data.score !== 'number' || isNaN(o.data.score)) o.data.score = 0;
 			o.data.score += rw.score || 0;
@@ -4142,6 +4205,193 @@ function giveXmasLight(room, o, exp, together) {
 		});
 	o.send('chat', { notice: true, code: 'xmasLightGet', v1: n });
 	return n;
+}
+// 2027 벚꽃부터의 이벤트 재화 (cfg = Const.EVENT_EARN 한 줄). 식은 1주년 별가루와 같다 (exp는 아이템 효과·혼자 감산 전 경험치).
+// 내 상태(event_state의 cfg.KEY, 상태 칸은 cfg.STATE_ID가 있으면 그것)에 더하고 그 사람에게만 채팅으로 알린다. cfg.CAP = 판당 최대
+function giveEventEarn(room, o, cfg, exp, together) {
+	var type = Const.GAME_TYPE[room.mode];
+	var solo = !together;
+	var n = Const.annivStarCount(cfg, { exp: eventBaseExp(room, type, exp), type: type, unknown: !!room.opts.unknown, solo: solo });
+
+	if ((cfg.DOUBLE_DAYS || []).indexOf(Const.kstMonthDay(Const.eventNow())) !== -1) n *= 2;
+	if (cfg.CAP) n = Math.min(n, cfg.CAP);
+	JLog.log(`[EVENT] ${cfg.EVENT_ID} ${o.id} ${type} exp=${Math.round(exp) || 0}${solo ? " solo" : ""}${room.opts.unknown ? " unknown" : ""} -> ${n}`);
+	if (n <= 0) return;
+	DB.event_state.direct("INSERT INTO event_state (uid, eventid, key, value, updated_at) VALUES ($1, $2, $3, $4, $5) "
+		+ "ON CONFLICT (uid, eventid, key) DO UPDATE SET value = event_state.value + EXCLUDED.value, updated_at = EXCLUDED.updated_at",
+		[o.id, cfg.STATE_ID || cfg.EVENT_ID, cfg.KEY, n, Date.now()], function (err) {
+			if (err) JLog.error("[EVENT] " + cfg.EVENT_ID + " " + o.id + " " + err);
+		});
+	o.send('chat', { notice: true, code: cfg.CHAT, v1: n });
+}
+// 2027 한글날 말모이 (Const.MALMOI): 이번 판에 쓴 낱말(o.game.evWords) 중 외래어·어인정이 아닌 사전 낱말마다 첫 자음 쪽지 1장.
+// 한 판에 받는 수 = 별가루 식(exp는 아이템 효과·혼자 감산 전 경험치)과 HARD_CAP 중 작은 쪽 (쓴 순서대로 앞의 것), 10/9는 두 배.
+// 낱말을 가리기 어려운 놀이(RANDOM_MODES)는 그 수만큼 무작위 자음
+function giveMalmoiNotes(room, o, exp, together) {
+	var M = Const.MALMOI, type = Const.GAME_TYPE[room.mode];
+	var cap = Math.min(M.HARD_CAP, Const.annivStarCount(M, { exp: eventBaseExp(room, type, exp), type: type, unknown: !!room.opts.unknown, solo: !together }));
+	var mul = M.DOUBLE_DAYS.indexOf(Const.kstMonthDay(Const.eventNow())) !== -1 ? 2 : 1;
+	var words = (o.game.evWords || []).filter(function (w) { return malmoiPage(w) !== -1; });
+	var pages = [], k;
+
+	JLog.log(`[MALMOI] ${o.id} ${type} exp=${Math.round(exp) || 0}${together ? "" : " solo"}${room.opts.unknown ? " unknown" : ""} cap=${cap} words=${words.length}`);
+	if (cap <= 0) return;
+	if (M.RANDOM_MODES.indexOf(type) !== -1) {
+		for (k = 0; k < cap; k++) pages.push(malmoiRandomPage());
+		return saveMalmoiNotes(o, pages, mul);
+	}
+	if (!words.length) return;
+	DB.kkutu.ko.direct("SELECT _id FROM kkutu_ko WHERE _id = ANY($1) AND (flag & 3) = 0 AND type NOT LIKE '%INJEONG%'", [words], function (err, $r) {
+		var ok = {};
+
+		if (err) return JLog.error("[MALMOI] " + o.id + " " + err);
+		(($r && $r.rows) || []).forEach(function (x) { ok[x._id] = true; });
+		words.forEach(function (w) { if (ok[w] && pages.length < cap) pages.push(malmoiPage(w)); });
+		saveMalmoiNotes(o, pages, mul);
+	});
+}
+// 낱말 첫 글자의 첫소리 → 말모이 쪽 번호 (한글 음절이 아니면 -1)
+function malmoiPage(word) {
+	var c = word.charCodeAt(0) - 0xAC00;
+
+	return c >= 0 && c < 11172 ? Const.MALMOI.CHO_PAGE[Math.floor(c / 588)] : -1;
+}
+function malmoiRandomPage() {
+	var w = Const.MALMOI.WEIGHT, sum = 0, i, r;
+
+	for (i = 0; i < w.length; i++) sum += w[i];
+	r = Math.random() * sum;
+	for (i = 0; i < w.length - 1; i++) if ((r -= w[i]) < 0) return i;
+	return w.length - 1;
+}
+// 쪽지를 내 상태(n<쪽 번호>)에 더하고 그 사람에게만 채팅으로 알린다 (v2 = 받은 자음)
+function saveMalmoiNotes(o, pages, mul) {
+	var M = Const.MALMOI, count = {}, keys = [], vals = [], parts = [];
+
+	if (!pages.length) return;
+	pages.forEach(function (p) { count[p] = (count[p] || 0) + mul; });
+	Object.keys(count).map(Number).sort(function (a, b) { return a - b; }).forEach(function (p) {
+		keys.push("n" + p);
+		vals.push(count[p]);
+		parts.push(M.JAMO[p] + (count[p] > 1 ? "×" + count[p] : ""));
+	});
+	JLog.log("[MALMOI] " + o.id + " => " + parts.join(" "));
+	DB.event_state.direct("INSERT INTO event_state (uid, eventid, key, value, updated_at) SELECT $1, $2, t.k, t.v, $5 FROM unnest($3::varchar[], $4::bigint[]) AS t(k, v) "
+		+ "ON CONFLICT (uid, eventid, key) DO UPDATE SET value = event_state.value + EXCLUDED.value, updated_at = EXCLUDED.updated_at",
+		[o.id, M.EVENT_ID, keys, vals, Date.now()], function (err) {
+			if (err) JLog.error("[MALMOI] " + o.id + " " + err);
+		});
+	o.send('chat', { notice: true, code: 'malNoteGet', v1: pages.length * mul, v2: parts.join(" ") });
+}
+// 2028 한글날 잠든 낱말 (Const.WAKEWORD): 이번 판에 쓴 낱말 중 사전 히트가 101~110인 것(거의 안 쓰인 낱말)을 깨워 111 - 히트 점.
+// 같은 낱말은 사람마다 한 번만(event_words에 없는 것만, 쓴 순서대로 상한까지). 상한 = 별가루 식과 HARD_CAP 중 작은 쪽, 10/9는 점수 두 배.
+// 고르기·기록·점수 더하기를 한 문장으로 해서 동시에 끝난 판끼리도 같은 낱말을 두 번 세지 않음
+function giveWakeWords(room, o, exp, together) {
+	var W = Const.WAKEWORD, type = Const.GAME_TYPE[room.mode];
+	var cap = Math.min(W.HARD_CAP, Const.annivStarCount(W, { exp: eventBaseExp(room, type, exp), type: type, unknown: !!room.opts.unknown, solo: !together }));
+	var mul = W.DOUBLE_DAYS.indexOf(Const.kstMonthDay(Const.eventNow())) !== -1 ? 2 : 1;
+	var words = o.game.evWords || [];
+
+	JLog.log(`[WAKEWORD] ${o.id} ${type} exp=${Math.round(exp) || 0}${together ? "" : " solo"}${room.opts.unknown ? " unknown" : ""} cap=${cap} words=${words.length}`);
+	if (cap <= 0 || !words.length) return;
+	DB.event_state.direct("WITH w AS (SELECT k._id AS word, (111 - k.hit) * $5 AS pts FROM kkutu_ko k "
+		+ "WHERE k._id = ANY($3::text[]) AND k.hit BETWEEN 101 AND 110 "
+		+ "AND NOT EXISTS (SELECT 1 FROM event_words e WHERE e.uid = $1 AND e.eventid = $2 AND e.word = k._id) "
+		+ "ORDER BY array_position($3::text[], k._id::text) LIMIT $6), "
+		+ "ins AS (INSERT INTO event_words (uid, eventid, word, pts, at) SELECT $1, $2, word, pts, $4 FROM w ON CONFLICT DO NOTHING RETURNING word, pts), "
+		+ "s AS (INSERT INTO event_state (uid, eventid, key, value, updated_at) SELECT $1, $2, $7, sum(pts), $4 FROM ins HAVING count(*) > 0 "
+		+ "ON CONFLICT (uid, eventid, key) DO UPDATE SET value = event_state.value + EXCLUDED.value, updated_at = EXCLUDED.updated_at) "
+		+ "SELECT word, pts FROM ins",
+		[o.id, W.EVENT_ID, words, Date.now(), mul, cap, W.RES], function (err, $r) {
+			var rows = ($r && $r.rows) || [], sum = 0;
+
+			if (err) return JLog.error("[WAKEWORD] " + o.id + " " + err);
+			if (!rows.length) return;
+			rows.forEach(function (x) { sum += Number(x.pts); });
+			JLog.log("[WAKEWORD] " + o.id + " => " + rows.map(function (x) { return x.word + "+" + x.pts; }).join(" "));
+			o.send('chat', { notice: true, code: 'wakeGet', v1: rows.length, v2: sum });
+		});
+}
+// 2027 2주년 함께 찍은 사진 (Const.ANNIV2_PHOTO): 함께 끝낸 사람마다 사진 1장 (사람마다 한 번만, event_photos).
+// 넣기·사진 수 더하기를 한 문장으로 해서 동시에 끝난 판끼리도 두 번 세지 않음. 새로 찍은 사람이 있으면 채팅으로 알림
+function giveAnniv2Photos(o, mates) {
+	var P = Const.ANNIV2_PHOTO;
+	var list = mates.filter(function (x) { return x.id !== o.id; });
+
+	if (!list.length) return;
+	DB.event_state.direct("WITH v AS (SELECT * FROM unnest($3::varchar[], $4::text[], $5::text[]) AS t(other, nick, look)), "
+		+ "ins AS (INSERT INTO event_photos (uid, eventid, other, nick, look, at) SELECT $1, $2, other, nick, look, $6 FROM v ON CONFLICT DO NOTHING RETURNING nick), "
+		+ "s AS (INSERT INTO event_state (uid, eventid, key, value, updated_at) SELECT $1, $2, $7, count(*), $6 FROM ins HAVING count(*) > 0 "
+		+ "ON CONFLICT (uid, eventid, key) DO UPDATE SET value = event_state.value + EXCLUDED.value, updated_at = EXCLUDED.updated_at RETURNING value) "
+		+ "SELECT (SELECT array_agg(nick) FROM ins) AS nicks, (SELECT value FROM s) AS total",
+		[o.id, P.STATE_ID, list.map(function (x) { return x.id; }), list.map(function (x) { return x.nick; }), list.map(function (x) { return x.look; }), Date.now(), P.RES],
+		function (err, $r) {
+			var row = $r && $r.rows && $r.rows[0];
+
+			if (err) return JLog.error("[PHOTO] " + o.id + " " + err);
+			if (!row || !row.nicks || !row.nicks.length) return;
+			JLog.log("[PHOTO] " + o.id + " +" + row.nicks.length + " total=" + row.total);
+			o.send('chat', { notice: true, code: 'photoGet', v1: row.nicks.length, v2: row.nicks.join(", ") });
+		});
+}
+// 과제 판정기(sub/event-tasks.js)에 넘길 한 사람의 판 결과. r = 그 사람의 결과 줄(res), humanRank = 사람 중 등수(0 = 1등)
+function taskContext(room, o, r, res, humanCount, humanRank, data) {
+	var friends = o.friends || {};
+	return {
+		type: Const.GAME_TYPE[room.mode], lang: room.rule.lang, rule: room.rule.rule, acted: !!o.playActed,
+		humans: humanCount, humanRank: humanRank,
+		teamWin: !!r.team && res.every(function (x) { return x.team === r.team || x.teamScore < r.teamScore; }),
+		coop: !!room.rule.coop, coopSuccess: !!(data && data.coopSuccess),
+		words: o.game.taskWords || 0, maxLen: o.game.taskMaxLen || 0,
+		friend: res.some(function (x) { return !x.robot && x.id !== o.id && friends.hasOwnProperty(x.id) && DIC[x.id] && DIC[x.id].playActed; }) // 친구도 이번 판에 행동해야 함
+	};
+}
+// 2027 운동회: 이룬 과제를 빙고 비트(Const.SPORTS.KEY)에 더하고, 새로 채운 칸이 있으면 그 사람에게만 채팅으로 알린다
+function giveSportsCells(o, done) {
+	var S = Const.SPORTS;
+	var mask = EventTasks.maskOf(S.TASKS, done);
+
+	if (!mask) return;
+	DB.event_state.direct("WITH old AS (SELECT value FROM event_state WHERE uid = $1 AND eventid = $2 AND key = $3) "
+		+ "INSERT INTO event_state (uid, eventid, key, value, updated_at) VALUES ($1, $2, $3, $4, $5) "
+		+ "ON CONFLICT (uid, eventid, key) DO UPDATE SET value = event_state.value | EXCLUDED.value, updated_at = EXCLUDED.updated_at "
+		+ "RETURNING value, (SELECT value FROM old) AS prev",
+		[o.id, S.EVENT_ID, S.KEY, mask, Date.now()], function (err, $r) {
+			if (err) return JLog.error("[SPORTS] " + o.id + " " + err);
+			var prev = Number($r && $r.rows && $r.rows[0] && $r.rows[0].prev) || 0;
+			var gained = mask & ~prev, n = 0;
+
+			for (; gained; gained &= gained - 1) n++;
+			JLog.log(`[SPORTS] ${o.id} ${done.join(",")} new=${n}`);
+			if (n) o.send('chat', { notice: true, code: 'sportsCellGet', v1: n });
+		});
+}
+// 일일 과제: 오늘 과제 3개 중 이번 판으로 늘어나는 칸만 한 문장으로 더하고, 이번에 목표를 넘긴 칸이 있으면 그 사람에게 채팅으로 알린다
+function giveDailyProgress(o, ctx) {
+	var D = Const.DAILY;
+	var day = EventTasks.dailyDay(Const.eventNow());
+	var rows = [], params = [o.id, D.EVENT_ID, Date.now()];
+
+	EventTasks.dailyOf(day).forEach(function (t, tier) {
+		var inc = EventTasks.dailyGain(t, ctx);
+		if (inc > 0) rows.push({ key: day + ":" + tier, tier: tier, inc: inc, goal: t.goal });
+	});
+	if (!rows.length) return;
+	DB.event_state.direct("INSERT INTO event_state (uid, eventid, key, value, updated_at) VALUES "
+		+ rows.map(function (r, k) { params.push(r.key, r.inc); return "($1, $2, $" + (4 + k * 2) + ", $" + (5 + k * 2) + ", $3)"; }).join(", ")
+		+ " ON CONFLICT (uid, eventid, key) DO UPDATE SET value = event_state.value + EXCLUDED.value, updated_at = EXCLUDED.updated_at RETURNING key, value",
+		params, function (err, $r) {
+			if (err) return JLog.error("[DAILY] " + o.id + " " + err);
+			(($r && $r.rows) || []).forEach(function (x) {
+				var r = rows.filter(function (y) { return y.key === x.key; })[0];
+				var v = Number(x.value);
+
+				if (r && v >= r.goal && v - r.inc < r.goal) {
+					JLog.log(`[DAILY] ${o.id} ${x.key} done (${v}/${r.goal})`);
+					o.send('chat', { notice: true, code: 'dailyDone', v1: D.REWARD[r.tier] });
+				}
+			});
+		});
 }
 // 1주년 이벤트 1(파티): 게임이 끝날 때 함께한 인원(봇 제외, 손님 포함)으로 개인 최고 기록을 갱신한다.
 // 첫 단계(3명) 미만은 기록하지 않고, 이번 접속 중 이미 그 이상을 기록했으면 DB에 다시 쓰지 않는다.

@@ -1,6 +1,7 @@
 'use strict';
 
 const DiscordBot = require('./discord-bot');
+const DiscordFeed = require('./discord-feed');
 const GLOBAL = require('./global.json');
 const JLog = require('./jjlog');
 
@@ -120,6 +121,9 @@ process.on('message', function (msg) {
             break;
         case 'notify-room-leave':
             DiscordBot.notifyRoomLeave(msg.roomId, msg.name, msg.isRobot, msg.reason);
+            break;
+        case 'notify-yell':
+            DiscordFeed.yell(msg.message);
             break;
         case 'shutdown':
             var shutErr = msg.error ? new Error(msg.error) : null;

@@ -121,7 +121,7 @@
 	100%{ background-position: -200% 50%; }
 }
 /* Gradient text base styles - applied universally to all elements with gradient class */
-[class*="x-gradientname_"], .x-kkn_triname, .x-rainbow_nick, .x-shine_nick{
+[class*="x-gradientname_"], .x-kkn_triname, .x-rainbow_nick, .x-shine_nick, .x-sakura_nick, .x-ice_nick, .x-sea_nick{
 	-webkit-background-clip: text !important;
 	-webkit-text-fill-color: transparent !important;
 	background-clip: text !important;
@@ -165,13 +165,87 @@
 .x-gradientname_moonlight{ background-image: linear-gradient(30deg, #fed039, #755600,#fed039, #755600, #fed039); }
 .x-rainbow_nick{ background-image: linear-gradient(90deg, #ff4479, #fecb12, #39b83d, #339fe2, #ad58e6, #ff4479); }
 .x-shine_nick{ background-image: linear-gradient(70deg, #707070, #707070, #707070, #8daf9e, #8EE6F2, #8FB6FF, #B9A2FF, #F2A0E6, #FFB3C1, #FFD9A0, #E8F59A, #9FF0C8, #89bec5, #707070, #707070, #707070); }
+/* 벚꽃 이벤트: 벚꽃 이름. 분홍 그라데이션 + 은은한 분홍 빛무리. 빛무리는 이름 글자에만
+   (그라데이션 이름은 글자 색이 투명이라 text-shadow가 글자 속에 비쳐서 drop-shadow로) */
+.x-sakura_nick{ background-image: linear-gradient(90deg, #FF7FA8, #F7A3C0, #E0527F, #FF7FA8); }
+.users-name.x-sakura_nick, .room-user-name.x-sakura_nick, .game-user-name.x-sakura_nick, .chat-head.x-sakura_nick, label.x-sakura_nick{ filter: drop-shadow(0 0 2px rgba(255, 128, 170, 0.85)); }
+/* 눈사람 이벤트: 얼음 이름. 위는 옅은 하늘색·아래는 진한 얼음색으로 두 겹 칠하고, 하얀 빛줄기가 왼쪽에서 오른쪽으로 한 번 훑고 쉰다.
+   얼음 겉의 서리처럼 파란 빛무리 (빛무리는 벚꽃 이름처럼 drop-shadow). 위 공용 규칙의 흐르는 움직임 대신 ice-glint */
+.x-ice_nick{
+	background-image: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%), linear-gradient(180deg, #BDE9FF, #4FA8DE);
+	background-size: 300% 100%, 100% 100%;
+	animation: ice-glint 3.5s ease-in-out infinite;
+}
+@keyframes ice-glint{ 0%{ background-position: 100% 0, 0 0; } 40%, 100%{ background-position: 0% 0, 0 0; } }
+.users-name.x-ice_nick, .room-user-name.x-ice_nick, .game-user-name.x-ice_nick, .chat-head.x-ice_nick, label.x-ice_nick{ filter: drop-shadow(0 0 1.5px rgba(70, 160, 225, 0.9)); }
+/* 바다 낚시 이벤트: 바다 이름. 하늘색~파랑 그라데이션이 흐르고, 이름 글자 칸이 파도처럼 살짝 위아래로 흔들린다
+   (흔들림은 transform이라 글자 칸(블록)에만 걸림. 줄 안 글자(label 등)는 색만) */
+.x-sea_nick{ background-image: linear-gradient(90deg, #8FDBFF, #3A9BE6, #1C62C4, #8FDBFF); }
+.users-name.x-sea_nick, .room-user-name.x-sea_nick, .game-user-name.x-sea_nick, .chat-head.x-sea_nick{ animation: gradient-shift 3s linear infinite, sea-bob 2.6s ease-in-out infinite; }
+@keyframes sea-bob{ 0%, 100%{ transform: translateY(0); } 50%{ transform: translateY(-2px); } }
 /* 성탄 이벤트: 성탄 이름 (마일스톤 4단계). 글자마다 빨강·초록을 번갈아 칠하고 둘이 서로 바뀌며 깜빡인다.
-   글자는 body.js xmasNickLetters가 label.xmas-ch로 하나씩 감싼다 (감싸지 않은 곳은 빨강 한 색) */
+   글자는 body.js nickLetters가 label.xmas-ch로 하나씩 감싼다 (감싸지 않은 곳은 빨강 한 색) */
 .x-xmas_nick{ color: #E0302E; }
 .xmas-ch{ animation: xmas-nick-a 1s steps(1) infinite; }
 .xmas-ch:nth-child(even){ animation-name: xmas-nick-b; }
 @keyframes xmas-nick-a{ 0%{ color: #E0302E; } 50%{ color: #24A148; } }
 @keyframes xmas-nick-b{ 0%{ color: #24A148; } 50%{ color: #E0302E; } }
+/* 봄 소풍: 산들바람 이름 (단계 4). 글자가 앞에서부터 차례로 아래를 축으로 좌우로 기울며 살랑이고, 글자 색은 연두~진초록.
+   글자는 body.js nickLetters가 label.breeze-ch로 하나씩 감싼다 (감싸지 않은 곳은 초록 한 색) */
+.x-breeze_nick{ color: #3F9A36; }
+.breeze-ch{ display: inline-block; white-space: pre; transform-origin: 50% 100%; color: #8BC34A; animation: breeze-sway 2.4s ease-in-out infinite; }
+.breeze-ch:nth-child(4n+2), .breeze-ch:nth-child(4n){ color: #56A83B; }
+.breeze-ch:nth-child(4n+3){ color: #2E7D32; }
+.breeze-ch:nth-child(2){ animation-delay: 0.12s; }
+.breeze-ch:nth-child(3){ animation-delay: 0.24s; }
+.breeze-ch:nth-child(4){ animation-delay: 0.36s; }
+.breeze-ch:nth-child(5){ animation-delay: 0.48s; }
+.breeze-ch:nth-child(6){ animation-delay: 0.60s; }
+.breeze-ch:nth-child(7){ animation-delay: 0.72s; }
+.breeze-ch:nth-child(8){ animation-delay: 0.84s; }
+.breeze-ch:nth-child(9){ animation-delay: 0.96s; }
+.breeze-ch:nth-child(10){ animation-delay: 1.08s; }
+.breeze-ch:nth-child(11){ animation-delay: 1.20s; }
+.breeze-ch:nth-child(12){ animation-delay: 1.32s; }
+.breeze-ch:nth-child(13){ animation-delay: 1.44s; }
+.breeze-ch:nth-child(14){ animation-delay: 1.56s; }
+.breeze-ch:nth-child(15){ animation-delay: 1.68s; }
+.breeze-ch:nth-child(16){ animation-delay: 1.80s; }
+@keyframes breeze-sway{ 0%, 60%, 100%{ transform: rotate(0deg); } 15%{ transform: rotate(-9deg); } 35%{ transform: rotate(6deg); } 50%{ transform: rotate(-2deg); } }
+/* 잠든 낱말: 새벽빛 이름 (단계 4). 회색 글자가 앞에서부터 하나씩 노랗게 밝아지고, 다 밝아지면 잠깐 뒤 거꾸로 빠르게 어두워졌다 다시 시작.
+   글자는 body.js nickLetters가 label.dawn-ch(차례 --i)로 감싸고 이름 칸에 dawn-ch-box(글자 수 --n)를 붙인다 (감싸지 않은 곳은 금색 한 색).
+   이름 칸에서 --dawn(0~1)을 움직이고 글자마다 --on = clamp(0, --dawn × (--n + 0.3) - --i, 1)로 밝기를 정한다 (@property를 모르는 브라우저는 통째로 깜빡임) */
+@property --dawn{ syntax: "<number>"; inherits: true; initial-value: 0; }
+.x-dawn_nick{ color: #E8B23A; }
+.dawn-ch-box{ animation: dawn-rise calc(var(--n, 4) * 0.45s + 1.8s) linear infinite; }
+@keyframes dawn-rise{ 0%{ --dawn: 0; } 72%, 92%{ --dawn: 1; } 100%{ --dawn: 0; } }
+.dawn-ch{
+	--on: clamp(0, var(--dawn) * (var(--n, 4) + 0.3) - var(--i, 0), 1); white-space: pre;
+	color: rgb(calc(140 + 115 * var(--on)), calc(140 + 72 * var(--on)), calc(150 - 85 * var(--on)));
+	text-shadow: 0 0 calc(6px * var(--on)) rgba(255, 190, 50, calc(0.85 * var(--on)));
+}
+@media (prefers-reduced-motion: reduce) { .dawn-ch-box { animation: none; --dawn: 1; } }
+/* 2주년 오락실: 도트 이름 (단계 4). 글자를 초록 체크무늬(칸 가로 1·세로 2픽셀)로 칠하고, 밝은 줄(2px + 위 잔상 2px)이 위에서 아래로 2px씩 지나감.
+   무늬는 2x4 PNG를 픽셀 그대로(pixelated) 깔음. 그라디언트로 그리면 125·150% 화면에서 뭉개지거나 가로줄이 되어서,
+   그 배율에서는 무늬 크기를 바꿔 칸이 화면 픽셀 1x2에 딱 맞게 함 (진짜 도트 글꼴은 없음) */
+.x-pixel_nick{
+	-webkit-background-clip: text !important;
+	-webkit-text-fill-color: transparent !important;
+	background-clip: text !important;
+	background-image: linear-gradient(180deg, rgba(124, 255, 154, 0.5) 0, rgba(124, 255, 154, 0.5) 2px, #7CFF9A 2px, #7CFF9A 4px, transparent 4px), url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAGUlEQVR42mPgy9YxfZDFAKVMH2TxZetAKQB2sAiRdHepQAAAAABJRU5ErkJggg==);
+	background-size: 100% 40px, 2px 4px;
+	background-position: 0 -4px, 0 0;
+	image-rendering: pixelated;
+	font-weight: bold;
+	letter-spacing: 1px;
+	animation: pixel-scan 2s steps(20) infinite;
+}
+@media (min-resolution: 1.1dppx) and (max-resolution: 1.37dppx) { .x-pixel_nick { background-size: 100% 40px, 1.6px 3.2px; } }
+@media (min-resolution: 1.38dppx) and (max-resolution: 1.62dppx) { .x-pixel_nick { background-size: 100% 40px, 1.33333px 2.66667px; } }
+@media (min-resolution: 1.63dppx) and (max-resolution: 1.9dppx) { .x-pixel_nick { background-size: 100% 40px, 1.14286px 2.28571px; } }
+.users-name.x-pixel_nick, .room-user-name.x-pixel_nick, .game-user-name.x-pixel_nick, .chat-head.x-pixel_nick, label.x-pixel_nick, .photo-nick.x-pixel_nick{ filter: drop-shadow(1px 1px 0 rgba(8, 60, 24, 0.55)); }
+@keyframes pixel-scan{ from{ background-position: 0 -4px, 0 0; } to{ background-position: 0 36px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .x-pixel_nick { animation: none; } }
 
 
 /* Crafting Workshop UI */
@@ -183,6 +257,40 @@
 .craft-count-label{ position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.6); color: #fff; font-size: 10px; padding: 0 2px; border-radius: 2px; pointer-events: none; z-index: 1; }
 .craft-tray-selected{ box-shadow: 0px 0px 3px 2px #5599FF; }
 .craft-result-image{ width: 50px; height: 50px; flex-shrink: 0; }
+
+/* 아이템 연구소 (2026-12-18): [조합] [강화] 탭 + 강화 줄 (body-render.js labTab·drawEnhance). 휴대폰 배치는 in_m_kkutu.css, 베타 UI는 nk.css */
+.lab-hidden{ display: none !important; }
+.lab-tabs{ display: flex; gap: 4px; padding: 5px 5px 0; box-sizing: border-box; }
+.lab-tab{ flex: 1; padding: 3px 0; cursor: pointer; border: 1px solid var(--color-border); border-radius: 4px; background-color: var(--theme-surface, #FFFFFF); color: var(--theme-text, #111111); }
+/* #CraftingDiag를 붙여야 다크 모드의 body.dark-mode button:not(.closeBtn) !important보다 우선함 (설정 창 탭과 같음) */
+#CraftingDiag .lab-tab.selected{ background-color: var(--color-primary) !important; border-color: var(--color-primary); color: #FFFFFF !important; }
+#enh-top{
+	display: grid; grid-template-columns: minmax(0, 175px) minmax(0, 1fr) auto; grid-template-areas: "item info run" "item prot run";
+	align-items: center; gap: 2px 8px; height: 64px; padding: 5px; box-sizing: border-box; border-bottom: 1px solid #CCCCCC;
+}
+#enh-item{ grid-area: item; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.enh-image{ width: 50px; height: 50px; flex-shrink: 0; }
+.enh-name{ min-width: 0; font-size: 12px; line-height: 15px; }
+.enh-name > div{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enh-lv{ font-weight: bold; color: var(--color-primary); }
+.enh-eff, .enh-hint{ font-size: 11px; color: #888888; }
+#enh-info{ grid-area: info; font-size: 12px; }
+.enh-rates > div{ display: inline-block; margin-right: 8px; }
+.enh-rate-success{ color: #2E8B3A; }
+.enh-rate-break{ color: #CC3333; }
+.enh-cost{ font-weight: bold; }
+#enh-protect-row{ grid-area: prot; display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+#enh-top #enh-protect-row input, #enh-top #enh-protect-row select{ float: none; width: auto; height: auto; margin: 0; }
+#enh-protect-row label{ font-size: 12px; }
+#enh-mul{ color: #888888; }
+#enh-run{ grid-area: run; white-space: nowrap; }
+.enh-ready{ background-color: #B3E7B7 !important; cursor: pointer; }
+/* 강화한 아이템 칸: 왼쪽 위에 +강 수 (span은 전역에서 숨겨져서 label) */
+.dress-item-enh{ position: relative; }
+.dress-item-lv{ position: absolute; top: 1px; left: 1px; z-index: 1; padding: 0 2px; border-radius: 2px; background-color: rgba(25, 118, 210, 0.85); color: #FFFFFF; font-size: 9px; line-height: 12px; font-weight: bold; pointer-events: none; }
+.dress-item-enhance{ color: #1976D2; font-weight: bold; }
+.enh-selected{ box-shadow: 0px 0px 3px 2px #5599FF; }
+.enh-max{ opacity: 0.45; }
 
 /* Exchange Workshop UI */
 #exc-list{ scrollbar-width: none; }
@@ -495,6 +603,308 @@ body.dark-mode .anniv-dust-P { color: #B07CFF; }
 .winter-need-image { width: 18px; height: 18px; }
 .winter-need-short { color: #C62828; }
 .winter-help { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; background-color: #FFF4E2; color: #3A2412; font-size: 11px; line-height: 1.5; }
+
+/* ===== 2027 봄 벚꽃 이벤트 (body-render.js drawSakuraPanel). PC·모바일 공용. 나무·꽃잎은 SVG(코드) ===== */
+.sakura-panel { height: 100%; overflow-x: hidden; overflow-y: auto; color: #4A2A35; }
+.sakura-scene {
+	position: relative; height: 200px; overflow: hidden; border-radius: 10px; touch-action: none; user-select: none;
+	background: linear-gradient(#CFEAFF, #FFF1F6 70%, #CDEBB4 70%, #B5DD96);
+}
+.sakura-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.sakura-branch { fill: none; stroke: #7A4E3A; stroke-width: 7; stroke-linecap: round; }
+.sakura-bloom { fill: #FBC6D5; opacity: 0.9; }
+.sakura-bloom2 { fill: #F5A3BD; opacity: 0.85; }
+.sakura-moremi { position: absolute; bottom: 6px; left: calc(50% - 22px); width: 44px; height: 44px; }
+.sakura-left {
+	position: absolute; top: 6px; right: 6px; padding: 2px 8px; border-radius: 10px;
+	background-color: rgba(255, 255, 255, 0.85); font-size: 11px; font-weight: bold;
+}
+.sakura-fall { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; }
+.sakura-fall > svg { display: block; width: 100%; height: 100%; }
+.sakura-pop { position: absolute; font-size: 12px; font-weight: bold; color: #E0567F; pointer-events: none; animation: sakura-pop 0.7s ease-out forwards; }
+@keyframes sakura-pop { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-18px); } }
+.sakura-bar { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background-color: #FFEFF4; }
+.sakura-have { flex: 1; font-size: 12px; font-weight: bold; }
+.sakura-btn { padding: 4px 12px; border: none; border-radius: 12px; background-color: #EC7A9E; color: #FFFFFF; font-size: 12px; font-weight: bold; cursor: pointer; }
+.sakura-btn:disabled { background-color: #D9C3CA; cursor: default; }
+.sakura-menu { margin-top: 6px; overflow: hidden; border-radius: 8px; background-color: #FFEFF4; }
+.sakura-hide { display: none; }
+.sakura-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px dashed rgba(74, 42, 53, 0.25); cursor: pointer; }
+.sakura-row:last-child { border-bottom: none; }
+.sakura-row:hover { background-color: rgba(245, 163, 189, 0.3); }
+.sakura-row-short { cursor: default; opacity: 0.55; }
+.sakura-row-short:hover { background-color: transparent; }
+.sakura-row-image { width: 36px; height: 36px; flex-shrink: 0; }
+.sakura-row-name { flex: 1; min-width: 0; font-size: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sakura-row-need { flex-shrink: 0; font-size: 11px; font-weight: bold; }
+.sakura-help { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; background-color: #FFEFF4; font-size: 11px; line-height: 1.5; }
+
+/* ===== 2027 끄투엔 운동회: 모드 빙고 (body-render.js drawSportsPanel). PC·모바일 공용 ===== */
+.sports-panel { height: 100%; overflow-x: hidden; overflow-y: auto; color: #1F3550; }
+.sports-head { display: flex; align-items: center; margin-bottom: 4px; }
+.sports-lines { padding: 2px 10px; border-radius: 10px; background-color: #2F6FC0; color: #FFFFFF; font-size: 12px; font-weight: bold; }
+.sports-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 4px; border-radius: 10px; background-color: #8CB86A; }
+.sports-cell {
+	position: relative; display: flex; align-items: center; justify-content: center; height: 46px; padding: 2px; border-radius: 6px;
+	background-color: #F4F8EE; box-sizing: border-box; cursor: pointer; overflow: hidden;
+}
+.sports-cell-text { font-size: 10px; font-weight: bold; line-height: 1.15; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.sports-done { background-color: #FFE38A; }
+.sports-line { background-color: #FFC24A; }
+.sports-free { background-color: #DCE9F8; color: #2F6FC0; }
+.sports-pick { box-shadow: inset 0 0 0 2px #2F6FC0; }
+.sports-person { position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; color: #2F6FC0; opacity: 0.8; }
+.sports-person > svg { display: block; width: 100%; height: 100%; }
+.sports-desc { min-height: 30px; margin-top: 4px; padding: 5px 8px; border-radius: 8px; background-color: #EAF2FB; font-size: 11px; line-height: 1.4; word-break: keep-all; box-sizing: border-box; }
+.sports-stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+.sports-stage { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border-radius: 8px; background-color: #EEF1F4; opacity: 0.7; }
+.sports-ready { background-color: #FFF3C4; opacity: 1; }
+.sports-claimed { background-color: #E3F2D9; opacity: 1; }
+.sports-stage-need { font-size: 11px; font-weight: bold; }
+.sports-stage-items { display: flex; justify-content: center; gap: 3px; min-height: 32px; }
+.sports-item { width: 32px; height: 32px; flex-shrink: 0; }
+.sports-item-pick { border-radius: 6px; box-shadow: 0 0 0 2px #2F6FC0; cursor: pointer; }
+.sports-item-pick:hover { background-color: rgba(47, 111, 192, 0.15); }
+.sports-item-off { opacity: 0.3; }
+.sports-item-q { display: flex; align-items: center; justify-content: center; border-radius: 6px; background-color: #D5DCE4; font-size: 16px; font-weight: bold; color: #6B7A8C; }
+.sports-stage-state { min-height: 20px; font-size: 10px; font-weight: bold; line-height: 20px; text-align: center; word-break: keep-all; }
+.sports-btn { padding: 2px 12px; border: none; border-radius: 10px; background-color: #2F6FC0; color: #FFFFFF; font-size: 11px; font-weight: bold; cursor: pointer; }
+.sports-btn:disabled { background-color: #BCC6D1; cursor: default; }
+.sports-help { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; background-color: #EAF2FB; font-size: 11px; line-height: 1.5; }
+
+/* ===== 2027-28 눈사람 키우기 (body-render.js drawSnowmanPanel). 단계 칸·도움말은 운동회(.sports-*) 모양을 같이 씀. PC·모바일 공용 ===== */
+.snowman-panel { height: 100%; overflow-x: hidden; overflow-y: auto; color: #1F3550; }
+.snowman-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 2px 4px; }
+.snowman-size { padding: 2px 10px; border-radius: 10px; background-color: #3E8ED0; color: #FFFFFF; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.snowman-next { font-size: 11px; font-weight: bold; color: #5A7896; text-align: right; }
+.snowman-double { margin-bottom: 4px; padding: 3px 8px; border-radius: 8px; background-color: #FFE7A3; color: #7A5200; font-size: 11px; font-weight: bold; text-align: center; }
+.snowman-scene { overflow: hidden; border-radius: 10px; }
+.snowman-scene > svg { display: block; width: 100%; height: auto; }
+.snowman-plate { margin: 4px 0 0; text-align: center; }
+.snowman-name { display: inline-block; font-size: 14px; font-weight: bold; color: #3B6E99; }
+.snowman-go { display: block; width: 100%; margin-top: 6px; padding: 5px 0; border: none; border-radius: 10px; background-color: #3E8ED0; color: #FFFFFF; font-size: 12px; font-weight: bold; cursor: pointer; }
+
+/* ===== 도감 이벤트 공용 칸 (body-render.js dexGrid·dexStages. 단계 칸은 운동회 .sports-stage) ===== */
+.dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.dex-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; border-radius: 8px; background-color: #EEF4FA; text-align: center; }
+.dex-off { opacity: 0.6; }
+.dex-sp { background-color: #FFF3C4; box-shadow: inset 0 0 0 1px #F0C24A; }
+.dex-icon { width: 40px; height: 26px; }
+.dex-icon > svg { display: block; width: 100%; height: 100%; }
+.dex-name { font-size: 11px; font-weight: bold; }
+.dex-count { font-size: 10px; opacity: 0.8; }
+.dex-trade { margin-top: 2px; padding: 1px 6px; border: none; border-radius: 8px; background-color: #E8A33A; color: #FFFFFF; font-size: 10px; font-weight: bold; cursor: pointer; }
+
+/* ===== 2027 여름 바다 낚시 (body-render.js drawFishingPanel). PC·모바일 공용 ===== */
+.fish-panel { height: 100%; overflow-x: hidden; overflow-y: auto; color: #1F3550; }
+.fish-head { display: flex; align-items: center; gap: 6px; margin: 2px 0 4px; }
+.fish-bait { flex-shrink: 0; padding: 2px 10px; border-radius: 10px; background-color: #2F86C8; color: #FFFFFF; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.fish-spots { display: flex; flex: 1; gap: 3px; min-width: 0; }
+.fish-spot { flex: 1; min-width: 0; padding: 3px 2px; border-radius: 8px; background-color: #E3EEF7; font-size: 11px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.fish-spot-on { background-color: #2F86C8; color: #FFFFFF; cursor: default; }
+.fish-spot-lock { opacity: 0.55; }
+.fish-scene { overflow: hidden; border-radius: 10px; }
+.fish-scene > svg { display: block; width: 100%; height: auto; }
+.fish-bobber, .fish-line, .fish-ripple { opacity: 0; }
+.fish-wait .fish-bobber, .fish-wait .fish-line, .fish-bite .fish-bobber, .fish-bite .fish-line, .fish-bite .fish-ripple { opacity: 1; }
+.fish-bobber { transform-box: fill-box; transform-origin: center; }
+.fish-wait .fish-bobber { animation: fish-bob 1.4s ease-in-out infinite; }
+.fish-bite .fish-bobber { animation: fish-dip 0.25s ease-in-out infinite alternate; }
+.fish-bite .fish-ripple { transform-box: fill-box; transform-origin: center; animation: fish-ripple 0.5s ease-out infinite; }
+@keyframes fish-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
+@keyframes fish-dip { 0% { transform: translateY(1px); } 100% { transform: translateY(5px); } }
+@keyframes fish-ripple { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+.fish-state { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; margin: 4px 0; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+.fish-last-icon { flex-shrink: 0; width: 36px; height: 22px; }
+.fish-last-icon > svg { display: block; width: 100%; height: 100%; }
+.fish-btn { display: block; width: 100%; margin-bottom: 6px; padding: 6px 0; border: none; border-radius: 10px; background-color: #2F86C8; color: #FFFFFF; font-size: 13px; font-weight: bold; cursor: pointer; }
+.fish-btn:disabled { background-color: #BCC6D1; cursor: default; }
+.fish-btn-hot { background-color: #E8463C; animation: fish-hot 0.25s ease-in-out infinite alternate; }
+@keyframes fish-hot { 0% { transform: scale(1); } 100% { transform: scale(1.03); } }
+.fish-sub { margin: 2px 2px 3px; font-size: 12px; font-weight: bold; }
+.fish-rank { margin-top: 6px; padding: 5px 8px; border-radius: 8px; background-color: #EAF2FB; }
+.fish-rank-title { margin-bottom: 3px; font-size: 12px; font-weight: bold; }
+.fish-rank-help { font-size: 10px; font-weight: normal; opacity: 0.7; }
+.fish-rank-row { display: flex; align-items: center; gap: 6px; padding: 1px 0; font-size: 11px; }
+.fish-rank-icon { flex-shrink: 0; width: 24px; height: 15px; }
+.fish-rank-icon > svg { display: block; width: 100%; height: 100%; }
+.fish-rank-name { flex-shrink: 0; width: 64px; font-weight: bold; }
+.fish-rank-size { flex-shrink: 0; width: 56px; text-align: right; }
+.fish-rank-nick { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .fish-wait .fish-bobber, .fish-bite .fish-bobber, .fish-bite .fish-ripple, .fish-btn-hot { animation: none; } }
+
+/* ===== 2028 봄 소풍 보물찾기 (body-render.js drawPicnicPanel). PC·모바일 공용 ===== */
+.pic-panel { height: 100%; overflow-x: hidden; overflow-y: auto; color: #2C4A22; }
+.pic-head { display: flex; align-items: center; gap: 6px; margin: 2px 0 4px; }
+.pic-chance { flex-shrink: 0; padding: 2px 10px; border-radius: 10px; background-color: #5DAF3E; color: #FFFFFF; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.pic-map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; border-radius: 10px; background: linear-gradient(180deg, #D5EFC0, #A9D98A); }
+.pic-cell { position: relative; height: 52px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.25); cursor: pointer; }
+.pic-cell:hover { background-color: rgba(255, 255, 255, 0.55); }
+.pic-cell > svg { display: block; width: 100%; height: 100%; }
+.pic-done > svg { opacity: 0.45; }
+.pic-legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; text-align: center; }
+.pic-legend-name { font-size: 11px; font-weight: bold; }
+.pic-legend-icons { display: flex; justify-content: center; gap: 2px; }
+.pic-legend-icons > div { width: 22px; height: 14px; }
+.pic-legend-icons svg { display: block; width: 100%; height: 100%; }
+.pic-found { position: absolute; right: 3px; bottom: 3px; width: 34px; height: 22px; }
+.pic-found > svg, .pic-last-icon > svg { display: block; width: 100%; height: 100%; }
+.pic-new .pic-found { animation: pic-pop 0.5s ease-out; }
+.pic-gold svg, .pic-panel .dex-sp .dex-icon svg { filter: sepia(1) saturate(3.5) hue-rotate(-12deg) brightness(0.95) drop-shadow(0 0 1.5px #B8860B); }
+.pic-shake { animation: pic-shake 0.3s ease-in-out infinite; }
+@keyframes pic-shake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@keyframes pic-pop { 0% { transform: translateY(8px) scale(0.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.pic-state { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; margin: 4px 0; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+.pic-last-icon { flex-shrink: 0; width: 36px; height: 22px; }
+.pic-sub { margin: 2px 2px 3px; font-size: 12px; font-weight: bold; }
+@media (prefers-reduced-motion: reduce) { .pic-shake, .pic-new .pic-found, .breeze-ch { animation: none; } }
+/* 2027 한글날 말모이 (body-render.js malRender): 한지 바탕의 사전 14쪽, 쪽지만큼 아래부터 먹물이 차오르고 엮인 쪽은 붉은 책갈피 */
+.mal-panel { height: 100%; overflow-x: hidden; overflow-y: auto; color: #3B2F22; }
+.mal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 0 4px; }
+.mal-chip { flex-shrink: 0; padding: 2px 10px; border-radius: 10px; background-color: #8B5A2B; color: #FFFFFF; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.mal-spare { font-size: 11px; font-weight: bold; opacity: 0.8; }
+.mal-book { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 6px; border-radius: 8px; background-color: #E9DCC2; box-shadow: inset 0 0 0 2px #CDB78F; }
+.mal-page { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 54px; border-radius: 3px; background-color: #FBF6EA; box-shadow: 1px 1px 0 #CDB78F; }
+.mal-jamo { font-family: "Batang", "바탕", "Nanum Myeongjo", "Noto Serif KR", serif; font-size: 22px; font-weight: bold; line-height: 1; color: #B4A893; }
+.mal-count { margin-top: 3px; font-size: 10px; font-weight: bold; opacity: 0.75; }
+.mal-full { background-color: #FFFDF6; }
+.mal-full .mal-jamo { color: #2B2118; }
+.mal-full::after { content: ""; position: absolute; top: 0; right: 4px; width: 6px; height: 15px; background-color: #B23A2A; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+.mal-extra { position: absolute; top: 2px; left: 3px; font-size: 9px; font-weight: bold; color: #8B5A2B; }
+.mal-can { cursor: pointer; }
+.mal-can:hover { box-shadow: 0 0 0 2px #E8A33A; }
+.mal-state { display: flex; align-items: center; justify-content: center; min-height: 26px; margin: 4px 0; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+
+/* ===== 2028 한글날 잠든 낱말 깨우기 (body-render.js wakeRender) =====
+   어두운 서고(책장 줄)에 내가 깨운 낱말이 빛난다. 낱말 크기·밝기는 점수에 따라 코드가 정함 */
+.wake-panel { height: 100%; overflow-x: hidden; overflow-y: auto; }
+.wake-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 0 4px; }
+.wake-chip { flex-shrink: 0; padding: 2px 10px; border-radius: 10px; background-color: #2B2340; color: #FFD66B; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.wake-count { font-size: 11px; font-weight: bold; opacity: 0.8; }
+.wake-shelf {
+	display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; justify-content: center; gap: 0 12px; min-height: 120px; max-height: 200px; overflow-y: auto;
+	padding: 0 8px 4px; border-radius: 8px; box-shadow: inset 0 0 0 2px #4A3F2E;
+	background-color: #1A1626; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 28px, rgba(140, 100, 55, 0.35) 28px, rgba(140, 100, 55, 0.35) 30px), radial-gradient(ellipse at 50% 0%, #3A3150 0%, #1E1A2B 65%, #15121E 100%);
+}
+.wake-word { font-family: "Batang", "바탕", "Nanum Myeongjo", "Noto Serif KR", serif; font-weight: bold; line-height: 30px; white-space: nowrap; animation: wake-glow 3s ease-in-out infinite; }
+@keyframes wake-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+.wake-empty { margin: auto; padding: 0 10px; color: #8C84A0; font-size: 12px; text-align: center; word-break: keep-all; }
+.wake-more { color: #8C84A0; font-size: 11px; line-height: 30px; white-space: nowrap; }
+.wake-state { display: flex; align-items: center; justify-content: center; min-height: 26px; margin: 4px 0; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+@media (prefers-reduced-motion: reduce) { .wake-word { animation: none; } }
+
+/* ===== 2027 끄투엔 2주년 (body-render.js drawAnniv2Panel·photoRender·arc*). 위 탭 두 개 + 아래 창 ===== */
+.an2-tabs { display: flex; gap: 4px; height: 26px; margin-bottom: 4px; }
+.an2-tab {
+	display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; border-radius: 8px;
+	background-color: rgba(127, 140, 160, 0.15); font-size: 12px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; opacity: 0.75;
+}
+.an2-tab-on { background-color: #D9902B; color: #FFFFFF; opacity: 1; cursor: default; }
+.an2-body { height: calc(100% - 30px); overflow-x: hidden; overflow-y: auto; }
+/* 함께 찍은 사진: 코르크판 위 사진들 */
+.photo-head { display: flex; justify-content: center; margin: 2px 0 4px; }
+.photo-chip { padding: 2px 12px; border-radius: 10px; background-color: #6B4A2B; color: #FFE7B8; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.photo-album {
+	display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 10px 8px; min-height: 120px; max-height: 230px; overflow-y: auto;
+	padding: 10px 6px; border-radius: 8px; box-shadow: inset 0 0 0 2px #8A6540;
+	background-color: #C89B6A; background-image: radial-gradient(rgba(90, 60, 30, 0.25) 1px, transparent 1.5px); background-size: 7px 7px;
+}
+.photo-card { width: 78px; padding: 5px 5px 3px; background-color: #FFFDF7; box-shadow: 0 2px 4px rgba(40, 25, 10, 0.4); text-align: center; }
+.photo-pic { width: 68px; height: 68px; margin: 0 auto; overflow: hidden; background-color: #DCE9F2; }
+.photo-nick { margin-top: 3px; color: #333333; font-size: 11px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photo-date { color: #8A8A8A; font-size: 10px; }
+.photo-empty { margin: auto; padding: 0 10px; color: #4A3220; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+.photo-more { align-self: center; color: #4A3220; font-size: 11px; font-weight: bold; white-space: nowrap; }
+.photo-state { display: flex; align-items: center; justify-content: center; min-height: 26px; margin: 4px 0; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+/* 모레미 오락실 */
+.arc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 6px; }
+.arc-chip { padding: 2px 10px; border-radius: 10px; background-color: #22183A; color: #FFD66B; font-size: 12px; font-weight: bold; white-space: nowrap; }
+.arc-chip-box { color: #9FE3FF; }
+.arc-buy { background-color: #7A4FC9; }
+.arc-machines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.arc-machine { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 5px; border-radius: 10px; background-color: #2A2148; color: #E8E4F5; box-shadow: inset 0 -4px 0 #1A1430; }
+.arc-name { font-size: 12px; font-weight: bold; color: #FFD66B; text-align: center; }
+.arc-preview-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 74px; padding: 3px; border-radius: 6px; background-color: #0A0A14; box-sizing: border-box; }
+.arc-preview { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.arc-desc { min-height: 42px; font-size: 10px; line-height: 1.4; text-align: center; word-break: keep-all; opacity: 0.85; }
+.arc-best { font-size: 11px; font-weight: bold; }
+.arc-goals { display: flex; gap: 4px; }
+.arc-goal { padding: 0 6px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.12); font-size: 10px; font-weight: bold; white-space: nowrap; }
+.arc-goal-on { background-color: #2F9E58; color: #FFFFFF; }
+.arc-start { margin-top: 2px; }
+.arc-state { display: flex; align-items: center; justify-content: center; min-height: 26px; margin: 4px 0; font-size: 12px; font-weight: bold; text-align: center; word-break: keep-all; }
+/* 한 판 하는 중 */
+.arc-play { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; background-color: #2A2148; color: #E8E4F5; }
+.arc-hud { min-height: 34px; font-size: 12px; font-weight: bold; text-align: center; }
+.arc-word { color: #FFD66B; font-size: 14px; }
+.arc-screen-wrap { position: relative; padding: 4px; border-radius: 6px; background-color: #0A0A14; line-height: 0; }
+.arc-screen { display: block; width: 300px; max-width: 100%; height: auto; image-rendering: pixelated; touch-action: none; }
+.arc-g0 .arc-screen { width: 450px; }
+.arc-g1 .arc-screen { width: 240px; }
+.arc-g2 .arc-screen { width: 360px; }
+.arc-pad { display: none; gap: 8px; }
+.arc-btn {
+	display: flex; align-items: center; justify-content: center; width: 52px; height: 44px; border-radius: 10px; background-color: #4A3D78; color: #FFFFFF;
+	font-size: 18px; user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer;
+}
+.arc-btn:active { background-color: #6A5AA8; }
+.arc-g2 .arc-btn-A { width: 140px; }
+.arc-keys { font-size: 11px; opacity: 0.8; text-align: center; }
+.arc-done .arc-pad, .arc-done .arc-quit, .arc-done .arc-keys { visibility: hidden; }
+.arc-over {
+	position: absolute; inset: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+	background-color: rgba(10, 10, 20, 0.72); line-height: normal;
+}
+.arc-over-score { color: #FFFFFF; font-size: 28px; font-weight: bold; }
+.arc-over-best { color: #C9CBE8; font-size: 12px; font-weight: bold; }
+.arc-over-rec { color: #FFD66B; font-size: 14px; }
+.arc-over-msg { max-width: 90%; color: #FF9A9A; font-size: 12px; text-align: center; word-break: keep-all; }
+.arc-over-btns { display: flex; gap: 6px; margin-top: 4px; }
+.arc-back { background-color: #6B6880; }
+/* 휴대폰·터치 화면: 단추 보이기, 오락기 카드는 한 줄에 하나 */
+@media (pointer: coarse) { .arc-pad { display: flex; } }
+@media (max-width: 400px) {
+	.arc-machines { grid-template-columns: 1fr; }
+	.arc-desc { min-height: 0; }
+	.photo-card { width: 70px; }
+	.photo-pic { width: 60px; height: 60px; }
+}
+
+/* ===== 일일 과제 (body-render.js dailyTabs·drawDailyPanel). 이벤트 창 위 탭 + #daily-panel. PC·모바일 공용 =====
+   탭 높이(26 + 아래 4)는 body-render.js DAILY_TAB_H(30)와 같아야 함 */
+.daily-tabs { display: flex; gap: 4px; height: 26px; margin-bottom: 4px; }
+.daily-tab {
+	display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; border-radius: 8px;
+	background-color: rgba(127, 140, 160, 0.15); font-size: 12px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; opacity: 0.75;
+}
+.daily-tab-on { background-color: #2F6FC0; color: #FFFFFF; opacity: 1; cursor: default; }
+.daily-panel { height: 100%; overflow-x: hidden; overflow-y: auto; }
+.daily-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 2px 2px 8px; }
+.daily-today { font-size: 15px; font-weight: bold; }
+.daily-reset { font-size: 11px; opacity: 0.7; }
+.daily-row {
+	display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 8px; border-radius: 10px;
+	border-left: 5px solid #8FBF6A; background-color: rgba(127, 140, 160, 0.1);
+}
+.daily-tier1 { border-left-color: #E8A33A; }
+.daily-tier2 { border-left-color: #D9534F; }
+.daily-row-done { background-color: rgba(255, 210, 90, 0.25); }
+.daily-row-claimed { opacity: 0.6; }
+.daily-badge { flex-shrink: 0; width: 42px; padding: 2px 0; border-radius: 10px; background-color: #8FBF6A; color: #FFFFFF; font-size: 11px; font-weight: bold; text-align: center; }
+.daily-tier1 .daily-badge { background-color: #E8A33A; }
+.daily-tier2 .daily-badge { background-color: #D9534F; }
+.daily-main { flex: 1; min-width: 0; }
+.daily-text { font-size: 12px; font-weight: bold; line-height: 1.35; word-break: keep-all; }
+.daily-bar { height: 6px; margin-top: 5px; overflow: hidden; border-radius: 3px; background-color: rgba(127, 140, 160, 0.25); }
+.daily-fill { height: 100%; border-radius: 3px; background-color: #2F6FC0; }
+.daily-row-done .daily-fill, .daily-row-claimed .daily-fill { background-color: #E8A33A; }
+.daily-count { margin-top: 3px; font-size: 10px; opacity: 0.7; }
+.daily-side { display: flex; flex-direction: column; flex-shrink: 0; align-items: center; gap: 4px; width: 58px; }
+.daily-reward { font-size: 12px; font-weight: bold; }
+.daily-btn { padding: 3px 10px; border: none; border-radius: 10px; background-color: #2F6FC0; color: #FFFFFF; font-size: 11px; font-weight: bold; cursor: pointer; }
+.daily-btn:disabled { background-color: #BCC6D1; cursor: default; }
+.daily-state { font-size: 10px; font-weight: bold; }
+.daily-help { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background-color: rgba(127, 140, 160, 0.1); font-size: 11px; line-height: 1.5; }
 
 /* ===== 이벤트가 없을 때의 미니게임 (minigame.js). PC·모바일, 기존·신 UI 공용. 판 크기는 JS가 .mini-board 크기에 맞춤 ===== */
 #event-mini-panel { display: flex; flex-direction: column; }

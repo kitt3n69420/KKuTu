@@ -182,6 +182,10 @@ process.on("message", function (msg) {
         delete ROOM[msg.id];
       }
       break;
+    case "withdraw":
+      // 회원 탈퇴: 마스터가 알려 줌 (kkutu.js exports.withdraw)
+      KKuTu.withdraw(msg.id, msg.step);
+      break;
     default:
       JLog.warn(`Unhandled IPC message type: ${msg.type}`);
   }

@@ -83,6 +83,7 @@ block Jungle
 	span#RELAY_HOST= locals.RELAY_HOST
 	span#MOREMI_PART= locals.MOREMI_PART.join(',')
 	span#AVAIL_EQUIP= locals.AVAIL_EQUIP.join(',')
+	span#ENHANCE_RULE= JSON.stringify(locals.ENHANCE_RULE)
 	span#NICKNAME_LIMIT= locals.NICKNAME_LIMIT ? JSON.stringify(locals.NICKNAME_LIMIT) : "{}"
 	span#RULE= JSON.stringify(locals.RULE)
 	span#OPTIONS= JSON.stringify(locals.OPTIONS)
@@ -149,6 +150,8 @@ block Middle
 		button#ReplayBtn.for-lobby(style='display: none; background-color: #D9FF82;', data-lang-key='replay')= L('replay')
 		button#LeaderboardBtn.for-lobby(style='display: none; background-color: #FFADD3;', data-lang-key='leaderboard', data-lang-raw)!= L('leaderboard')
 		button#ExchangeBtn.for-lobby(style='display: none; background-color: #FFE5AA;', data-lang-key='excWorkshop')= L('excWorkshop')
+		//- 일일 과제: 데스크톱만 따로 단추 (휴대폰은 이벤트 창 안의 탭, body-render.js dailyTabs)
+		button#DailyBtn.for-lobby(style='display: none; background-color: #BDE3F0;', data-lang-key='dailyTitle')= L('dailyTitle')
 		div#facebook-menu.fb-like.for-lobby.for-master.for-normal.for-gaming(data-href='https://kkutu-n.xyz', data-width='300', data-layout='button_count', data-action='like', data-show-faces='true', data-share='true')
 		div.ItemBar.for-gaming(style='display: none;')
 			each slot in [1, 2, 3, 4, 5]
@@ -888,6 +891,7 @@ block Middle
 			button#profile-kick(data-lang-key='kick')= L('kick')
 			button#profile-level(data-lang-key='aiSetting')= L('aiSetting')
 			button#profile-dress(data-lang-key='dress')= L('dress')
+			button#profile-withdraw(data-lang-key='withdraw')= L('withdraw')
 			button#profile-handover(data-lang-key='handover')= L('handover')
 	+Dialog('ReportDiag', 300, 330, 'report')
 		div.dialog-bar
@@ -1005,7 +1009,23 @@ block Middle
 		div.dialog-bar.tail-button
 			button#cfa-run(data-lang-key='cfCompose')= L('cfCompose')
 			button#cfa-preview
-	+Dialog('CraftingDiag', 500, 300, 'craftWorkshop')
+	//- 아이템 연구소 (2026-12-18): [조합] [강화] 탭. 위 줄만 조합 줄(#craft-top) ↔ 강화 줄(#enh-top)로 바뀌고 분류·아이템 목록(#craft-goods)은 같이 씀 (body-render.js labTab)
+	//- 강화 줄 내용은 body-render.js drawEnhance가 그림. 파괴 방지는 6강 이상을 시도할 때만 켤 수 있음
+	+Dialog('CraftingDiag', 500, 334, 'craftWorkshop')
+		div.dialog-bar.lab-tabs
+			button.lab-tab.selected(data-tab='craft', data-lang-key='labTabCraft')= L('labTabCraft')
+			button.lab-tab(data-tab='enhance', data-lang-key='labTabEnhance')= L('labTabEnhance')
+		div.dialog-bar#enh-top.lab-hidden
+			div#enh-item
+			div#enh-info
+			div#enh-protect-row
+				input#enh-protect(type='checkbox')
+				label(for='enh-protect', data-lang-key='enhProtect')= L('enhProtect')
+				select#enh-protect-rate
+					each p in locals.ENHANCE_RULE.PROTECT
+						option(value=p)= p + '%'
+				label#enh-mul
+			button#enh-run(data-lang-key='enhRun')= L('enhRun')
 		div.dialog-bar#craft-top(style='display: flex; align-items: center; gap: 5px; padding: 5px; border-bottom: 1px solid #CCCCCC; height: 64px;')
 			div#craft-tray(style='display: flex; align-items: center; gap: 5px; min-width: 110px;')
 			span#craft-arrow(style='font-size: 18px; color: #999;') &rArr;
@@ -1027,7 +1047,8 @@ block Middle
 	- var winterLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_27winter') !== -1;
 	//- 진행 중인 이벤트가 하나도 없으면 미니게임 네 가지 중 하나(minigame.js drawMiniGame). 손님도 할 수 있음
 	- var noneLive = !(locals.activeEventIds && locals.activeEventIds.length);
-	- var bigLive = annivLive || xmasLive || winterLive || noneLive;
+	//- 2027 벚꽃부터의 이벤트 창(#event-panel)·미니게임은 단추를 누를 때 고르므로(body-render.js openEventPanel) 추석 말고는 늘 큰 창
+	- var bigLive = !chuseokLive;
 	+Dialog('ExchangeDiag', bigLive ? 360 : 330, bigLive ? 480 : 420, chuseokLive ? 'eventMoonTab' : (annivLive ? 'annivTitle' : (xmasLive ? 'xmasTitle' : (winterLive ? 'winterTitle' : 'excWorkshop'))))
 		div.dialog-bar(style='padding: 5px;')
 			div#exc-list(style=`height: 380px; overflow-y: auto; ${chuseokLive || bigLive ? 'display: none;' : ''}`)
@@ -1038,8 +1059,8 @@ block Middle
 				div#event-xmas-panel(style='height: 440px;')
 			if winterLive
 				div#event-winter-panel(style='height: 440px;')
-			if noneLive
-				div#event-mini-panel(style='height: 440px;')
+			div#event-mini-panel(style=`height: 440px; ${noneLive ? '' : 'display: none;'}`)
+			div#event-panel(style='height: 440px; display: none;')
 	if winterLive
 		+Dialog('WinterStallDiag', 360, 480, 'winterStallTitle')
 			div.dialog-bar(style='padding: 5px;')

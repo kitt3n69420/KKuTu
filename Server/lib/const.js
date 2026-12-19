@@ -609,7 +609,7 @@ exports.RULE = {
 	'KCB': {
 		lang: "ko",
 		rule: "Chainbattle",
-		opts: ["ext", "str", "loa", "one", "drg", "ljn"],
+		opts: ["ext", "str", "loa", "no2", "one", "drg", "ljn"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -619,7 +619,7 @@ exports.RULE = {
 	'ECB': {
 		lang: "en",
 		rule: "Chainbattle",
-		opts: ["ext", "one", "drg", "ljn"],
+		opts: ["ext", "no2", "one", "drg", "ljn"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -720,7 +720,7 @@ exports.RULE = {
 	'KWS': {
 		lang: "ko",
 		rule: "Wordstack",
-		opts: ["ext", "drg"],
+		opts: ["ext", "no2", "drg"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -730,7 +730,7 @@ exports.RULE = {
 	'EWS': {
 		lang: "en",
 		rule: "Wordstack",
-		opts: ["drg"],
+		opts: ["no2", "drg"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -1014,7 +1014,7 @@ exports.RULE = {
 	'KBR': {
 		lang: "ko",
 		rule: "Brawl",
-		opts: ["ext", "str", "loa", "one", "drg", "qdc", "ljn"],
+		opts: ["ext", "str", "loa", "no2", "one", "drg", "qdc", "ljn"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -1024,7 +1024,7 @@ exports.RULE = {
 	'EBR': {
 		lang: "en",
 		rule: "Brawl",
-		opts: ["ext", "one", "drg", "qdc", "ljn"],
+		opts: ["ext", "no2", "one", "drg", "qdc", "ljn"],
 		time: 1,
 		ai: true,
 		big: false,
@@ -1461,8 +1461,15 @@ exports.getCraftGroup = function (itemId) {
 	return exports.CRAFT_GROUPS[itemId] || null;
 };
 
+// 개발 서버 시험용 가짜 시계: 환경 변수 KKT_FAKE_NOW(예: 2027-03-20T00:05:00+09:00)를 주고 서버를 켜면
+// 이벤트 판정·판매 시작 판정만 그 시각부터 흐른다. 운영에서는 주지 않음 (없으면 진짜 시각)
+var FAKE_NOW_SHIFT = process.env['KKT_FAKE_NOW'] ? (Date.parse(process.env['KKT_FAKE_NOW']) - Date.now()) || 0 : 0;
+exports.eventNow = function () {
+	return Date.now() + FAKE_NOW_SHIFT;
+};
 exports.isEventActive = function (ev) {
-	var now = new Date();
+	var nowMs = exports.eventNow();
+	var now = new Date(nowMs);
 	var start = new Date(ev.start);
 	var end = new Date(ev.end);
 	if (start.getFullYear() === 1970) {
@@ -1471,7 +1478,7 @@ exports.isEventActive = function (ev) {
 		var endMD = end.getMonth() * 100 + end.getDate();
 		return nowMD >= startMD && nowMD <= endMD;
 	}
-	return Date.now() >= ev.start && Date.now() <= ev.end;
+	return nowMs >= ev.start && nowMs <= ev.end;
 };
 
 exports.BOT_ITEM_WEIGHTS = {
@@ -1606,5 +1613,274 @@ exports.XMAS = {
 	UNKNOWN_MUL: 0.1,
 	XBB_MUL: 0.02,
 	SOLO_MUL: 0.01
+};
+// 2027 벚꽃부터: 게임이 끝날 때 주는 이벤트 재화 (room.js giveEventEarn). 이벤트마다 한 줄
+// { EVENT_ID, KEY: event_state.key, CHAT: 채팅 알림 언어 코드, EXP_PER_STAR, MODE_MUL, UNKNOWN_MUL, XBB_MUL, SOLO_MUL, DOUBLE_DAYS }
+// 양은 1주년 별가루 식(annivStarCount), 잠수 판(득점·공격 0회)은 0. DOUBLE_DAYS: 두 배로 주는 KST 날짜 ["MM-DD", ...] (없으면 [])
+// 2027 봄 벚꽃 이벤트 (2027-03-20 00:00 ~ 2027-04-20 00:00 KST): 흩날려라, 벚꽃잎!
+// 게임이 끝나면 받을 꽃잎(event_state 'pending')이 쌓이고, 이벤트 창에서 떨어지는 꽃잎을 받은 만큼 pending이 줄고 가방에 꽃잎(PETAL)이 들어온다.
+// 꽃잎은 교환(itemexc)으로 이벤트 아이템 6개와 바꾼다. 이벤트가 끝나면 남은 꽃잎은 회수(event.eventitem)
+exports.SAKURA = {
+	EVENT_ID: "kkn_27sakura",
+	PETAL: "sakura_petal",
+	CATCH_MAX: 200 // 한 번에 저장하는 꽃잎 상한 (창이 몇 초마다 묶어서 저장)
+};
+// 2027 여름 바다 낚시 (2027-07-16 00:00 ~ 2027-09-01 00:00 KST): 월척을 낚아라!
+// 게임이 끝나면 미끼(event_state BAIT)가 쌓인다(EVENT_EARN). 이벤트 창에서 낚싯대를 던져 입질 때 당기면 미끼 1개로 물고기 1마리 (major.js /event/fishing/catch).
+// 어떤 물고기가 몇 cm인지는 낚아 올릴 때 서버가 정한다. 놓치거나 일찍 당기면 서버에 묻지 않으므로 미끼는 그대로.
+// 크기는 mm로 저장. 크기 = min + (max - min) × 난수^SIZE_POW, big 이상이면 월척 (물고기마다 약 11~14%).
+// 낚시터 3곳, 곳마다 2종. open = 열리는 데 필요한 도감 종 수. 단계: 도감 2/4/6종 → 월척 2/4/6종.
+// 같은 물고기 TRADE마리 → 아직 없는 물고기 중 앞 번호 1마리 (크기는 월척 아래로). 이번 주(월요일 0시부터) 물고기별 가장 큰 기록은 순위로 보여 줌.
+// 저장·바꾸기·단계 받기는 도감 이벤트 공용(major.js dexRoutes). event_state 키: RES(미끼), seen(도감 비트), sp(월척 비트), n0~n5(가진 수), b0~b5(최고 크기 mm),
+// claimed(받은 단계 비트), w<그 주 월요일 YYYYMMDD>:<번호>(그 주 최고 크기, 순위용). STAGES의 seen = 도감 종 수, special = 월척 종 수
+exports.FISHING = {
+	EVENT_ID: "kkn_27fishing",
+	RES: "bait",
+	FISH: [
+		{ id: "goby", min: 80, max: 220, big: 190 }, // 망둥어
+		{ id: "mackerel", min: 200, max: 450, big: 400 }, // 고등어
+		{ id: "rockfish", min: 200, max: 500, big: 440 }, // 우럭
+		{ id: "seabream", min: 250, max: 550, big: 500 }, // 감성돔
+		{ id: "yellowtail", min: 500, max: 1000, big: 900 }, // 방어 (드묾)
+		{ id: "tuna", min: 1000, max: 2500, big: 2200 } // 참다랑어 (전설)
+	],
+	SIZE_POW: 1.6,
+	SPOTS: [
+		{ fish: [0, 1], weight: [55, 45], open: 0 }, // 방파제
+		{ fish: [2, 3], weight: [55, 45], open: 2 }, // 갯바위
+		{ fish: [4, 5], weight: [75, 25], open: 4 } // 먼바다 배
+	],
+	TRADE: 3,
+	STAGES: [
+		{ seen: 2, item: "fishing_rod" },
+		{ seen: 4, item: "fishing_hat" },
+		{ seen: 6, item: "life_vest" },
+		{ special: 2, item: "sea_nick" },
+		{ special: 4, item: "breakwater" },
+		{ special: 6, item: "sea_spray" }
+	]
+};
+// 2028 봄 소풍 보물찾기 (2028-05-07 00:00 ~ 2028-06-07 00:00 KST)
+// 게임이 끝나면 찾기 기회(event_state RES)가 쌓인다(EVENT_EARN). 이벤트 창의 숲 지도 9칸(덤불·바위·나무 구멍)을 누르면 기회 1번으로 보물 1개 (major.js /event/picnic/catch).
+// 어떤 보물인지는 서버가 정함: 곳마다 나오는 보물이 다르고(PLACES), 가끔 황금빛(GOLD). 도감·바꾸기·단계는 바다 낚시와 같은 도감 공용 장치(dexRoutes)
+exports.PICNIC = {
+	EVENT_ID: "kkn_28picnic",
+	RES: "chance",
+	ITEMS: [{ id: "acorn" }, { id: "clover" }, { id: "pinecone" }, { id: "ladybug" }, { id: "pebble" }, { id: "feather" }], // 도토리, 네잎클로버, 솔방울, 무당벌레, 조약돌, 깃털
+	GOLD: 0.12, // 황금빛으로 나올 확률
+	PLACES: [
+		{ items: [3, 5, 1], weight: [50, 30, 20] }, // 덤불: 무당벌레·깃털·네잎클로버(드묾)
+		{ items: [4, 5, 3], weight: [55, 25, 20] }, // 바위: 조약돌·깃털·무당벌레
+		{ items: [0, 2, 5], weight: [50, 40, 10] } // 나무 구멍: 도토리·솔방울·깃털
+	],
+	MAP: [0, 1, 2, 2, 0, 1, 1, 2, 0], // 숲 지도 3×3 칸의 곳 (0 덤불, 1 바위, 2 나무 구멍)
+	TRADE: 3, // 같은 보물 이만큼 → 아직 없는 보물 1개 (황금 아님)
+	STAGES: [
+		{ seen: 2, item: "four_leaf_clover" },
+		{ seen: 4, item: "explorer_hat" },
+		{ seen: 6, item: "magnifier" },
+		{ special: 2, item: "breeze_nick" },
+		{ special: 4, item: "forest_glade" },
+		{ special: 6, item: "butterflies" }
+	]
+};
+// 2027 한글날: 우리말 큰사전, 말모이 (2027-09-25 00:00 ~ 2027-10-25 00:00 KST). 안내문·이름·한국어 설명에 외래어를 쓰지 않음 ('핑'은 씀)
+// 한국어 놀이(RULE lang "ko")가 끝나면, 이번 판에 쓴 낱말(kkutu.js eventWord) 중 외래어·어인정이 아닌 사전 낱말
+// (kkutu_ko에서 flag & 3 = 0, 품사에 INJEONG 없음)마다 그 낱말 첫 자음(된소리는 예사소리) 쪽지 1장 (room.js giveMalmoiNotes).
+// 한 판에 받는 수 = 별가루 식(annivStarCount: 경험치·혼자·언노운)과 HARD_CAP 중 작은 쪽. 낱말을 가리기 어려운 놀이(RANDOM_MODES)는 그 수만큼 무작위 자음(WEIGHT 비율).
+// 사전 14쪽(ㄱ~ㅎ): 쪽마다 쪽지가 NEED장 모이면 그 쪽이 엮임. 쪽을 채우고 남는 쪽지 TRADE장 → 아직 안 엮인 쪽 쪽지 1장 (major.js /event/malmoi/*).
+// event_state 키: n<번호> = 그 자음 쪽지 수(쪽에 든 것 포함), claimed = 받은 단계 비트
+exports.MALMOI = {
+	EVENT_ID: "kkn_27malmoi",
+	JAMO: ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"],
+	// 첫소리 19개(ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ) → 쪽 번호
+	CHO_PAGE: [0, 0, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13],
+	// 쪽마다 필요한 쪽지. 1군 ㄱㄴㅁㅅㅇ 10장, 2군 ㄷㅂㅈㅊㅎ 7장, 3군 ㄹㅋㅌㅍ 5장 (슉슉 자음 묶음을 첫 자음 빈도에 맞춰 나눔, 2026-12-17 사용자 결정).
+	// 모의실험(WEIGHT로 쪽지를 뽑고 바꾸기 포함) 가운값: 쪽지 약 60장이면 3쪽, 약 98장이면 7쪽, 약 166장이면 14쪽
+	NEED: [10, 10, 7, 5, 10, 7, 10, 10, 7, 7, 5, 5, 5, 7],
+	// 무작위 쪽지의 자음 비율 = 쪽지가 되는 사전 낱말이 실제로 쓰인 비율(%) (2026-12 개발 DB hit 기준)
+	WEIGHT: [16.4, 6.6, 8.3, 0.5, 5.4, 7.1, 13.1, 17.6, 13.1, 4.2, 0.4, 1.9, 1.8, 3.7],
+	TRADE: 3,
+	// 한 판 상한: 경험치 500이면 약 2장, 1500이면 약 5장, 3000이면 약 9장 (EXP_PER_STAR 100), 많아도 HARD_CAP장. 10/9 한글날은 두 배
+	EXP_PER_STAR: 100, MODE_MUL: { KQZ: 0.3, KRT: 0.3 }, UNKNOWN_MUL: 0.1, XBB_MUL: 0.02, SOLO_MUL: 0.01,
+	HARD_CAP: 12,
+	RANDOM_MODES: ["KQZ", "KRT"], // 스피드퀴즈(답이 사전 낱말이 아님)·리듬 타자(낱말 없음)
+	DOUBLE_DAYS: ["10-09"],
+	STAGES: [
+		{ pages: 3, item: "calligraphy_brush" },
+		{ pages: 5, item: "round_glasses" },
+		{ pages: 7, item: "teacher_beard" },
+		{ pages: 10, item: "fedora" },
+		{ pages: 12, item: "manuscript_paper" },
+		{ pages: 14, item: "lattice_door" }
+	]
+};
+// 2028 한글날: 잠든 낱말 깨우기 (2028-09-20 00:00 ~ 2028-10-20 00:00 KST). 안내문·이름·한국어 설명에 외래어를 쓰지 않음 ('핑'은 씀)
+// 거의 쓰이지 않은 낱말을 쓰면 점수: 판이 끝날 때 이번 판 낱말(kkutu.js eventWord)의 사전 히트를 읽어 101이면 10점, 102면 9점 … 110이면 1점
+// (기본 히트 100, 낱말을 받아 줄 때 히트를 올리는 놀이(RULES)만 대상이라 처음 깨운 사람이 101을 봄. 100 이하는 특수용이라 제외).
+// 같은 낱말은 사람마다 한 번만(event_words 표). 한 판에 깨우는 낱말 수 = 별가루 식(annivStarCount)과 HARD_CAP 중 작은 쪽, 한국어 놀이만, 10/9는 점수 두 배 (room.js giveWakeWords).
+// event_state 키: score = 점수, claimed = 받은 단계 비트 (major.js /event/wakeword/*)
+exports.WAKEWORD = {
+	EVENT_ID: "kkn_28wakeword",
+	RES: "score",
+	RULES: ["Classic", "Daneo", "Free", "Market"], // 낱말을 받아 줄 때 사전 히트를 올리는 놀이 (classic·daneo·free·market.js)
+	// 한 판 상한: 경험치 500이면 약 1개, 1500이면 약 3개, 3000이면 약 6개 (EXP_PER_STAR 150), 많아도 HARD_CAP개
+	EXP_PER_STAR: 150, MODE_MUL: {}, UNKNOWN_MUL: 0.1, XBB_MUL: 0.02, SOLO_MUL: 0.01,
+	HARD_CAP: 5,
+	DOUBLE_DAYS: ["10-09"],
+	STAGES: [
+		{ score: 30, item: "oil_lamp" },
+		{ score: 80, item: "sleepy_eyes" },
+		{ score: 160, item: "pajamas" },
+		{ score: 280, item: "dawn_nick" },
+		{ score: 420, item: "old_library" },
+		{ score: 600, item: "fireflies" }
+	]
+};
+// ===== 2027 끄투엔 2주년 (2027-11-14 12:00 ~ 12-14 12:00 KST): 이벤트 행 하나에 두 이벤트 =====
+// 상태는 이벤트마다 다른 STATE_ID로 event_state에 둠 (받은 단계 claimed가 서로 섞이지 않게). 이벤트가 켜졌는지는 EVENT_ID 행으로 봄
+exports.ANNIV2 = { EVENT_ID: "kkn_2nd" };
+// 이벤트 1. 함께 찍은 사진: 판을 끝까지 함께한 서로 다른 사람마다 사진 1장(그때 상대의 모레미 모습·별명·날짜, event_photos 표).
+// 나는 잠수가 아니어야 하고 연습 판은 안 셈. 상대는 판이 끝날 때 남아 있던 사람(봇·손님 제외). room.js giveAnniv2Photos, major.js /event/photo/*
+// event_state 키: photos = 찍은 사진 수, claimed = 받은 단계
+exports.ANNIV2_PHOTO = {
+	EVENT_ID: exports.ANNIV2.EVENT_ID,
+	STATE_ID: "kkn_2nd_photo",
+	RES: "photos",
+	SHOW: 60, // 사진첩에 보여 줄 최근 사진 수
+	STAGES: [
+		{ photos: 2, item: "instant_camera" },
+		{ photos: 3, item: "heart_glasses" },
+		{ photos: 5, item: "b2_2ndaniv" },
+		{ photos: 10, item: "photographer_vest" },
+		{ photos: 15, item: "photo_frame" },
+		{ photos: 20, item: "photo_studio" }
+	]
+};
+// 이벤트 2. 모레미 오락실: 코인 1개로 오락기 한 판. 코인은 판이 끝날 때 경험치로 0~3개(EVENT_EARN, event_state coins = 번 코인)
+// 또는 상점에서 1,000핑(가방의 arcade_coin = 산 코인, SHOP_SALES). 번 코인을 먼저 씀. 끝나면 번 코인은 사라지고 산 코인은 가방에서 되팔기.
+// 오락기 3대(GAMES 순서 = 오락기 번호, 판정 코드는 Web/lib/kkutu/arcade_sim.js를 서버·창이 같이 씀). 판마다 서버가 씨앗값을 주고(event_plays 표),
+// 창이 보낸 입력 기록을 서버가 다시 돌려 점수를 정함. event_state 키: coins = 번 코인, b<번호> = 오락기별 최고 점수, claimed = 받은 단계
+exports.ANNIV2_ARCADE = {
+	EVENT_ID: exports.ANNIV2.EVENT_ID,
+	STATE_ID: "kkn_2nd_arcade",
+	RES: "coins",
+	COIN_ITEM: "arcade_coin",
+	COIN_COST: 1000,
+	GAMES: ["snake", "shooter", "runner"],
+	// 오락기마다 목표 점수 2개 = 단계 6개 (받는 순서와 상관없이 그 오락기 최고 점수로 판단).
+	// 300·900점: 사람 흉내 봇(읽는 시간·늦은 반응·조준 오차) 가운값이 대개 900~1500이라, 사람은 300은 몇 판이면, 900은 연습해야 닿게 잡음 (2026-12-18)
+	// 같은 날 뱀을 15×17칸(3:2 칸·낱말 한 칸)으로, 벽돌 깨기를 자모 쏘기로 바꾼 뒤 다시 잼: 뱀 가운값 980~1820, 자모 쏘기 1250~1850, 쏘기만 하고 안 움직이면 약 200
+	STAGES: [
+		{ game: 0, score: 300, item: "toy_hammer" },
+		{ game: 1, score: 300, item: "pixel_shades" },
+		{ game: 2, score: 300, item: "retro_headphones" },
+		{ game: 0, score: 900, item: "pixel_nick" },
+		{ game: 1, score: 900, item: "arcade_room" },
+		{ game: 2, score: 900, item: "arcade_bezel" }
+	]
+};
+// 이벤트 동안만 상점에서 파는 복각 아이템. 게임 서버가 5분마다(켤 때도) 그 이벤트가 켜져 있으면 가격을 COST로, 끝나면 BASE(원래 값)로 바꾼다 (Game/kkutu.js syncShopSales).
+// 지금 가격이 BASE·COST 중 반대쪽일 때만 바꾸므로 관리자가 다른 값으로 바꿔 둔 가격은 건드리지 않는다.
+// PAYBACK이 있으면 가격이 BASE(비매품)로 돌아간 뒤에도 그 값을 기준으로 되팔 수 있다 (major.js /payback). 돈 주고만 얻는 아이템에만 넣을 것
+exports.SHOP_SALES = [
+	{ ID: "beach", EVENT_ID: exports.FISHING.EVENT_ID, COST: 700, BASE: -1 }, // 2026 여름 바닷가: 2027 바다 낚시 동안 700핑 (예전에 공짜로 받은 사람이 있어 PAYBACK 없음)
+	{ ID: exports.ANNIV2_ARCADE.COIN_ITEM, EVENT_ID: exports.ANNIV2.EVENT_ID, COST: exports.ANNIV2_ARCADE.COIN_COST, BASE: -1, PAYBACK: exports.ANNIV2_ARCADE.COIN_COST } // 2주년 오락기 코인
+];
+// 아이템 강화 (사용자 사양 2026-12-18, 계획서 c:\myKKuTu\ENHANCE_PLAN.md). 대상 판정·비용·굴리기는 Web/enhance.js, 강화 길은 major.js /enhance
+// 가방(box)·착용(equip) 키: 0강 = 상점 id 그대로, n강 = id + SEP + n (예: redbere__3). 키가 DOM id·jQuery 선택자에 그대로 쓰여서 밑줄로 함
+// RATE[n-1] = n강으로 올릴 때 [성공, 파괴] 확률. 나머지는 실패(강 수 그대로). 비용 = 원래 값 × n/10
+// PROTECT = 파괴 방지 %: 파괴가 나오면 그 확률로 실패로 돌림. 비용 배수는 Web/enhance.js protectMul
+// EFFECT[n-1] = n강 아이템 효과(gEXP·gMNY·hEXP·hMNY) 배율 (게임 서버 applyEquipOptions, 클라이언트 explainGoods)
+// 클라이언트는 페이지의 #ENHANCE_RULE(main.js가 Enhance.rule()로 넘김)을 읽고, 키 풀기는 body.js itemBase·itemLevel 사본
+// PRICE = 값이 없는 조합 결과물을 강화할 때 효과로 매기는 값 (옵션 1당 핑). 상점 가격 규칙에서 뽑음: 경험치·핑 1%p = 100핑, 분당 경험치 1 = 50핑, 분당 핑 0.3 = 100핑
+exports.ENHANCE = {
+	MAX: 10,
+	SEP: "__",
+	RATE: [[0.8, 0], [0.65, 0], [0.5, 0], [0.35, 0], [0.2, 0], [0.5, 0.02], [0.4, 0.04], [0.3, 0.06], [0.2, 0.08], [0.1, 0.1]],
+	PROTECT: [35, 50, 65, 80],
+	EFFECT: [1.1, 1.2, 1.3, 1.45, 1.6, 1.75, 1.9, 2.1, 2.3, 2.5],
+	PRICE: { gEXP: 10000, gMNY: 10000, hEXP: 50, hMNY: 1000 / 3 }
+};
+var ENHANCE_KEY = /^(.+)__([1-9]|10)$/;
+// 키에서 상점 id (강화 안 한 키는 그대로)
+exports.itemBase = function (key) {
+	var m = typeof key === "string" && key.match(ENHANCE_KEY);
+
+	return m ? m[1] : key;
+};
+// 키의 강 수 (0 = 강화 안 함)
+exports.itemLevel = function (key) {
+	var m = typeof key === "string" && key.match(ENHANCE_KEY);
+
+	return m ? Number(m[2]) : 0;
+};
+exports.itemKey = function (base, lv) {
+	return lv > 0 ? base + exports.ENHANCE.SEP + lv : base;
+};
+// 그 키 아이템 효과에 곱할 배율 (0강 = 1)
+exports.enhanceEffect = function (key) {
+	var lv = exports.itemLevel(key);
+
+	return lv ? exports.ENHANCE.EFFECT[lv - 1] : 1;
+};
+// 스피드퀴즈를 깎지 않음 (MODE_MUL {}): 2027 이벤트부터 스피드퀴즈 절반을 뺌 (2026-12-18 사용자 결정)
+exports.EVENT_EARN = [
+	// 판당 꽃잎: 경험치 1000이면 약 17장 (EXP_PER_STAR 20, 임시값 — [EVENT] 로그를 보고 조정)
+	{ EVENT_ID: exports.SAKURA.EVENT_ID, KEY: "pending", CHAT: "sakuraPetalGet", EXP_PER_STAR: 20, MODE_MUL: {}, UNKNOWN_MUL: 0.1, XBB_MUL: 0.02, SOLO_MUL: 0.01, DOUBLE_DAYS: [] },
+	// 판당 미끼: 경험치 600이면 약 1개, 3000이면 약 4개 (EXP_PER_STAR 200). 광복절 두 배
+	{ EVENT_ID: exports.FISHING.EVENT_ID, KEY: exports.FISHING.RES, CHAT: "fishBaitGet", EXP_PER_STAR: 200, MODE_MUL: {}, UNKNOWN_MUL: 0.1, XBB_MUL: 0.02, SOLO_MUL: 0.01, DOUBLE_DAYS: ["08-15"] },
+	// 판당 찾기 기회: 미끼와 같은 양
+	{ EVENT_ID: exports.PICNIC.EVENT_ID, KEY: exports.PICNIC.RES, CHAT: "picChanceGet", EXP_PER_STAR: 200, MODE_MUL: {}, UNKNOWN_MUL: 0.1, XBB_MUL: 0.02, SOLO_MUL: 0.01, DOUBLE_DAYS: [] },
+	// 판당 오락기 코인(번 코인): 경험치 600이면 약 0.7개, 1500이면 약 1.6, 3000이면 약 2.9, 판당 최대 CAP개. 상태는 STATE_ID에 둠
+	{ EVENT_ID: exports.ANNIV2.EVENT_ID, STATE_ID: exports.ANNIV2_ARCADE.STATE_ID, KEY: exports.ANNIV2_ARCADE.RES, CHAT: "arcCoinGet", EXP_PER_STAR: 300, CAP: 3, MODE_MUL: {}, UNKNOWN_MUL: 0.1, XBB_MUL: 0.02, SOLO_MUL: 0.01, DOUBLE_DAYS: [] }
+];
+// ===== 2027 끄투엔 운동회 (2027-05-14 ~ 06-14): 모드 빙고 =====
+// 5×5 빙고판 24칸 = 과제(sub/event-tasks.js), 가운데는 무료 칸. 칸 배치는 사람마다 uid로 정해짐(저장 안 함).
+// 판이 끝나면 게임 서버가 이룬 과제를 event_state KEY(과제 비트, TASKS 순서)에 더함(room.js giveSportsCells).
+// 단계(줄 수)마다 이벤트 창에서 받음(major.js /event/sports/claim): CLAIM_KEY 비트 0~5 = 받은 단계, 비트 8·9 = 고른 머리띠(choice[0]·choice[1]).
+// 5줄 단계에서 머리띠 둘 중 하나를 고르고, 12줄 단계에서 남은 하나(rest = 고르는 단계 번호)도 받음 (고르기 전에는 못 받음)
+exports.SPORTS = {
+	EVENT_ID: "kkn_27sports",
+	KEY: "cells",
+	CLAIM_KEY: "claimed",
+	TASKS: ['ksh', 'kkt', 'kap', 'esh', 'long5', 'typing', 'jaqwi', 'crossword', 'daneo', 'hunmin', 'sock', 'market',
+		'imground', 'calc', 'landgrab', 'rain', 'chain', 'rhythm', 'team', 'quiz3', 'coop', 'win3', 'friend', 'picture'],
+	STAGES: [
+		{ lines: 1, items: ["sports_baton"] },
+		{ lines: 3, items: ["sports_whistle"] },
+		{ lines: 5, choice: ["headband_blue", "headband_white"] },
+		{ lines: 8, items: ["cheer_uniform"] },
+		{ lines: 10, items: ["sports_ground"] },
+		{ lines: 12, items: ["bunting_flags"], rest: 2 }
+	]
+};
+// ===== 일일 과제 (상시, 2026-12 업데이트부터 바로) =====
+// 날마다 0시(한국 시각)에 쉬움·보통·어려움 과제 하나씩, 모두에게 같은 과제. 과제 목록·고르기는 sub/event-tasks.js DAILY.
+// 진행은 event_state(eventid EVENT_ID, key "YYYYMMDD:칸번호" = 진행 수, "YYYYMMDD:c" = 받은 칸 비트). 게임 끝은 room.js giveDailyProgress,
+// 글자 조합은 major.js, 보상 받기는 major.js /daily/claim. 0시가 지나면 받지 않은 보상은 사라짐.
+// START = 켜지는 시각(ms). 0이면 늘 켜짐 (event_state 표가 있어야 함: 이벤트 SQL이 만듦)
+exports.DAILY = {
+	START: 0,
+	EVENT_ID: "daily",
+	REWARD: [200, 300, 500] // 핑 (쉬움·보통·어려움)
+};
+// ===== 2027-28 눈사람 키우기 (2027-12-21 ~ 2028-02-01): 일일 과제로 눈덩이 굴리기 =====
+// 이벤트 기간에 일일 과제 보상을 받을 때마다(major.js /daily/claim) 눈덩이가 굴러 크기(event_state KEY)가 1 커진다. DOUBLE_DAYS(KST)에는 2.
+// 크기가 단계(size)에 닿으면 이벤트 창에서 그 단계 아이템을 받는다(major.js /event/snowman/claim, CLAIM_KEY 비트 0~5).
+// 과제는 42일 × 3 = 126개(두 배 날까지 굴리면 141). 최고 단계 80 = 과제의 약 63% (쉬움·보통을 날마다 하면 닿음)
+exports.SNOWMAN = {
+	EVENT_ID: "kkn_27snowman",
+	KEY: "size",
+	CLAIM_KEY: "claimed",
+	DOUBLE_DAYS: ["20271224", "20271225", "20280125", "20280126", "20280127"], // 성탄, 설 연휴
+	STAGES: [
+		{ size: 5, item: "snow_carrot" },
+		{ size: 15, item: "twig_arms" },
+		{ size: 30, item: "coal_eyes" },
+		{ size: 45, item: "ice_nick" },
+		{ size: 60, item: "igloo" },
+		{ size: 80, item: "snowman_family" }
+	]
 };
 Object.assign(exports, require('./game-utils'));

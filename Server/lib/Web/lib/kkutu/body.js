@@ -146,6 +146,38 @@ function showPrompt(msg, value, callback) {
 		if (e.which == 13) onOK();
 	});
 }
+// 회원 탈퇴 (내 프로필 창 단추·신 UI 계정 메뉴): 확인 → 지금 별명 입력 → POST /withdraw (main.js).
+// 서버가 게임 접속을 끊으므로 그동안은 끊김 안내를 띄우지 않고(ready.js ws.onclose), 끝나면 첫 화면으로
+function askWithdraw() {
+	var me = $data.users[$data.id];
+
+	if ($data.guest || !me) return fail(421);
+	if ($data._gaming) return fail(438);
+	$stage.dialog.profile.hide();
+	showConfirm(L['withdrawConfirm'], function (ok) {
+		if (!ok) return;
+		showPrompt(L['withdrawNick'].replace("{V1}", me.profile.title || me.profile.name), "", function (nick) {
+			if (nick === null) return;
+			$data._withdrawing = true;
+			$.post("/withdraw", { nickname: nick }, function (res) {
+				if (res.error) {
+					$data._withdrawing = false;
+					return fail(res.error);
+				}
+				withdrawDone();
+			}).fail(function () {
+				$data._withdrawing = false;
+				fail(485);
+			});
+		});
+	}, L['withdraw'], L['NO']);
+}
+// 탈퇴 완료 안내: 게임 서버가 접속을 끊기 직전에 보내는 withdrawn(다른 탭 포함)이나 POST 응답 중 먼저 온 것으로 한 번만
+function withdrawDone() {
+	if ($data._withdrawDone) return;
+	$data._withdrawing = $data._withdrawDone = true;
+	showAlert(L['withdrawDone'], function () { location.href = "/"; });
+}
 function applyTheme(theme) {
 	$data._activeTheme = theme || 'blue';
 	if (window.ThemeEngine) window.ThemeEngine.apply($data._activeTheme, $data._activeDarkMode || 'light');
@@ -697,6 +729,9 @@ function onMessage(data) {
 			yell(data.value);
 			notice(data.value, L['yell']);
 			break;
+		case 'withdrawn':
+			withdrawDone();
+			break;
 		case 'dying':
 			yell(L['dying']);
 			notice(L['dying'], L['yell']);
@@ -708,6 +743,7 @@ function onMessage(data) {
 			if (data.notice) {
 				var noticeMsg = data.value || L[data.code] || L['error_' + data.code];
 				if (data.v1 !== undefined) noticeMsg = noticeMsg.replace('{V1}', data.v1);
+				if (data.v2 !== undefined) noticeMsg = noticeMsg.replace('{V2}', data.v2);
 				notice(noticeMsg, data.head);
 			} else {
 				chat(data.profile || { title: L['robot'] }, data.value, data.from, data.timestamp);
@@ -794,7 +830,7 @@ function onMessage(data) {
 		case 'starting':
 			// 1주년 창은 보상 받기·바꾸기가 box를 바꾸므로 게임이 시작되면 닫는다 (게임이 끝날 때 게임 서버가 box를 덮어씀)
 			// 미니게임도 닫음 (미로의 방향키·WASD가 게임 중 키 입력을 가로채지 않게)
-			if (EVENT_ACTIVE_1ST || EVENT_ACTIVE_XMAS || EVENT_ACTIVE_WINTER || EVENT_NONE) {
+			if (EVENT_ACTIVE_1ST || EVENT_ACTIVE_XMAS || EVENT_ACTIVE_WINTER || EVENT_NONE || $data._eventPanel) {
 				$stage.dialog.exchangeWorkshop.hide();
 				$stage.dialog.winterStall.hide();
 			}
@@ -2086,29 +2122,38 @@ function userListBar(o, forInvite) {
 }
 function addonNickname($R, o) {
 	if (o.equip['NIK']) {
-		var cls = "x-" + o.equip['NIK'];
+		var nik = itemBase(o.equip['NIK']); // 강화한 이름 스킨(id__n)도 같은 모양
+		var cls = "x-" + nik;
 		$R.addClass(cls);
 		// For gradient names, also apply to the direct text child for proper text clipping
-		if (o.equip['NIK'].indexOf("gradientname_") === 0 || o.equip['NIK'].indexOf("kkn_triname") === 0
-			|| o.equip['NIK'] === "rainbow_nick" || o.equip['NIK'] === "shine_nick") {
+		if (nik.indexOf("gradientname_") === 0 || nik.indexOf("kkn_triname") === 0
+			|| nik === "rainbow_nick" || nik === "shine_nick" || nik === "sakura_nick" || nik === "ice_nick" || nik === "sea_nick") {
 			var $text = $R.find(".users-name, .room-user-name, .game-user-name, .chat-head").first();
 			if ($text.length) $text.addClass(cls);
 		}
-		// 성탄 이름: 글자마다 빨강·초록을 번갈아 칠한다. $R이 이름 칸 자체일 때도 있다 (게임·방·채팅)
-		if (o.equip['NIK'] === "xmas_nick") {
+		// 글자마다 감싸는 이름(성탄: 빨강·초록 번갈아, 산들바람: 차례로 살랑임, 새벽빛: 차례로 밝아짐). $R이 이름 칸 자체일 때도 있다 (게임·방·채팅)
+		if (NICK_LETTERS[nik]) {
 			var NAME_SEL = ".users-name, .room-user-name, .game-user-name, .chat-head";
-			xmasNickLetters($R.is(NAME_SEL) ? $R : $R.find(NAME_SEL).first());
+			nickLetters($R.is(NAME_SEL) ? $R : $R.find(NAME_SEL).first(), NICK_LETTERS[nik]);
 		}
 	}
 	if (o.equip['BDG'] == "b1_gm") $R.addClass("x-gm");
 }
-// 성탄 이름: 이름 글자를 하나씩 label로 감싼다. 색과 깜빡임은 CSS(.xmas-ch 홀짝)가 정한다 (span은 전역에서 숨겨져서 label)
-function xmasNickLetters($el) {
-	var text = $el.text();
+// 글자마다 감싸는 이름 아이템 → 글자 클래스. 색과 움직임은 CSS(.xmas-ch 홀짝, .breeze-ch 차례, .dawn-ch 차례로 밝아짐)가 정한다
+var NICK_LETTERS = { xmas_nick: "xmas-ch", breeze_nick: "breeze-ch", dawn_nick: "dawn-ch" };
+// 이름 글자를 하나씩 label로 감싼다 (span은 전역에서 숨겨져서 label). 이름 칸에는 <클래스>-box와 글자 수 --n, 글자마다 차례 --i (새벽빛이 씀)
+function nickLetters($el, cls) {
+	var chars = Array.from($el.text());
 
-	if (!$el.length || $el.children(".xmas-ch").length) return;
-	$el.empty();
-	Array.from(text).forEach(function (ch) { $el.append($("<label>").addClass("xmas-ch").text(ch)); });
+	if (!$el.length || $el.children("." + cls).length) return;
+	$el.empty().addClass(cls + "-box");
+	$el[0].style.setProperty("--n", chars.length);
+	chars.forEach(function (ch, i) {
+		var $l = $("<label>").addClass(cls).text(ch);
+
+		$l[0].style.setProperty("--i", i);
+		$el.append($l);
+	});
 }
 function updateRoomList(refresh) {
 	var i;
@@ -4107,13 +4152,26 @@ function stackChat() {
 		$w.first().remove();
 	}
 }
+// 강화한 아이템 키(상점 id + "__" + 강 수, 예: redbere__3) 풀기 — 서버 Const.itemBase·itemLevel 사본
+var ENHANCE_KEY = /^(.+)__([1-9]|10)$/;
+function itemBase(key) {
+	var m = typeof key === "string" && key.match(ENHANCE_KEY);
+
+	return m ? m[1] : key;
+}
+function itemLevel(key) {
+	var m = typeof key === "string" && key.match(ENHANCE_KEY);
+
+	return m ? Number(m[2]) : 0;
+}
+// level: 강화 강 수 (0 = 강화 안 함). 그림·설명·효과 원본은 상점 id 것
 function iGoods(key) {
 	var obj;
 
 	if (key.charAt() == "$") {
 		obj = $data.shop[key.slice(0, 4)];
 	} else {
-		obj = $data.shop[key];
+		obj = $data.shop[itemBase(key)];
 	}
 	return {
 		_id: key,
@@ -4123,16 +4181,21 @@ function iGoods(key) {
 		cost: obj.cost,
 		image: iImage(key, obj),
 		desc: iDesc(key),
-		options: obj.options
+		options: obj.options,
+		level: itemLevel(key)
 	};
 }
+// 강화한 아이템은 이름 뒤에 강 수 (L.enhanceName)
 function iName(key) {
+	var lv;
+
 	if (key.charAt() == "$") return L[key.slice(0, 4)][0] + ' - ' + key.slice(4);
-	else return L[key][0];
+	if (!(lv = itemLevel(key))) return L[key][0];
+	return L['enhanceName'].replace("{V1}", L[itemBase(key)][0]).replace("{V2}", lv);
 }
 function iDesc(key) {
 	if (key.charAt() == "$") return L[key.slice(0, 4)][1];
-	else return L[key][1];
+	else return L[itemBase(key)][1];
 }
 function iImage(key, sObj) {
 	var obj;
@@ -4143,6 +4206,7 @@ function iImage(key, sObj) {
 			return iDynImage(key.slice(1, 4), key.slice(4));
 		}
 	} else if (typeof sObj == "string") sObj = { _id: "def", group: sObj, options: {} };
+	key = itemBase(key); // 강화한 아이템도 같은 그림
 	obj = $data.shop[key];
 	if (!obj && key) {
 		var group = (typeof sObj == "string") ? sObj : sObj.group;
@@ -4227,7 +4291,7 @@ function renderMoremi(target, equip) {
 	var showCatEars = false;
 
 	if (!easterEggDisabled && SECRET_LANG_BASE[savedLang]) {
-		if (HAMSTER_HEAD_ITEMS.indexOf(equip['Mhead']) != -1) {
+		if (HAMSTER_HEAD_ITEMS.indexOf(itemBase(equip['Mhead'])) != -1) {
 			equip['Mhead'] = 'nekomimi';
 		} else {
 			showCatEars = true;

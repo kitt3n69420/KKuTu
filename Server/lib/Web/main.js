@@ -41,7 +41,9 @@ var passport = require("passport");
 //볕뉘 수정 끝
 var { validateInput } = require("./validators");
 var Const = require("../const");
+var Enhance = require("./enhance");
 var https = require("https");
+var crypto = require("crypto");
 var fs = require("fs");
 var path = require("path");
 
@@ -207,6 +209,10 @@ DB.ready = function () {
   }, 4000);
   JLog.success("DB is ready.");
 
+  // 조합 결과물도 강화할 수 있으므로 목록을 강화 규칙에 넣음 (Web/enhance.js setCrafted)
+  DB.crafting.find().on(function ($docs) {
+    Enhance.setCrafted(($docs || []).map(function (r) { return r.result; }));
+  });
   DB.kkutu_shop_desc.find().on(function ($docs) {
     var i, j;
 
@@ -412,6 +418,7 @@ Server.get("/", function (req, res) {
     TEST: req.query.test,
     MOREMI_PART: Const.MOREMI_PART,
     AVAIL_EQUIP: Const.AVAIL_EQUIP,
+    ENHANCE_RULE: Enhance.rule(), // 아이템 강화 확률·방지 배수·효과 배율 (클라이언트 강화 탭이 확률·비용을 바로 보여 줌)
     CATEGORIES: Const.CATEGORIES,
     GROUPS: Const.GROUPS,
     MODE: Const.GAME_TYPE,
@@ -448,6 +455,85 @@ Server.get("/servers", function (req, res) {
     list[i] = v.seek;
   });
   res.send({ list: list, max: Const.KKUTU_MAX });
+});
+
+// 회원 탈퇴 (프로필 창·신 UI 계정 메뉴·포탈 내 프로필 창): 확인 → 지금 별명을 그대로 입력.
+// 유저 정보(users 줄·세션·랭킹·다른 사람 친구 목록)는 지우고, 제재 내역(punishment 표)은 그대로 둔다.
+// 이용 제한(채팅 제한 포함) 중에는 탈퇴할 수 없다: 지우면 제한도 같이 사라져 새 계정으로 다시 들어올 수 있기 때문.
+// 이벤트 기록은 지우지 않고 익명 아이디로 바꿔 기여분(합계·통계·순위)이 남게 한다. 같은 계정으로 다시 가입하면 새로 시작
+var WITHDRAW_ANON = [
+  ["event_claim", "uid"], ["event_contrib", "uid"], ["event_party", "uid"], ["event_state", "uid"],
+  ["event_words", "uid"], ["event_plays", "uid"], ["event_photos", "uid"], ["event_photos", "other"],
+  ["event_wish", "uid", ", nickname = NULL"], ["kkutu_injeong", "writer"]
+];
+// 되돌릴 수 없는 요청이라 다른 사이트가 대신 보내지 못하게 같은 주소에서 온 것만 받음
+function sameOrigin(req) {
+  var src = req.headers.origin || req.headers.referer;
+
+  try {
+    return !!src && new URL(src).host === req.headers.host;
+  } catch (e) {
+    return false;
+  }
+}
+Server.post("/withdraw", function (req, res) {
+  var profile = req.session.profile;
+  var nick = typeof req.body.nickname === "string" ? req.body.nickname.trim() : "";
+
+  if (!profile || !profile.id || !sameOrigin(req)) return res.send({ error: 400 });
+  // 게임 서버에 끊으라고 못 알리면 접속 중인 게임이 저장하면서 계정을 다시 만들 수 있음
+  if (!gameServers.every(function (v) { return v.socket && v.socket.readyState === 1; })) return res.send({ error: 485 });
+  DB.users.findOne(["_id", profile.id]).on(function ($u) {
+    var uid = profile.id;
+
+    if (!$u) return res.send({ error: 405 });
+    if (!nick || nick !== $u.nickname) return res.send({ error: 483 });
+    if ($u.black && $u.black !== "null" && (!$u.blockeduntil || Number($u.blockeduntil) > Date.now())) return res.send({ error: 484 });
+    // 1. 게임 서버가 보는 세션 줄을 먼저 지워 다시 접속해도 이 계정으로 못 들어오게 → 2. 게임 서버가 이 사람을 저장하지 않게 함(hold)
+    // → 3. 하던 저장이 끝나게 2초 뒤 DB에서 지움 → 4. 게임 서버가 완료 안내를 보낸 뒤 접속을 끊음(done). 실패하면 cancel
+    DB.session.direct("DELETE FROM session WHERE profile->>'id' = $1", [uid], function (err) {
+      if (err) {
+        JLog.error(`[WITHDRAW] session ${uid}: ${err}`);
+        return res.send({ error: 485 });
+      }
+      tellGame(uid, "hold");
+      setTimeout(function () { erase(uid); }, 2000);
+    });
+  }, null, function () { res.send({ error: 485 }); });
+
+  function tellGame(uid, step) {
+    gameServers.forEach(function (v) { v.send("withdraw", { id: uid, step: step }); });
+  }
+
+  function erase(uid) {
+    var anon = "withdrawn-" + crypto.randomBytes(8).toString("hex");
+
+    // 이벤트 표는 이벤트 SQL을 넣은 서버에만 있으므로 있는 표만 고침
+    DB.users.direct("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)",
+      [WITHDRAW_ANON.map(function (x) { return x[0]; })], function (err, $r) {
+        var has = {}, parts = [];
+
+        if (err) return done(err);
+        $r.rows.forEach(function (x) { has[x.table_name] = true; });
+        WITHDRAW_ANON.forEach(function (x) {
+          if (has[x[0]]) parts.push(`a${parts.length} AS (UPDATE ${x[0]} SET ${x[1]} = $2${x[2] || ""} WHERE ${x[1]} = $1)`);
+        });
+        parts.push("f AS (UPDATE users SET friends = (friends::jsonb - $1::text)::json WHERE _id <> $1 AND friends::jsonb ? $1::text)");
+        // 한 문장이라 모두 되거나 모두 안 됨
+        DB.users.direct(`WITH ${parts.join(", ")} DELETE FROM users WHERE _id = $1`, [uid, anon], done);
+      });
+    function done(err) {
+      if (err) {
+        JLog.error(`[WITHDRAW] ${uid}: ${err}`);
+        tellGame(uid, "cancel");
+        return res.send({ error: 485 });
+      }
+      tellGame(uid, "done");
+      if (DB.redisClient) ["KKuTu_Score", "KKuTu_Score_KSH", "KKuTu_Money"].forEach(function (key) { DB.redisClient.zrem(key, uid); });
+      JLog.info(`[WITHDRAW] #${uid} -> ${anon}`);
+      req.session.destroy(function () { res.send({ result: 200 }); });
+    }
+  }
 });
 
 //볕뉘 수정 구문 삭제(274~353)

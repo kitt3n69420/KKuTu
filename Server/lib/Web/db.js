@@ -83,6 +83,7 @@ Pub.ready = function (isPub) {
 			DB.redis = noRedis ? FAKE_REDIS : new redisAgent.Table("KKuTu_Score");
 			DB.redis_ksh = noRedis ? FAKE_REDIS : new redisAgent.Table("KKuTu_Score_KSH");
 			DB.redis_money = noRedis ? FAKE_REDIS : new redisAgent.Table("KKuTu_Money");
+			DB.redisClient = noRedis ? null : Redis; // 가방 잠금(sub/bag-sync.js)용 원본 클라이언트
 			for (i in LANG) {
 				DB.kkutu[LANG[i]] = new mainAgent.Table("kkutu_" + LANG[i]);
 				DB.kkutu_cw[LANG[i]] = new mainAgent.Table("kkutu_cw_" + LANG[i]);
@@ -108,6 +109,7 @@ Pub.ready = function (isPub) {
 			DB.event_wish = new mainAgent.Table("event_wish"); // 1주년 별에게 비는 소원 (하루 1개, 자정 전까지 수정, 디스코드 승인)
 			DB.event_party = new mainAgent.Table("event_party"); // 1주년 파티: 함께 플레이한 최대 인원 기록 (uid, eventid, best)
 			DB.event_contrib = new mainAgent.Table("event_contrib"); // 협동 이벤트 개인 기여 (uid, eventid, amount). 성탄 트리의 빛
+			DB.event_state = new mainAgent.Table("event_state"); // 2027 벚꽃부터 이벤트 공용 개인 상태 (uid, eventid, key, value). 예: 받을 꽃잎
 			DB.kkutu.quiz = new mainAgent.Table("quiz");
 
 			DB.session = new mainAgent.Table("session");

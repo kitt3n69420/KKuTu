@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>우리말 큰사전, 말모이 - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --ink: #3B2F22; --ink-soft: #6B5B48; --brown: #8B5A2B; --paper: #FFFDF6; --hanji: #F6EEDC; --line: #DCC9A3; --seal: #B23A2A; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: var(--hanji); color: var(--ink); min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+		.serif { font-family: "Batang", "바탕", "Nanum Myeongjo", "Noto Serif KR", serif; }
+
+		/* 한지 바탕 + 은은한 먹 번짐 */
+		.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; overflow: hidden;
+			background: radial-gradient(circle at 12% 18%, rgba(139, 90, 43, 0.10), transparent 32%), radial-gradient(circle at 88% 72%, rgba(59, 47, 34, 0.08), transparent 36%), linear-gradient(180deg, #F9F3E6 0%, #F1E6CF 100%); }
+		.bg i { position: absolute; font-family: "Batang", "바탕", serif; font-size: 34px; color: rgba(59, 47, 34, 0.08); animation: drift 18s ease-in-out infinite; }
+		.bg i:nth-child(1) { left: 5%; top: 12%; }
+		.bg i:nth-child(2) { left: 22%; top: 64%; animation-delay: -4s; }
+		.bg i:nth-child(3) { left: 40%; top: 28%; animation-delay: -9s; }
+		.bg i:nth-child(4) { left: 62%; top: 80%; animation-delay: -2s; }
+		.bg i:nth-child(5) { left: 78%; top: 20%; animation-delay: -12s; }
+		.bg i:nth-child(6) { left: 90%; top: 52%; animation-delay: -6s; }
+		@keyframes drift { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
+
+		.hero { position: relative; z-index: 1; padding: 24px 16px 10px; text-align: center; }
+		.hero-scene { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-bottom: 10px; }
+		.hero-moremi { position: relative; width: 110px; height: 110px; }
+		.hero-moremi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.hero-book { display: grid; grid-template-columns: repeat(7, 30px); gap: 3px; padding: 6px; border-radius: 8px; background: #E9DCC2; box-shadow: inset 0 0 0 2px #CDB78F; }
+		.hero-book div { position: relative; height: 38px; border-radius: 2px; background: #FBF6EA; box-shadow: 1px 1px 0 #CDB78F; font-family: "Batang", "바탕", serif; font-weight: bold; font-size: 17px; line-height: 38px; color: #B4A893; }
+		.hero-book .on { color: #2B2118; background: var(--paper); }
+		.hero-book .on::after { content: ""; position: absolute; top: 0; right: 3px; width: 5px; height: 11px; background: var(--seal); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+		.hero h1 { font-size: 2.4em; color: var(--ink); letter-spacing: 2px; text-shadow: 0 2px 0 #FFFFFF; }
+		.hero h3 { margin-top: 6px; font-size: 1.1em; font-weight: normal; color: var(--brown); }
+		.event-sub { margin: 16px 0 0; color: var(--ink-soft); }
+		.hero-summary { max-width: 640px; margin: 14px auto 0; line-height: 1.7; }
+		.hero-summary strong { color: var(--brown); }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: var(--brown); color: #FFFFFF; font-weight: bold; border: 2px solid #FFFFFF; box-shadow: 0 0 14px rgba(139, 90, 43, 0.3); }
+		.badge-seal { background: var(--seal); box-shadow: 0 0 14px rgba(178, 58, 42, 0.3); }
+
+		.section { position: relative; z-index: 1; padding: 14px 16px 0; }
+		.inner { max-width: 920px; margin: 0 auto; padding-bottom: 20px; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto; padding: 26px 22px 16px; border: 2px solid var(--line); border-radius: 14px; background: rgba(255, 253, 246, 0.94); box-shadow: 0 4px 16px rgba(59, 47, 34, 0.12); }
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 1.6em; margin-bottom: 22px; color: var(--ink); }
+		.section h2::before, .section h2::after { content: "❖"; font-size: 0.7em; color: var(--seal); }
+		.section h3 { font-size: 1.15em; margin: 26px 0 10px; color: var(--brown); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; }
+		.rules li::before { content: "●"; position: absolute; left: 2px; top: 6px; color: var(--seal); font-size: 11px; }
+		.rules strong, .section p strong { color: var(--brown); }
+
+		/* 쪽지 보기 */
+		.notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 4px; }
+		.note { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 4px; background: var(--paper); border: 1px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
+		.note b { font-family: "Batang", "바탕", serif; font-size: 1.5em; color: var(--ink); }
+		.note small { color: var(--ink-soft); }
+		/* 사전 14쪽 */
+		.book { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 560px; margin: 0 auto; padding: 8px; border-radius: 10px; background: #E9DCC2; box-shadow: inset 0 0 0 2px #CDB78F; }
+		.pg { position: relative; display: flex; flex-direction: column; align-items: center; padding: 8px 0 6px; border-radius: 3px; background: #FBF6EA; box-shadow: 1px 1px 0 #CDB78F; }
+		.pg b { font-family: "Batang", "바탕", serif; font-size: 1.6em; color: #B4A893; }
+		.pg small { font-size: 0.75em; color: var(--ink-soft); }
+		.pg-full b { color: #2B2118; }
+		.pg-full::after { content: ""; position: absolute; top: 0; right: 5px; width: 7px; height: 17px; background: var(--seal); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+		.book-note { margin-top: 8px; text-align: center; font-size: 0.85em; color: var(--ink-soft); }
+
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); border: 2px solid var(--line); box-shadow: 0 2px 5px rgba(59, 47, 34, 0.1); }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #F3EAD6; overflow: hidden; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: var(--seal); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		.card-price { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: #EFE3C9; color: var(--brown); font-size: 0.85em; font-weight: bold; }
+		.closing { position: relative; z-index: 1; text-align: center; padding: 34px 16px 30px; font-size: 1.15em; font-weight: bold; color: var(--ink); }
+		@media (max-width: 760px) {
+			.board { grid-template-columns: 1fr 1fr; }
+		}
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.75em; }
+			.hero-moremi { width: 78px; height: 78px; }
+			.hero-book { grid-template-columns: repeat(7, 22px); }
+			.hero-book div { height: 28px; font-size: 13px; line-height: 28px; }
+			.panel { padding: 22px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { font-size: 1.35em; gap: 6px; }
+			.book { gap: 4px; padding: 6px; }
+			.pg b { font-size: 1.25em; }
+			.board { grid-template-columns: 1fr; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.bg i { animation: none; }
+		}
+	</style>
+</head>
+<body>
+	<div class="bg" aria-hidden="true"><i>ㄱ</i><i>ㅁ</i><i>ㅅ</i><i>ㅇ</i><i>ㅎ</i><i>ㄷ</i></div>
+	<header class="hero">
+		<div class="hero-scene">
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/fedora.png" alt=""><img src="/img/kkutu/moremi/eye/round_glasses.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/calligraphy_brush.png" alt=""></div>
+			<div class="hero-book" aria-hidden="true"><div class="on">ㄱ</div><div class="on">ㄴ</div><div class="on">ㄷ</div><div>ㄹ</div><div>ㅁ</div><div>ㅂ</div><div class="on">ㅅ</div><div class="on">ㅇ</div><div class="on">ㅈ</div><div>ㅊ</div><div>ㅋ</div><div>ㅌ</div><div>ㅍ</div><div>ㅎ</div></div>
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/seonbi_robe.png" alt=""><img src="/img/kkutu/moremi/head/daenggi.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/book_bundle.png" alt=""></div>
+		</div>
+		<h1 class="serif">우리말 큰사전, 말모이</h1>
+		<h3>우리말 낱말을 한 장 한 장 모아 나만의 사전을 엮어요</h3>
+		<p class="event-sub">잔치 기간: 2027.09.25 ~ 2027.10.24</p>
+		<div class="hero-summary">
+			<strong>한국어 놀이</strong>에서 우리말 낱말을 쓰면, 판이 끝날 때 그 낱말의 <strong>첫 자음 쪽지</strong>를 받아요.
+			쪽지를 모아 <strong>ㄱ부터 ㅎ까지 14쪽</strong>을 엮으면 <strong>말모이 꾸밈</strong>을 받아요.
+			잔치 동안에는 놀이로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge">경험치 1.5배 · 핑 1.5배</div>
+			<div class="badge badge-seal">한글날(10월 9일) 쪽지 두 배</div>
+		</div>
+	</header>
+	<section class="section">
+		<div class="inner panel">
+			<h2>말모이란?</h2>
+			<p><strong>말모이</strong>는 주시경 선생과 제자들이 1910년대에 엮던 우리말 사전 원고의 이름이에요. 말을 모은다는 뜻이지요.
+				그 뜻은 조선어학회가 온 나라의 말을 모아 엮은 <strong>큰사전</strong>으로 이어졌어요. 이번 한글날 잔치에서는 우리도 낱말을 한 장씩 모아 사전을 엮어 봐요.</p>
+		</div>
+	</section>
+	<section class="section">
+		<div class="inner panel">
+			<h2>쪽지 모으는 법</h2>
+			<ul class="rules">
+				<li><strong>한국어 놀이</strong>(끝말잇기, 단어 대결 등 한국어로 하는 놀이)를 한 판 끝까지 하면, 그 판에 쓴 낱말 가운데 <strong>외래어도 어인정도 아닌 사전 낱말</strong>마다 쪽지를 <strong>1장</strong>씩 받아요.</li>
+				<li>쪽지에는 그 낱말의 <strong>첫 자음</strong>이 적혀 있어요. 된소리는 예사소리로 세요(ㄲ → ㄱ, ㄸ → ㄷ, ㅃ → ㅂ, ㅆ → ㅅ, ㅉ → ㅈ).</li>
+				<li>한 판에 받는 쪽지는 그 판의 <strong>경험치만큼</strong> 늘어나고, 많아도 <strong>12장</strong>까지예요. 쓴 차례대로 앞의 낱말부터 쪽지가 돼요.</li>
+				<li>낱말을 가리기 어려운 놀이는 쓴 낱말 대신 <strong>아무 자음</strong>이나 받아요.</li>
+				<li>영어·일본어 놀이와 언어가 없는 놀이에서는 쪽지가 나오지 않아요. 연습 판, 잠수한 판, 다른 사람 없이 혼자 하는 판에서도 (거의) 나오지 않아요.</li>
+				<li><strong>한글날(10월 9일)</strong>에는 쪽지가 <strong>두 배</strong>!</li>
+			</ul>
+			<h3>이런 낱말이 쪽지가 돼요</h3>
+			<div class="notes">
+				<div class="note"><b>ㅂ</b><small>바다</small></div>
+				<div class="note"><b>ㄱ</b><small>까치</small></div>
+				<div class="note"><b>ㄷ</b><small>따오기</small></div>
+				<div class="note"><b>ㅎ</b><small>하늘</small></div>
+				<div class="note"><b>ㅅ</b><small>사과</small></div>
+			</div>
+		</div>
+	</section>
+	<section class="section">
+		<div class="inner panel">
+			<h2>사전 엮기</h2>
+			<p>사전은 <strong>ㄱ부터 ㅎ까지 14쪽</strong>이에요. 쪽마다 그 자음 쪽지가 다 모이면 그 쪽이 <strong>엮여요</strong>(붉은 책갈피).
+				자주 나오는 <strong>ㄱ·ㄴ·ㅁ·ㅅ·ㅇ</strong>은 10장, <strong>ㄷ·ㅂ·ㅈ·ㅊ·ㅎ</strong>은 7장, 드물게 나오는 <strong>ㄹ·ㅋ·ㅌ·ㅍ</strong>은 5장이면 돼요.</p>
+			<div class="book" aria-label="사전 14쪽과 쪽마다 필요한 쪽지 수"><div class="pg pg-full"><b>ㄱ</b><small>10장</small></div><div class="pg pg-full"><b>ㄴ</b><small>10장</small></div><div class="pg"><b>ㄷ</b><small>7장</small></div><div class="pg pg-full"><b>ㄹ</b><small>5장</small></div><div class="pg"><b>ㅁ</b><small>10장</small></div><div class="pg"><b>ㅂ</b><small>7장</small></div><div class="pg pg-full"><b>ㅅ</b><small>10장</small></div><div class="pg pg-full"><b>ㅇ</b><small>10장</small></div><div class="pg"><b>ㅈ</b><small>7장</small></div><div class="pg"><b>ㅊ</b><small>7장</small></div><div class="pg"><b>ㅋ</b><small>5장</small></div><div class="pg"><b>ㅌ</b><small>5장</small></div><div class="pg"><b>ㅍ</b><small>5장</small></div><div class="pg"><b>ㅎ</b><small>7장</small></div></div>
+			<div class="book-note">쪽마다 필요한 쪽지 수</div>
+			<h3>남는 쪽지 바꾸기</h3>
+			<p>다 엮은 쪽에 쪽지가 더 모이면 <strong>남는 쪽지</strong>가 돼요. 아직 못 엮은 쪽을 누르면, 남는 쪽지가 가장 많은 쪽에서 <strong>3장</strong>을 내고 그 쪽 쪽지 <strong>1장</strong>을 받아요.</p>
+		</div>
+	</section>
+	<section class="section">
+		<div class="inner panel">
+			<h2>말모이 꾸밈</h2>
+			<p>엮은 쪽이 늘어나면 잔치 창 아래에서 <strong>받기</strong>를 눌러 받아요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/calligraphy_brush.png" alt=""></div>
+					<div class="card-info"><div class="card-step">3쪽</div><div class="card-name">붓</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/round_glasses.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">5쪽</div><div class="card-name">둥근 안경</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/teacher_beard.png" alt=""></div>
+					<div class="card-info"><div class="card-step">7쪽</div><div class="card-name">훈장 수염</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/fedora.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">10쪽</div><div class="card-name">중절모</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/manuscript_paper.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">12쪽</div><div class="card-name">원고지</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/lattice_door.png" alt=""></div>
+					<div class="card-info"><div class="card-step">14쪽</div><div class="card-name">문살</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+	<section class="section">
+		<div class="inner panel">
+			<h2>가을 신상품</h2>
+			<p>9월 25일부터 상점에서 살 수 있어요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/pencil_stub.png" alt=""></div>
+					<div class="card-info"><div class="card-name">몽당연필</div><div class="card-desc">닳고 닳아 손가락만 해진 연필입니다. 짧아져도 버리지 못하는 건 그만큼 많이 썼기 때문이에요.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/book_bundle.png" alt=""></div>
+					<div class="card-info"><div class="card-name">책보</div><div class="card-desc">책을 보자기에 싸서 메고 다니던 책보입니다. 허리에 질끈 묶고 서당으로 달려가요.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/shoes/straw_shoes.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">짚신</div><div class="card-desc">볏짚을 엮어 만든 짚신입니다. 가볍고 바람이 잘 통해 먼 길도 거뜬해요.</div><div class="card-price">400핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/daenggi.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">댕기</div><div class="card-desc">길게 땋은 머리 끝에 매는 고운 댕기입니다. 걸을 때마다 살랑살랑 흔들려요.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/seonbi_robe.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">선비 도포</div><div class="card-desc">옛 선비들이 입던 넉넉한 도포입니다. 소매를 펄럭이며 글을 읽으면 절로 점잖아져요.</div><div class="card-price">700핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/seodang.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">서당</div><div class="card-desc">아이들이 모여 글을 배우던 서당입니다. 하늘 천 따 지, 글 읽는 소리가 담 너머까지 들려요.</div><div class="card-price">1000핑</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+	<section class="section">
+		<div class="inner panel">
+			<h2>알아 두세요</h2>
+			<ul class="rules">
+				<li>놀이 중에 낱말 찾기 도구나 검색으로 낱말을 찾아 쓰는 것은 약관을 어기는 일이에요. 우리말 실력으로 엮어 주세요.</li>
+				<li>잔치가 끝나면 쪽지는 사라져요. 받은 꾸밈은 그대로 남아요.</li>
+				<li>잔치 동안 놀이로 얻는 경험치와 핑은 1.5배예요.</li>
+			</ul>
+		</div>
+	</section>
+	<div class="closing serif">한 장 한 장 모은 낱말이 우리말을 지켜요.</div>
+</body>
+</html>

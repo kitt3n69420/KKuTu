@@ -595,3 +595,9 @@ exports.annivConvertSources = function (cfg, color) {
 exports.kstDayIndex = function (ts) {
 	return Math.floor(((ts || Date.now()) + 9 * 3600000) / 86400000);
 };
+
+// 서버 타임존과 무관한 KST "MM-DD" (이벤트 재화 두 배 날짜, Const.EVENT_EARN DOUBLE_DAYS)
+exports.kstMonthDay = function (ts) {
+	var d = new Date((ts || Date.now()) + 9 * 3600000);
+	return ("0" + (d.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + d.getUTCDate()).slice(-2);
+};

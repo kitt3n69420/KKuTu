@@ -61,6 +61,7 @@ const KKUTU_LIST = [
 	"Web/lib/kkutu/rule_wordstack.js",
 	"Web/lib/kkutu/rule_rhythm.js",
 	"Web/lib/kkutu/rule_rtype.js",
+	"Web/lib/kkutu/arcade_sim.js",
 	"Web/lib/kkutu/body-render.js",
 	"Web/lib/kkutu/minigame.js",
 	"Web/lib/kkutu/body.js",

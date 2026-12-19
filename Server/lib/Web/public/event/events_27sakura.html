@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>흩날려라, 벚꽃잎! - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --pink: #E8628F; --pink-soft: #FFD1DF; --deep: #B8406A; --paper: #FFFFFF; --ink: #3a2430; --ink-soft: #7a5866; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: #FFF4F7; color: var(--ink); min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+
+		/* 봄 하늘: 위는 하늘색, 아래로 갈수록 분홍빛 */
+		.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; background: linear-gradient(180deg, #CFE8FF 0%, #F3EEFA 45%, #FFE6EE 100%); }
+
+		/* 흩날리는 꽃잎: 두 겹이 서로 다른 빠르기로 비스듬히 떨어진다 */
+		.petals { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 0; }
+		.petals-near {
+			background-image:
+				radial-gradient(6px 4px at 30px 40px, rgba(255, 143, 179, 0.9) 60%, transparent 100%),
+				radial-gradient(5px 3.5px at 160px 120px, rgba(255, 179, 204, 0.9) 60%, transparent 100%),
+				radial-gradient(6px 4px at 270px 30px, rgba(232, 98, 143, 0.75) 60%, transparent 100%),
+				radial-gradient(5px 3.5px at 90px 210px, rgba(255, 143, 179, 0.85) 60%, transparent 100%),
+				radial-gradient(6px 4px at 230px 250px, rgba(255, 179, 204, 0.9) 60%, transparent 100%);
+			background-size: 340px 290px;
+			animation: drift-near 11s linear infinite;
+		}
+		.petals-far {
+			background-image:
+				radial-gradient(3.5px 2.5px at 20px 20px, rgba(255, 179, 204, 0.7) 60%, transparent 100%),
+				radial-gradient(3px 2px at 110px 80px, rgba(255, 143, 179, 0.6) 60%, transparent 100%),
+				radial-gradient(3.5px 2.5px at 180px 30px, rgba(255, 179, 204, 0.65) 60%, transparent 100%),
+				radial-gradient(3px 2px at 60px 140px, rgba(232, 98, 143, 0.5) 60%, transparent 100%),
+				radial-gradient(3.5px 2.5px at 150px 170px, rgba(255, 179, 204, 0.6) 60%, transparent 100%);
+			background-size: 220px 200px;
+			animation: drift-far 16s linear infinite;
+		}
+		@keyframes drift-near { from { background-position: 0 0; } to { background-position: -340px 290px; } }
+		@keyframes drift-far { from { background-position: 0 0; } to { background-position: -220px 200px; } }
+
+		.stripe { position: relative; z-index: 1; height: 12px; background: repeating-linear-gradient(-45deg, #F48FB1 0, #F48FB1 12px, #FFFFFF 12px, #FFFFFF 18px, #A8D88A 18px, #A8D88A 30px, #FFFFFF 30px, #FFFFFF 36px); }
+
+		.hero { position: relative; z-index: 1; padding: 10px 16px 10px; text-align: center; }
+		.hero-scene { display: flex; align-items: flex-end; justify-content: center; gap: 6px; margin-bottom: 10px; }
+		.hero-tree { display: block; width: 200px; height: 200px; filter: drop-shadow(0 0 16px rgba(255, 143, 179, 0.45)); }
+		.hero-moremi { position: relative; width: 110px; height: 110px; }
+		.hero-moremi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.hero h1 { font-size: 2.4em; color: var(--pink); letter-spacing: 1px; text-shadow: 0 2px 0 #FFFFFF, 0 0 18px rgba(255, 255, 255, 0.9); }
+		.hero h3 { margin-top: 6px; font-size: 1.1em; font-weight: normal; color: var(--deep); }
+		.event-sub { margin: 16px 0 0; color: var(--ink-soft); }
+		.hero-summary { max-width: 640px; margin: 14px auto 0; line-height: 1.7; }
+		.hero-summary strong { color: var(--deep); }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: var(--pink); color: #FFFFFF; font-weight: bold; border: 2px solid #FFFFFF; box-shadow: 0 0 14px rgba(232, 98, 143, 0.35); }
+
+		.section { position: relative; z-index: 1; padding: 14px 16px 0; }
+		.inner { max-width: 920px; margin: 0 auto; padding-bottom: 20px; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto; padding: 26px 22px 16px; border: 2px solid var(--pink-soft); border-radius: 18px; background: rgba(255, 255, 255, 0.82); box-shadow: 0 4px 16px rgba(232, 98, 143, 0.12); }
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 1.6em; margin-bottom: 22px; color: var(--deep); }
+		.section h2::before, .section h2::after {
+			content: ""; flex: 0 0 26px; width: 26px; height: 26px;
+			background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E%3Cg fill='%23FF8FB3'%3E%3Cellipse cx='0' cy='-5' rx='3.6' ry='5'/%3E%3Cellipse cx='0' cy='-5' rx='3.6' ry='5' transform='rotate(72)'/%3E%3Cellipse cx='0' cy='-5' rx='3.6' ry='5' transform='rotate(144)'/%3E%3Cellipse cx='0' cy='-5' rx='3.6' ry='5' transform='rotate(216)'/%3E%3Cellipse cx='0' cy='-5' rx='3.6' ry='5' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle r='2.2' fill='%23E8628F'/%3E%3C/svg%3E") center / contain no-repeat;
+		}
+		.section h3 { font-size: 1.15em; margin: 26px 0 10px; color: var(--pink); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; color: var(--ink); }
+		.rules li::before { content: "✿"; position: absolute; left: 0; top: 6px; color: var(--pink); font-size: 13px; }
+		.rules strong, .section p strong { color: var(--deep); }
+
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); color: var(--ink); border: 2px solid var(--pink-soft); box-shadow: 0 2px 5px rgba(184, 64, 106, 0.12); }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #FFF0F5; overflow: hidden; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-icon.name-icon { display: flex; align-items: center; justify-content: center; font-size: 1.2em; font-weight: bold; background: #FFFFFF; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: var(--pink); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		.card-price { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: #FFE3EC; color: var(--deep); font-size: 0.85em; font-weight: bold; }
+
+		/* 벚꽃 이름: 게임 안과 같이 분홍 그라데이션 + 분홍 빛 */
+		.sakura-name { background-image: linear-gradient(90deg, #FF7FA8, #F7A3C0, #E0527F, #FF7FA8); background-size: 200% 100%; animation: sakura-shift 3s linear infinite; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 2px rgba(255, 128, 170, 0.85)); }
+
+		@keyframes sakura-shift { 0% { background-position: 0% 50%; } 100% { background-position: -200% 50%; } }
+
+		/* 사진과 설명을 나란히 (reverse는 사진이 오른쪽) */
+		.mech-block { display: flex; align-items: center; gap: 28px; margin: 24px 0; }
+		.mech-block.reverse { flex-direction: row-reverse; }
+		.mech-image { flex: 0 0 44%; min-width: 0; text-align: center; }
+		.mech-image img { display: block; width: 100%; border-radius: 12px; border: 2px solid var(--pink-soft); box-shadow: 0 6px 18px rgba(184, 64, 106, 0.2); }
+		.mech-image .caption { margin-top: 8px; font-size: 0.9em; font-weight: bold; color: var(--pink); }
+		.mech-text { flex: 1; min-width: 0; }
+		.section .mech-text h3 { margin-top: 0; }
+		kbd { display: inline-block; padding: 0 6px; border: 1px solid #E3B8C8; border-bottom-width: 2px; border-radius: 4px; background: #FFFFFF; font-family: inherit; font-size: 0.9em; }
+
+		.closing { position: relative; z-index: 1; text-align: center; padding: 34px 16px 14px; font-size: 1.15em; font-weight: bold; color: var(--deep); }
+		.ground { position: relative; z-index: 1; display: block; width: 100%; height: 110px; }
+
+		@media (max-width: 760px) {
+			.board { grid-template-columns: 1fr 1fr; }
+			.mech-block, .mech-block.reverse { flex-direction: column; gap: 16px; }
+			.mech-image { flex-basis: auto; width: 100%; max-width: 360px; }
+		}
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.75em; }
+			.hero-moremi { width: 78px; height: 78px; }
+			.hero-tree { width: 150px; height: 150px; }
+			.panel { padding: 22px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { font-size: 1.35em; gap: 6px; }
+			.board { grid-template-columns: 1fr; }
+			.ground { height: 80px; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.petals-near, .petals-far, .sakura-name { animation: none; }
+		}
+	</style>
+</head>
+
+<body>
+	<div class="bg"></div>
+	<div class="petals petals-far" aria-hidden="true"></div>
+	<div class="petals petals-near" aria-hidden="true"></div>
+	<div class="stripe"></div>
+
+	<header class="hero">
+		<div class="hero-scene">
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+			<svg class="hero-tree" viewBox="0 0 200 200" aria-hidden="true">
+				<path fill="#7A4A35" d="M92 196 C94 160 96 132 88 104 L100 100 C106 126 108 150 110 196 Z"/>
+				<path fill="none" stroke="#7A4A35" stroke-width="7" stroke-linecap="round" d="M94 112 C80 96 62 90 44 92 M100 106 C114 88 134 82 156 86 M96 100 C96 80 100 62 104 48"/>
+				<g fill="#FFC1D6">
+					<circle cx="44" cy="84" r="26"/><circle cx="76" cy="62" r="28"/><circle cx="106" cy="40" r="30"/><circle cx="138" cy="60" r="28"/><circle cx="162" cy="84" r="24"/>
+				</g>
+				<g fill="#FF9EBF">
+					<circle cx="58" cy="96" r="18"/><circle cx="92" cy="80" r="20"/><circle cx="124" cy="78" r="20"/><circle cx="150" cy="98" r="16"/><circle cx="104" cy="22" r="14"/>
+				</g>
+				<g fill="#FFFFFF" opacity="0.7">
+					<circle cx="70" cy="52" r="6"/><circle cx="112" cy="30" r="5"/><circle cx="146" cy="56" r="5"/><circle cx="40" cy="76" r="4"/>
+				</g>
+				<g fill="#FF8FB3">
+					<ellipse cx="30" cy="140" rx="5" ry="3" transform="rotate(-25 30 140)"/><ellipse cx="160" cy="150" rx="5" ry="3" transform="rotate(30 160 150)"/><ellipse cx="60" cy="172" rx="4" ry="2.6" transform="rotate(15 60 172)"/><ellipse cx="140" cy="178" rx="4" ry="2.6" transform="rotate(-40 140 178)"/>
+				</g>
+			</svg>
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+		</div>
+		<h1>흩날려라, 벚꽃잎!</h1>
+		<h3>봄바람에 날리는 꽃잎을 모레미가 받아요</h3>
+		<p class="event-sub">이벤트 기간: 2027.03.20 ~ 2027.04.19</p>
+		<div class="hero-summary">
+			게임을 하면 <strong>받을 꽃잎</strong>이 쌓여요. 이벤트 창에서 떨어지는 꽃잎을 받아 모으고,
+			모은 꽃잎을 <strong>벚꽃 꾸밈</strong>으로 바꿔 보세요.
+			이벤트 기간에는 게임으로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge">경험치 1.5배 · 핑 1.5배</div>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>꽃잎 모으기</h2>
+			<ul class="rules">
+				<li>게임이 끝나면 <strong>받을 꽃잎</strong>이 쌓여요. 경험치를 많이 벌수록 꽃잎도 많이 쌓여요.</li>
+				<li>스피드 퀴즈에서는 꽃잎이 <strong>절반</strong>만 쌓여요.</li>
+				<li>언노운 워드 방, 바보 모드, 혼자 하는 방(봇과 하는 방, 연습 포함)에서는 꽃잎이 <strong>아주 조금</strong>만 쌓여요. 그러니 친구들과 함께 해 보세요!</li>
+				<li>게임이 끝나기 전에 방을 나가면 그 판의 꽃잎은 쌓이지 않아요.</li>
+			</ul>
+
+			<div class="mech-block">
+				<div class="mech-image">
+					<img src="sakura_catch.png" alt="이벤트 창에서 벚나무 아래의 모레미가 떨어지는 꽃잎을 받는 모습">
+					<div class="caption">이벤트 창의 벚나무</div>
+				</div>
+				<div class="mech-text">
+					<h3>떨어지는 꽃잎을 받아요</h3>
+					<p>로비의 <strong>이벤트</strong> 단추를 누르고 <strong>꽃잎 받기</strong>를 누르면 벚나무에서 꽃잎이 떨어져요.</p>
+					<p><kbd>←</kbd> <kbd>→</kbd> 키(<kbd>A</kbd> <kbd>D</kbd>도 돼요)나 마우스로 모레미를 움직여 꽃잎을 받아요. 휴대폰에서는 화면을 끌어서 움직여요.</p>
+					<p>받을 꽃잎이 많이 쌓여 있으면 <strong>꽃 한 송이(꽃잎 5장)</strong>가 통째로 떨어지기도 해요. 놓친 꽃잎은 <strong>다시 떨어지니</strong> 걱정하지 마세요.</p>
+					<p>중간에 <strong>그만 받기</strong>를 누르거나 창을 닫아도, 아직 받지 않은 꽃잎은 그대로 남아 있어요.</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>벚꽃 꾸밈 교환</h2>
+			<p>모은 꽃잎은 이벤트 창 아래에서 벚꽃 꾸밈으로 바꿀 수 있어요. 여섯 가지를 모두 바꾸려면 꽃잎 <strong>1,000장</strong>이 필요해요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/sakura_branch.png" alt=""></div>
+					<div class="card-info"><div class="card-step">꽃잎 30장</div><div class="card-name">벚꽃 가지</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/sakura_pin.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">꽃잎 70장</div><div class="card-name">벚꽃 머리핀</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/petal_mouth.png" alt=""></div>
+					<div class="card-info"><div class="card-step">꽃잎 120장</div><div class="card-name">꽃잎 한 장</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon name-icon"><div class="sakura-name">끄투엔</div></div>
+					<div class="card-info"><div class="card-step">꽃잎 170장</div><div class="card-name">벚꽃 이름</div><div class="card-desc">이름을 벚꽃빛 분홍으로 물들이고 은은하게 빛나게 해요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/sakura_road.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">꽃잎 260장</div><div class="card-name">벚꽃길</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/petal_rain.png" alt=""></div>
+					<div class="card-info"><div class="card-step">꽃잎 350장</div><div class="card-name">꽃비</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>봄 신상품</h2>
+			<p>3월 20일부터 상점에서 살 수 있어요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/bouquet.png" alt=""></div>
+					<div class="card-info"><div class="card-name">꽃다발</div><div class="card-desc">봄꽃을 한 아름 모은 꽃다발입니다. 누구에게 줄지는 정하셨나요?</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/face_mask.png" alt=""></div>
+					<div class="card-info"><div class="card-name">마스크</div><div class="card-desc">꽃가루가 날리는 날엔 마스크가 필수입니다. 봄은 좋지만 재채기는 싫어요.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/shoes/ribbon_shoes.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">리본 구두</div><div class="card-desc">앞코에 리본이 달린 구두입니다. 봄나들이 갈 때 신기 딱 좋아요.</div><div class="card-price">400핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/flower_crown.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">꽃 화관</div><div class="card-desc">들꽃을 엮어 만든 화관입니다. 쓰는 순간 봄의 주인공이 돼요.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/pink_cardigan.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">분홍 카디건</div><div class="card-desc">아침저녁으로 쌀쌀한 봄날에 걸치기 좋은 분홍 카디건입니다.</div><div class="card-price">700핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/canola_field.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">유채꽃밭</div><div class="card-desc">노란 유채꽃이 바다처럼 펼쳐진 들판입니다. 꿀벌들도 바빠졌어요.</div><div class="card-price">1,000핑</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>유의사항</h2>
+			<ul class="rules">
+				<li>모든 이벤트는 <strong>로그인한 플레이어만</strong> 참여할 수 있어요.</li>
+				<li><strong>모은 꽃잎과 아직 받지 않은 꽃잎은 이벤트가 끝나면 사라져요.</strong> 바꾼 아이템은 그대로 남아요.</li>
+				<li>게임 플레이 중에는 이벤트 창이 닫혀요. 꽃잎 받기와 교환은 게임을 하지 않을 때 해 주세요.</li>
+				<li>부당하게 아이템을 획득한 경우, 아이템이 회수되고 제재를 받을 수 있습니다.</li>
+			</ul>
+		</div>
+	</section>
+
+	<div class="closing">따뜻한 봄날, 끄투엔에서 꽃구경 하세요!</div>
+	<svg class="ground" viewBox="0 0 1200 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#CDEBB4" d="M0 50Q220 20 440 46T860 40T1200 44V110H0Z"/><path fill="#A8D88A" d="M0 78Q260 52 540 74T940 68T1200 76V110H0Z"/><g fill="#FFFFFF"><circle cx="120" cy="66" r="4"/><circle cx="380" cy="58" r="3.5"/><circle cx="760" cy="60" r="4"/><circle cx="1040" cy="56" r="3.5"/></g><g fill="#FF8FB3"><circle cx="240" cy="90" r="4.5"/><circle cx="600" cy="88" r="4"/><circle cx="900" cy="92" r="4.5"/><circle cx="1130" cy="90" r="4"/></g><g fill="#FFD75E"><circle cx="120" cy="66" r="1.6"/><circle cx="380" cy="58" r="1.4"/><circle cx="760" cy="60" r="1.6"/><circle cx="1040" cy="56" r="1.4"/></g></svg>
+	<div class="stripe"></div>
+</body>
+
+</html>

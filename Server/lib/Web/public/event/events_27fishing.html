@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>월척을 낚아라! 여름 바다 낚시 - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --blue: #2F86C8; --blue-soft: #CDE6F7; --deep: #1C4F80; --sun: #F2A93B; --red: #E8463C; --paper: #FFFFFF; --ink: #1F3550; --ink-soft: #5A6E86; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: #E9F5FC; color: var(--ink); min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+
+		/* 여름 하늘 + 위로 떠오르는 물방울 */
+		.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; overflow: hidden; background: linear-gradient(180deg, #8FD3FF 0%, #CFEBFB 45%, #EAF7FD 100%); }
+		.bg i { position: absolute; bottom: -12px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.9); animation: bubble-up 13s linear infinite; }
+		.bg i:nth-child(1) { left: 7%; animation-delay: 0s; }
+		.bg i:nth-child(2) { left: 19%; width: 5px; height: 5px; animation-delay: -4s; animation-duration: 16s; }
+		.bg i:nth-child(3) { left: 31%; animation-delay: -8s; }
+		.bg i:nth-child(4) { left: 43%; width: 11px; height: 11px; animation-delay: -2s; animation-duration: 11s; }
+		.bg i:nth-child(5) { left: 55%; width: 5px; height: 5px; animation-delay: -10s; animation-duration: 17s; }
+		.bg i:nth-child(6) { left: 66%; animation-delay: -6s; }
+		.bg i:nth-child(7) { left: 77%; width: 10px; height: 10px; animation-delay: -1s; animation-duration: 12s; }
+		.bg i:nth-child(8) { left: 87%; width: 5px; height: 5px; animation-delay: -7s; animation-duration: 15s; }
+		.bg i:nth-child(9) { left: 95%; animation-delay: -11s; }
+		@keyframes bubble-up { 0% { transform: translate(0, 0); } 50% { transform: translate(-14px, -50vh); } 100% { transform: translate(0, -104vh); } }
+
+		.hero { position: relative; z-index: 1; padding: 24px 16px 10px; text-align: center; }
+		.hero-scene { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-bottom: 10px; }
+		.hero-moremi { position: relative; width: 110px; height: 110px; }
+		.hero-moremi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.hero-sea { width: 200px; height: 110px; border-radius: 14px; overflow: hidden; }
+		.hero h1 { font-size: 2.3em; color: var(--blue); letter-spacing: 1px; text-shadow: 0 2px 0 #FFFFFF, 0 0 18px rgba(255, 255, 255, 0.9); }
+		.hero h3 { margin-top: 6px; font-size: 1.1em; font-weight: normal; color: var(--deep); }
+		.event-sub { margin: 16px 0 0; color: var(--ink-soft); }
+		.hero-summary { max-width: 640px; margin: 14px auto 0; line-height: 1.7; }
+		.hero-summary strong { color: var(--deep); }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: var(--blue); color: #FFFFFF; font-weight: bold; border: 2px solid #FFFFFF; box-shadow: 0 0 14px rgba(47, 134, 200, 0.35); }
+		.badge-warm { background: var(--sun); box-shadow: 0 0 14px rgba(242, 169, 59, 0.35); }
+
+		.section { position: relative; z-index: 1; padding: 14px 16px 0; }
+		.inner { max-width: 920px; margin: 0 auto; padding-bottom: 20px; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto; padding: 26px 22px 16px; border: 2px solid var(--blue-soft); border-radius: 18px; background: rgba(255, 255, 255, 0.9); box-shadow: 0 4px 16px rgba(47, 134, 200, 0.12); }
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 1.6em; margin-bottom: 22px; color: var(--deep); }
+		.section h2::before, .section h2::after { content: "〰"; font-size: 0.75em; color: var(--blue); }
+		.section h3 { font-size: 1.15em; margin: 26px 0 10px; color: var(--blue); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; color: var(--ink); }
+		.rules li::before { content: "●"; position: absolute; left: 2px; top: 6px; color: var(--sun); font-size: 11px; }
+		.rules strong, .section p strong { color: var(--deep); }
+
+		/* 낚시터 3곳 */
+		.spots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+		.spot { padding: 10px 12px; border-radius: 10px; border-top: 5px solid #B8BEC4; background: #F2F8FC; }
+		.spot-1 { border-top-color: #6E6259; }
+		.spot-2 { border-top-color: var(--red); }
+		.spot-name { font-weight: bold; color: var(--deep); }
+		.spot-open { float: right; font-size: 0.85em; font-weight: bold; color: var(--ink-soft); }
+		.spot-fish { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+		.fish { display: flex; align-items: center; gap: 8px; font-size: 0.92em; }
+		.fish svg { flex: 0 0 48px; width: 48px; height: 29px; }
+		.fish small { color: var(--ink-soft); }
+
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); color: var(--ink); border: 2px solid var(--blue-soft); box-shadow: 0 2px 5px rgba(28, 79, 128, 0.12); }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #EAF4FB; overflow: hidden; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: var(--sun); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		.card-price { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: #DFEEF9; color: var(--deep); font-size: 0.85em; font-weight: bold; }
+		.card-again { border-color: #F5D9A8; }
+
+		/* 바다 이름 미리 보기 (게임의 in_game_kkutu_shop.css .x-sea_nick과 같게) */
+		.sea-name {
+			display: inline-block; font-weight: bold;
+			-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+			background-image: linear-gradient(90deg, #8FDBFF, #3A9BE6, #1C62C4, #8FDBFF);
+			background-size: 200% 100%;
+			animation: sea-shift 3s linear infinite, sea-bob 2.6s ease-in-out infinite;
+		}
+		@keyframes sea-shift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+		@keyframes sea-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+
+		.closing { position: relative; z-index: 1; text-align: center; padding: 34px 16px 14px; font-size: 1.15em; font-weight: bold; color: var(--deep); }
+		.ground { position: relative; z-index: 1; display: block; width: 100%; height: 100px; }
+
+		@media (max-width: 760px) {
+			.board { grid-template-columns: 1fr 1fr; }
+			.spots { grid-template-columns: 1fr; }
+		}
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.7em; }
+			.hero-moremi { width: 78px; height: 78px; }
+			.hero-sea { width: 140px; height: 77px; }
+			.panel { padding: 22px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { font-size: 1.35em; gap: 6px; }
+			.board { grid-template-columns: 1fr; }
+			.ground { height: 70px; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.bg i, .sea-name { animation: none; }
+		}
+	</style>
+</head>
+
+<body>
+	<div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+	<header class="hero">
+		<div class="hero-scene">
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/sailor_cap.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/fishing_rod.png" alt=""></div>
+			<svg class="hero-sea" viewBox="0 0 200 110" aria-hidden="true">
+				<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ED8FF"/><stop offset="1" stop-color="#E3F5FF"/></linearGradient>
+					<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FA9E0"/><stop offset="1" stop-color="#1D5E98"/></linearGradient></defs>
+				<rect width="200" height="52" fill="url(#sky)"/><rect y="50" width="200" height="60" fill="url(#sea)"/>
+				<circle cx="168" cy="18" r="9" fill="#FFE48A"/>
+				<path d="M20,70 q6,-3 12,0 M70,88 q6,-3 12,0 M140,66 q6,-3 12,0 M150,96 q6,-3 12,0" stroke="#BFE6FF" stroke-width="1.2" fill="none"/>
+				<path d="M58,82 L104,82 L98,98 L64,98 Z" fill="#F4F6F8" stroke="#9AA6B2" stroke-width="1"/><path d="M80,82 L80,58 L96,78 Z" fill="#FFFFFF" stroke="#9AA6B2" stroke-width="0.8"/>
+				<g transform="translate(120,74) scale(1.3)"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#1F3559"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#1F3559"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#AFC0D8"/><path d="M20,4 L23,0 L26,5 Z M20,20 L23,24 L26,19 Z" fill="#1F3559"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></g>
+			</svg>
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/flower_shirt.png" alt=""><img src="/img/kkutu/moremi/eye/swim_goggles.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+		</div>
+		<h1>월척을 낚아라! 여름 바다 낚시</h1>
+		<h3>여름 방학, 방파제에 낚싯대를 드리우고 물고기 도감을 채워요</h3>
+		<p class="event-sub">이벤트 기간: 2027.07.16 ~ 2027.08.31</p>
+		<div class="hero-summary">
+			게임을 하면 <strong>미끼</strong>가 쌓여요. 이벤트 창에서 낚싯대를 던져 <strong>물고기 6종</strong>을 모으고,
+			아주 큰 <strong>월척</strong>도 노려 보세요. 도감을 채울수록 <strong>낚시 꾸밈</strong>을 받아요.
+			이벤트 기간에는 게임으로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge">경험치 1.5배 · 핑 1.5배</div>
+			<div class="badge badge-warm">8월 15일 광복절은 미끼 두 배</div>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>낚시하는 법</h2>
+			<ul class="rules">
+				<li>게임 한 판을 끝까지 하면 <strong>미끼</strong>를 얻어요. 많이 얻은 판일수록 미끼도 많아요. <strong>8월 15일</strong>에는 두 배!</li>
+				<li>로비의 <strong>이벤트</strong> 단추를 누르고 <strong>낚싯대 던지기</strong>를 누르면 찌가 물에 떠요.</li>
+				<li>찌가 흔들리다 <strong>"입질이다!"</strong>가 뜨면 <strong>1초 안에</strong> 당기기를 누르세요. 미끼 1개로 한 마리를 낚아요.</li>
+				<li>너무 일찍 당기거나 놓쳐도 <strong>미끼는 줄지 않아요</strong>. 다시 던지면 돼요.</li>
+				<li>어떤 물고기가 몇 cm로 걸릴지는 운이에요. 종마다 아주 큰 물고기를 낚으면 <strong>월척 👑</strong>이 돼요.</li>
+				<li>같은 물고기 <strong>3마리</strong>는 아직 못 낚은 물고기 <strong>1마리</strong>로 바꿀 수 있어요. 단, 바꾼 물고기는 월척이 아니에요.</li>
+				<li>이벤트 창 아래에는 서버 전체의 <strong>이번 주 가장 큰 물고기</strong>가 종마다 나와요. 기록은 매주 월요일 0시(한국 시각)에 새로 시작해요.</li>
+			</ul>
+
+			<h3>낚시터와 물고기</h3>
+			<p>처음에는 방파제만 열려 있어요. 도감을 채우면 다음 낚시터가 열리고, 낚시터마다 사는 물고기가 달라요.</p>
+			<div class="spots">
+				<div class="spot"><div class="spot-open">처음부터</div><div class="spot-name">방파제</div>
+					<div class="spot-fish">
+						<div class="fish"><svg viewBox="0 0 40 24"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#9C7A55"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#9C7A55"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#D9C2A0"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></svg><div>망둥어 <small>흔함</small></div></div>
+						<div class="fish"><svg viewBox="0 0 40 24"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#2F6F9F"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#2F6F9F"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#CFE3F0"/><path d="M10,6 q3,3 6,0 q3,3 6,0 q3,3 6,0" stroke="#1C4466" stroke-width="1" fill="none"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></svg><div>고등어 <small>흔함</small></div></div>
+					</div>
+				</div>
+				<div class="spot spot-1"><div class="spot-open">도감 2종</div><div class="spot-name">갯바위</div>
+					<div class="spot-fish">
+						<div class="fish"><svg viewBox="0 0 40 24"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#5C5048"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#5C5048"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#A3968A"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></svg><div>우럭 <small>보통</small></div></div>
+						<div class="fish"><svg viewBox="0 0 40 24"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#55616E"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#55616E"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#C7D0D8"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></svg><div>감성돔 <small>보통</small></div></div>
+					</div>
+				</div>
+				<div class="spot spot-2"><div class="spot-open">도감 4종</div><div class="spot-name">먼바다 배</div>
+					<div class="spot-fish">
+						<div class="fish"><svg viewBox="0 0 40 24"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#3C6E8F"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#3C6E8F"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#E3EBF0"/><path d="M5,12 L31,12" stroke="#E8C93A" stroke-width="1.6"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></svg><div>방어 <small>드묾</small></div></div>
+						<div class="fish"><svg viewBox="0 0 40 24"><path d="M31,12 L39,4 L37,12 L39,20 Z" fill="#1F3559"/><path d="M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z" fill="#1F3559"/><path d="M5,13 C11,20 24,20 30,13 Z" fill="#AFC0D8"/><path d="M20,4 L23,0 L26,5 Z M20,20 L23,24 L26,19 Z" fill="#1F3559"/><circle cx="9" cy="10" r="1.8" fill="#FFFFFF"/><circle cx="9" cy="10" r="0.9" fill="#1A1A1A"/></svg><div>참다랑어 <small>전설</small></div></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>낚시 꾸밈</h2>
+			<p>도감을 채우거나 월척을 모으면 이벤트 창 아래에서 <strong>받기</strong>를 눌러 받아요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/fishing_rod.png" alt=""></div>
+					<div class="card-info"><div class="card-step">도감 2종</div><div class="card-name">낚싯대</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/fishing_hat.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">도감 4종</div><div class="card-name">낚시 모자</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/life_vest.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">도감 6종</div><div class="card-name">구명조끼</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/shop/sea_nick.png" alt=""></div>
+					<div class="card-info"><div class="card-step">월척 2종</div><div class="card-name">바다 이름</div><div class="card-desc">이름이 <label class="sea-name">푸른 바다</label>처럼 바뀌어요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/breakwater.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">월척 4종</div><div class="card-name">방파제</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/sea_spray.png" alt=""></div>
+					<div class="card-info"><div class="card-step">월척 6종</div><div class="card-name">물보라</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>여름 신상품</h2>
+			<p>7월 16일부터 상점에서 살 수 있어요. 2026년 여름의 <strong>바닷가</strong>도 다시 돌아왔어요!</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/watermelon_slice.png" alt=""></div>
+					<div class="card-info"><div class="card-name">수박 조각</div><div class="card-desc">한입 크게 베어 물면 여름이 입안 가득. 씨는 멀리 뱉기 시합용입니다.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/sand_shovel.png" alt=""></div>
+					<div class="card-info"><div class="card-name">모래 삽</div><div class="card-desc">모래성 짓기에 꼭 필요한 작은 삽입니다. 밀물이 들어오기 전에 서두르세요.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/swim_goggles.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">물안경</div><div class="card-desc">물속에서도 눈을 번쩍 뜰 수 있게 해 주는 물안경입니다. 얼굴에 남는 자국은 덤이에요.</div><div class="card-price">400핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/sailor_cap.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">마도로스 모자</div><div class="card-desc">닻 무늬가 박힌 하얀 선장 모자입니다. 쓰기만 해도 배 한 척쯤은 몰 수 있을 것 같아요.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/flower_shirt.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">꽃무늬 셔츠</div><div class="card-desc">커다란 꽃이 가득 핀 여름 셔츠입니다. 입는 순간 휴가가 시작돼요.</div><div class="card-price">700핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/parasol.png" alt=""></div>
+					<div class="card-info"><div class="card-name">파라솔</div><div class="card-desc">모래밭에 꽂아 두면 그 아래가 곧 내 자리. 그늘은 언제나 모자라요.</div><div class="card-price">1,000핑</div></div>
+				</div>
+				<div class="card card-again">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/beach.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">다시 돌아온 2026 여름</div><div class="card-name">바닷가</div><div class="card-desc">2026년 여름 이벤트의 뒷배경을 이제 상점에서 살 수 있어요.</div><div class="card-price">700핑</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>유의사항</h2>
+			<ul class="rules">
+				<li>모든 이벤트는 <strong>로그인한 플레이어만</strong> 참여할 수 있어요.</li>
+				<li>연습 게임과 잠수한 판에서는 미끼를 얻을 수 없어요. 다른 사람 없이 혼자(봇과만) 한 판은 미끼가 거의 나오지 않아요.</li>
+				<li><strong>남은 미끼, 도감, 받지 않은 꾸밈은 이벤트가 끝나면 사라져요.</strong> 받은 아이템은 그대로 남아요. 이벤트가 끝나기 전에 꼭 받아 주세요.</li>
+				<li>게임 플레이 중에는 이벤트 창이 닫혀요. 낚시는 게임을 하지 않을 때 해 주세요.</li>
+				<li>매크로 등 비인가 프로그램으로 낚시하는 것은 금지예요. 부당하게 아이템을 획득한 경우, 아이템이 회수되고 제재를 받을 수 있습니다.</li>
+			</ul>
+		</div>
+	</section>
+
+	<div class="closing">올여름, 전설의 참다랑어를 낚아 봐요!</div>
+	<svg class="ground" viewBox="0 0 1200 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#7FC4EE" d="M0 40Q150 28 300 40T600 40T900 40T1200 40V100H0Z"/><path fill="#F3E2B8" d="M0 72Q300 60 600 68T1200 64V100H0Z"/></svg>
+</body>
+
+</html>

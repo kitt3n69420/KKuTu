@@ -173,7 +173,8 @@ function getAuto(char, subChar, mode) {
 			// 한국어: 경량 쿼리 (필드 제한, 인덱스 활용)
 			var chars = [char];
 			if (subChar) chars.push(subChar);
-			var regexStr = '^(' + chars.map(escapeRegExp).join('|') + ')';
+			// 2글자 금지: 50개 안에 쓸 수 없는 2글자 단어가 섞이지 않게 3글자 이상만 가져옴
+			var regexStr = '^(' + chars.map(escapeRegExp).join('|') + ')' + (my.opts.no2 ? '..' : '');
 			var regex = new RegExp(regexStr);
 
 			// 필요한 필드만 조회
@@ -253,6 +254,8 @@ function checkManner(nextChar, nextSubChar, usedChain) {
 	if (my.opts.loanword) state |= 4;
 
 	var col = `startall_${state}`;
+	// 2글자 금지: 2글자 단어로는 이을 수 없으니 빼고 셈
+	var col2 = my.opts.no2 ? `start2_${state}` : null;
 
 	// nextChar와 nextSubChar 모두 확인
 	var charsToCheck = [nextChar];
@@ -263,6 +266,7 @@ function checkManner(nextChar, nextSubChar, usedChain) {
 	charsToCheck.forEach(function (c) {
 		var doc = (DB.statsData && DB.statsData.ko && DB.statsData.ko[c]) || null;
 		if (doc && doc[col]) total += doc[col];
+		if (col2 && doc && doc[col2]) total -= doc[col2];
 	});
 	// 이미 사용한 단어 수 계산
 	var used = 0;
@@ -376,6 +380,8 @@ exports.getTitle = function () {
 		if (my.opts.loanword) state |= 4;
 
 		var col = isKo ? `startall_${state}` : `count_${state}`;
+		// 2글자 금지: 2글자 단어는 빼고 셈 (영어 통계는 원래 4글자 이상만 셈)
+		var col2 = (isKo && my.opts.no2) ? `start2_${state}` : null;
 		var statsLang = isKo ? 'ko' : 'en';
 
 		var chars = [char];
@@ -385,6 +391,7 @@ exports.getTitle = function () {
 		chars.forEach(function (c) {
 			var doc = (DB.statsData && DB.statsData[statsLang] && DB.statsData[statsLang][c]) || null;
 			if (doc && doc[col]) total += doc[col];
+			if (col2 && doc && doc[col2]) total -= doc[col2];
 		});
 		CR.go(total);
 
@@ -505,6 +512,8 @@ exports.submit = function (client, text) {
 	if (!isChainable(text, state.char, state.subChar, lang)) {
 		return client.chat(text);
 	}
+	// 2글자 금지: 2글자 이하는 채팅으로 처리 (다른 모드와 같음, 낙장불입이어도 탈락 없음)
+	if (my.opts.no2 && text.length <= 2) return client.chat(text);
 
 	// 낙장불입 처리 함수 (one 옵션)
 	function handleOut() {
@@ -651,7 +660,9 @@ exports.playRobot = function (robot) {
 	var level = robot.level;
 	var cpm = BOT_CPM[level];
 	var accuracy = BOT_ACCURACY[level];
-	var maxLen = ROBOT_LENGTH_LIMIT[level];
+	// 2글자 금지: 3글자부터 (0레벨 봇은 최대 2글자라 3글자로 올림)
+	var minLen = my.opts.no2 ? 3 : 2;
+	var maxLen = Math.max(ROBOT_LENGTH_LIMIT[level], minLen);
 	var isKo = my.rule.lang === 'ko';
 
 	// 1번: 랜덤 시작 딜레이 (0~500ms)
@@ -672,7 +683,7 @@ exports.playRobot = function (robot) {
 
 			// 필터링: 길이 제한, 미사용 단어
 			list = list.filter(function (w) {
-				return w._id.length >= 2 &&
+				return w._id.length >= minLen &&
 					w._id.length <= maxLen &&
 					!state.chain.includes(w._id);
 			});
@@ -765,8 +776,8 @@ exports.playRobot = function (robot) {
 					if (Math.random() < accuracy) {
 						my.submit(robot, word._id);
 					} else {
-						// 5번: 오답 출력 (현재 글자 + ?)
-						var typo = state.char + '?';
+						// 5번: 오답 출력 (현재 글자 + ?). 2글자 금지면 2글자 오답이 채팅이 되므로 ?를 하나 더
+						var typo = state.char + (my.opts.no2 ? '??' : '?');
 						my.submit(robot, typo);
 					}
 				}, typeTime);

@@ -334,6 +334,12 @@ html[data-ui="new"] .np-dlg-sm { width: min(400px, 100%); }
 html[data-ui="new"] .np-dlg-sm .np-dlg-body { padding: 26px 24px 20px; }
 html[data-ui="new"] #np-msg-text { font-size: 15.5px; line-height: 1.6; white-space: pre-line; text-align: center; }
 html[data-ui="new"] #np-msg.alert #np-msg-no { display: none; }
+/* 별명 입력 칸 (회원 탈퇴 확인, in_portal.js npPrompt) */
+html[data-ui="new"] #nk-portal #np-msg-input { display: none; margin-top: 16px; }
+html[data-ui="new"] #nk-portal #np-msg.ask #np-msg-input { display: block; }
+/* 내 프로필 창: 탈퇴·로그아웃을 왼쪽에 나란히, 좁은 화면에서는 줄을 바꿈 */
+html[data-ui="new"] #nk-portal #np-prof-withdraw { margin-right: 0; }
+html[data-ui="new"] #np-prof .np-dlg-foot { flex-wrap: wrap; }
 html[data-ui="new"] #nk-portal .np-input { display: block; width: 100%; height: 40px; margin: 0; padding: 0 12px; border: 1px solid var(--nk-line); border-radius: 10px; background: var(--nk-surface-2); color: var(--nk-text); font: inherit; font-size: 14.5px; }
 html[data-ui="new"] #nk-portal .np-input:focus { border-color: var(--nk-accent); outline: none; }
 html[data-ui="new"] .np-field { display: block; }

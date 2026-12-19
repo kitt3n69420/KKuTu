@@ -24,6 +24,7 @@ var Const = require('../const');
 var Lizard = require('../sub/lizard');
 var JLog = require('../sub/jjlog');
 var TableLoader = require('../sub/table-loader');
+var BagSync = require('../sub/bag-sync');
 // 마스터 프로세스 안에서 처리되는 이벤트(로비 채팅 등)는 discord-bot.js를 직접 물고 있으면
 // 그 인스턴스가 한 번도 init()되지 않아 항상 오프라인 취급된다. 실제 로그인된 디스코드
 // 클라이언트는 별도의 discordProcess 자식 프로세스에만 있으므로, master.js가 주입하는
@@ -179,7 +180,7 @@ exports.NIGHT = false;
 var _eventMults = { expmul: 1, mnymul: 1, eventItems: [], itemmul: 0 };
 var _cachedEventList = [];
 
-function refreshEventMults() {
+function refreshEventMults(cb) {
 	DB.event.find().on(function ($events) {
 		_cachedEventList = $events || [];
 		var expmul = 1, mnymul = 1, itemmul = 0, eventItems = [];
@@ -197,7 +198,48 @@ function refreshEventMults() {
 			}
 		});
 		_eventMults = { expmul: expmul, mnymul: mnymul, eventItems: eventItems, itemmul: itemmul };
+		if (cb) cb();
 	});
+}
+// 상점 표를 읽어 SHOP·SHOP_GROUPS를 새로 만든다. 켤 때와 5분마다 다시 읽어서, 가격이 바뀌거나 새 아이템이 들어와도 서버를 다시 켜지 않고 반영한다
+function loadShopTable() {
+	DB.kkutu_shop.find().on(function ($shop) {
+		var shop = {}, groups = {};
+
+		if (!$shop || (!$shop.length && SHOP)) return; // 읽기 실패로 빈 결과면 있던 표를 그대로 둠
+		$shop.forEach(function (item) {
+			shop[item._id] = item;
+
+			if (item.group) {
+				if (!groups[item.group]) groups[item.group] = [];
+				groups[item.group].push(item._id);
+			}
+		});
+		SHOP = shop;
+		SHOP_GROUPS = groups;
+	});
+}
+// 이벤트 동안만 파는 아이템(Const.SHOP_SALES): 그 이벤트가 켜져 있으면 가격을 COST로, 아니면 BASE로 맞춘다.
+// 지금 가격이 반대쪽 값일 때만 바꿔서(WHERE cost = …) 관리자가 손으로 바꾼 가격은 건드리지 않고, 여러 프로세스가 같이 돌아도 한 번만 바뀐다
+function syncShopSales(cb) {
+	var left = Const.SHOP_SALES.length;
+
+	if (!left) return cb();
+	Const.SHOP_SALES.forEach(function (s) {
+		var on = isEventLive(s.EVENT_ID), to = on ? s.COST : s.BASE, from = on ? s.BASE : s.COST;
+
+		// 이미 읽어 둔 상점 표로 바꿀 일이 없으면 DB에 묻지 않음 (direct는 부를 때마다 로그를 남김). 켜자마자 표가 아직 없으면 한 번 물어봄
+		if (SHOP && (!SHOP[s.ID] || Number(SHOP[s.ID].cost) !== from)) { if (--left === 0) cb(); return; }
+		DB.kkutu_shop.direct("UPDATE kkutu_shop SET cost = $1 WHERE _id = $2 AND cost = $3", [to, s.ID, from], function (err, $r) {
+			if (err) JLog.error("[SHOP] sale " + s.ID + " " + err);
+			else if ($r && $r.rowCount) JLog.info("[SHOP] " + s.ID + " cost " + from + " -> " + to + " (" + s.EVENT_ID + (on ? " 시작)" : " 끝)"));
+			if (--left === 0) cb();
+		});
+	});
+}
+// 이벤트 목록 → 이벤트 동안만 파는 가격 맞추기 → 상점 표 다시 읽기
+function refreshEventsAndShop() {
+	refreshEventMults(function () { syncShopSales(loadShopTable); });
 }
 function isEventLive(id) {
 	return _cachedEventList.some(function (ev) { return ev._id === id && Const.isEventActive(ev); });
@@ -213,28 +255,16 @@ exports.init = function (_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN, _DiscordRel
 	CHAN = _CHAN;
 	DiscordRelay = _DiscordRelay;
 	_rid = 100;
-	refreshEventMults();
+	loadShopTable();
+	refreshEventsAndShop();
 	// 부팅 직후 첫 조회가 지연/실패하면 최대 5분간 이벤트가 안 걸린 것처럼 보이므로, 초반엔 짧은 주기로 재조회해 빠르게 따라잡는다
 	var _eventWarmupLeft = 15;
 	var _eventWarmupTimer = setInterval(function () {
 		refreshEventMults();
 		if (--_eventWarmupLeft <= 0) clearInterval(_eventWarmupTimer);
 	}, 20000);
-	setInterval(refreshEventMults, 300000); // 5분마다 갱신 (이벤트는 자주 바뀌지 않음)
+	setInterval(refreshEventsAndShop, 300000); // 5분마다 갱신 (이벤트는 자주 바뀌지 않음). 상점 표도 같이 다시 읽음
 	// 망할 셧다운제 if(Cluster.isMaster) setInterval(exports.processAjae, 60000);
-	DB.kkutu_shop.find().on(function ($shop) {
-		SHOP = {};
-		SHOP_GROUPS = {};
-
-		$shop.forEach(function (item) {
-			SHOP[item._id] = item;
-
-			if (item.group) {
-				if (!SHOP_GROUPS[item.group]) SHOP_GROUPS[item.group] = [];
-				SHOP_GROUPS[item.group].push(item._id);
-			}
-		});
-	});
 	DB.statsData = { ko: {}, en: {} };
 	DB.statsReady = { ko: false, en: false };
 	DB._cachedWordCount = { ko: { normal: 0, allpos: 0 }, en: { normal: 0, allpos: 0 } };
@@ -489,7 +519,7 @@ exports.Robot = function (target, place, level, customName, personality, preferr
 			if (groups[EQUIP_GROUPS[g]]) pool = pool.concat(groups[EQUIP_GROUPS[g]]);
 		}
 		// cost가 -1인 아이템(비매품)과 판매 시작 전(updatedAt이 미래) 아이템은 봇 착용 후보에서 제외한다.
-		pool = pool.filter(function (id) { return SHOP[id] && SHOP[id].cost >= 0 && !(Number(SHOP[id].updatedAt) > Date.now()); });
+		pool = pool.filter(function (id) { return SHOP[id] && SHOP[id].cost >= 0 && !(Number(SHOP[id].updatedAt) > Const.eventNow()); });
 
 		var count = Math.floor(Math.random() * 5) + 2; // 2 ~ 6
 		var shuffled = pool.sort(function (a, b) {
@@ -556,6 +586,7 @@ exports.Robot = function (target, place, level, customName, personality, preferr
 	my.send = function () { };
 	my.obtain = function () { };
 	my.invokeWordPiece = function (text, coef) { };
+	my.eventWord = function (text) { };
 	my.publish = function (type, data, noBlock) {
 		var i;
 
@@ -715,10 +746,30 @@ exports.WebServer = function (socket) {
 			case 'narrate-friend':
 				exports.narrate(msg.list, 'friend', { id: msg.id, s: msg.s, stat: msg.stat });
 				break;
+			case 'withdraw':
+				if (typeof msg.id === 'string') exports.withdraw(msg.id, msg.step);
+				break;
 			default:
 		}
 	};
 	socket.on('message', my.onWebServerMessage);
+};
+// 회원 탈퇴 (웹 POST /withdraw)는 세 단계로 온다. 마스터는 방 워커에도 그대로 알린다.
+// hold: 지금 접속해 있는 이 사람의 flush는 DB에 쓰지 않음 (flush는 줄이 없으면 새로 만들어 탈퇴한 계정이 되살아나므로). 웹은 그 뒤 DB에서 지움
+// done: 지우기가 끝남 → 완료 안내(withdrawn)를 먼저 보내고 접속을 끊음 / cancel: 지우기 실패 → 다시 저장되게 함
+// 표시는 아이디가 아니라 그 접속(Client)에 붙인다: 탈퇴 직후 같은 계정으로 다시 가입한 새 접속은 처음 저장으로 줄을 만들어야 하므로
+exports.withdraw = function (id, step) {
+	var $c = DIC[id];
+
+	if ($c) {
+		if (step === "hold") $c._withdrawn = true;
+		else if (step === "cancel") $c._withdrawn = false;
+		else if (step === "done") {
+			$c.send('withdrawn');
+			if ($c.socket) $c.socket.close();
+		}
+	}
+	if (CHAN) for (var ch in CHAN) CHAN[ch].send({ type: "withdraw", id: id, step: step });
 };
 exports.Client = function (socket, profile, sid) {
 	var my = this;
@@ -954,8 +1005,8 @@ exports.Client = function (socket, profile, sid) {
 			}
 			if (!my.box[i].expire) continue;
 			if (my.box[i].expire < now) {
-				if (!SHOP || !SHOP[i]) continue;
-				gr = SHOP[i].group;
+				if (!SHOP || !SHOP[Const.itemBase(i)]) continue;
+				gr = SHOP[Const.itemBase(i)].group;
 
 				if (gr.substr(0, 3) == "BDG") gr = "BDG";
 				if (my.equip[gr] == i) delete my.equip[gr];
@@ -1050,6 +1101,9 @@ exports.Client = function (socket, profile, sid) {
 			my.data = new exports.Data($user.kkutu);
 			my.money = Number($user.money);
 			my.friends = $user.friends || {};
+			// 핑·가방·착용을 DB와 맞춘 값: flush는 여기서 바뀐 만큼만 DB에 더한다. 세대를 올려, 진행 중인 flush가 메모리를 옛 값으로 맞추지 않게 함
+			my._gen = (my._gen || 0) + 1;
+			my._saved = { money: my.money, box: BagSync.clone(my.box), equip: BagSync.clone(my.equip) };
 			if (first) my.flush();
 			else {
 				my.checkExpire();
@@ -1068,31 +1122,82 @@ exports.Client = function (socket, profile, sid) {
 		});
 		return R;
 	};
+	// 핑·가방·착용은 메모리 값을 통째로 쓰지 않고, 마지막으로 DB와 맞춘 값(_saved)에서 바뀐 만큼만 지금 DB 값에 더해 쓴다 (2026-12-18).
+	// 예전에는 웹에서 산 뒤 refresh를 보내지 않으면 여기서 옛 핑을 써서(친구 메모 저장·판 끝 저장) 산 아이템이 공짜가 됐다.
+	// 웹의 가방 길과 같은 잠금(sub/bag-sync.js)을 걸고 읽고 쓴다. 쓴 뒤에는 메모리도 DB 값(웹에서 바뀐 것 포함)에 맞춘다
 	my.flush = function (box, equip, friends) {
 		var R = new Lizard.Tail();
 
-		if (my.guest) {
+		if (my.guest || my._withdrawn) {
 			R.go({ id: my.id, prev: 0 });
 			return R;
 		}
-		DB.users.upsert(['_id', my.id]).set(
-			!isNaN(my.money) ? ['money', my.money] : undefined,
-			(my.data && !isNaN(my.data.score)) ? ['kkutu', my.data] : undefined,
-			box ? ['box', my.box] : undefined,
-			equip ? ['equip', my.equip] : undefined,
-			friends ? ['friends', my.friends] : undefined
-		).on(function (__res) {
-			var prevRank = DB.redis.getGlobal(my.id);
-			DB.redis.putGlobal(my.id, my.data.score);
-			DB.redis_ksh.putGlobal(my.id, (my.data.record['KSH'] && my.data.record['KSH'][2]) || 0);
-			DB.redis_money.putGlobal(my.id, my.money || 0);
-			prevRank.then(function (_res) {
-				R.go({ id: my.id, prev: _res });
-			});
+		BagSync.acquire(my.id, 8000, function (release) { // 8초 안에 못 잠가도 그대로 쓴다 (판 보상을 잃지 않게)
+			var gen = my._gen, saved = my._saved;
+			var snap = { money: my.money, box: box ? BagSync.clone(my.box) : null, equip: equip ? BagSync.clone(my.equip) : null };
+
+			function fail() {
+				if (release) release();
+				R.go({ id: my.id, prev: 0 });
+			}
+			// row: DB에 이 사람이 있음 (없으면 처음 들어온 사람이라 메모리 값으로 만듦)
+			function write(row, money, nbox, nequip) {
+				if (my._withdrawn) return fail(); // 잠금을 기다리는 사이 탈퇴함
+				(row ? DB.users.update(['_id', my.id]) : DB.users.upsert(['_id', my.id])).set(
+					!isNaN(money) ? ['money', money] : undefined,
+					(my.data && !isNaN(my.data.score)) ? ['kkutu', my.data] : undefined,
+					nbox ? ['box', nbox] : undefined,
+					nequip ? ['equip', nequip] : undefined,
+					friends ? ['friends', my.friends] : undefined
+				).on(function (__res) {
+					if (release) release();
+					// 그사이 refresh로 다시 읽지 않았으면 메모리도 DB에 맞춘다. 쓰는 동안 메모리가 또 바뀌었으면 그 위에 다시 얹음
+					if (saved && gen === my._gen) {
+						if (!isNaN(money)) {
+							my.money = money + (my.money - snap.money);
+							saved.money = money;
+						}
+						if (nbox) {
+							my.box = BagSync.mergeBox(nbox, snap.box, my.box);
+							saved.box = nbox;
+						}
+						if (nequip) {
+							my.equip = BagSync.mergeEquip(nequip, snap.equip, my.equip);
+							saved.equip = nequip;
+						}
+					}
+					var prevRank = DB.redis.getGlobal(my.id);
+					DB.redis.putGlobal(my.id, my.data.score);
+					DB.redis_ksh.putGlobal(my.id, (my.data.record['KSH'] && my.data.record['KSH'][2]) || 0);
+					DB.redis_money.putGlobal(my.id, my.money || 0);
+					prevRank.then(function (_res) {
+						R.go({ id: my.id, prev: _res });
+					});
+				}, null, fail);
+			}
+			if (!saved) return write(false, snap.money, snap.box, snap.equip);
+			DB.users.findOne(['_id', my.id]).limit(['money', true], ['box', true], ['equip', true]).on(function ($u) {
+				if (!$u) return write(false, snap.money, snap.box, snap.equip);
+				write(true, Number($u.money) + (snap.money - saved.money),
+					snap.box ? BagSync.mergeBox($u.box, saved.box, snap.box) : null,
+					snap.equip ? BagSync.mergeEquip($u.equip, saved.equip, snap.equip) : null);
+			}, null, fail);
 		});
 		return R;
 	};
+	// 이벤트 낱말 훅 (2027 말모이, 2028 잠든 낱말): 이번 판에 쓴 낱말을 모아 둔다. 판이 끝날 때 room.js giveMalmoiNotes·giveWakeWords가 사전에서 골라 씀 (게임 시작 때 room.js가 비움)
+	my.eventWord = function (text) {
+		if (!my.game || !text || !(isEventLive(Const.MALMOI.EVENT_ID) || isEventLive(Const.WAKEWORD.EVENT_ID))) return;
+		if (!my.game.evWords) my.game.evWords = [];
+		if (my.game.evWords.length < 200 && my.game.evWords.indexOf(text) === -1) my.game.evWords.push(text);
+	};
 	my.invokeWordPiece = function (text, coef) {
+		my.eventWord(text);
+		// 과제 판정기(sub/event-tasks.js)용: 이번 판에 맞힌·낸 단어 수와 가장 긴 단어 글자 수 (게임 시작 때 room.js initGamePlayer가 0으로)
+		if (my.game && text) {
+			my.game.taskWords = (my.game.taskWords || 0) + 1;
+			if (text.length > (my.game.taskMaxLen || 0)) my.game.taskMaxLen = text.length;
+		}
 		if (!my.game.wpc) return;
 		var v;
 		if (Math.random() <= Const.WORD_PIECE_CHANCE * coef) {
@@ -1423,9 +1528,10 @@ exports.Client = function (socket, profile, sid) {
 		}
 	};
 	// idle: 게임 동안 + 득점도 공격도 한 번 안 한 사람(잠수, room.js markActed). 분당 효과(hEXP·hMNY)를 주지 않는다
+	// 강화한 아이템(id__n)은 상점 id로 찾고 효과에 강 수 배율(Const.ENHANCE.EFFECT)을 곱한다
 	my.applyEquipOptions = function (rw, idle) {
 		var $obj;
-		var i, j;
+		var i, j, v, mul;
 		var pm = rw.playTime / 60000;
 
 		rw._score = Math.round(rw.score);
@@ -1433,17 +1539,19 @@ exports.Client = function (socket, profile, sid) {
 		rw._blog = [];
 		my.checkExpire();
 		for (i in my.equip) {
-			$obj = SHOP[my.equip[i]];
+			$obj = SHOP[Const.itemBase(my.equip[i])];
 			if (!$obj) continue;
 			if (!$obj.options) continue;
+			mul = Const.enhanceEffect(my.equip[i]);
 			for (j in $obj.options) {
 				if (idle && (j == "hEXP" || j == "hMNY")) continue;
-				if (j == "gEXP") rw.score += rw._score * $obj.options[j];
-				else if (j == "hEXP") rw.score += $obj.options[j] * pm;
-				else if (j == "gMNY") rw.money += rw._money * $obj.options[j];
-				else if (j == "hMNY") rw.money += $obj.options[j] * pm;
+				v = $obj.options[j] * mul;
+				if (j == "gEXP") rw.score += rw._score * v;
+				else if (j == "hEXP") rw.score += v * pm;
+				else if (j == "gMNY") rw.money += rw._money * v;
+				else if (j == "hMNY") rw.money += v * pm;
 				else continue;
-				rw._blog.push("q" + j + $obj.options[j]);
+				rw._blog.push("q" + j + v);
 			}
 		}
 		if (rw.together && my.okgCount > 0) {

@@ -2951,6 +2951,14 @@ body.dark-mode .cw-cell.sd-wrong {
 	overflow-y: auto;
 }
 
+/* 아이템 연구소 강화 줄 (2026-12-18): 좁은 창이라 [아이템 | 강화] / [확률·비용] / [파괴 방지] 세 줄 (데스크톱은 in_game_kkutu_shop.css) */
+#CraftingDiag #enh-top {
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas: "item run" "info info" "prot prot";
+	height: auto;
+	gap: 4px 8px;
+}
+
 /* Mobile ExchangeDiag */
 #ExchangeDiag {
 	width: calc(100% - 20px) !important;

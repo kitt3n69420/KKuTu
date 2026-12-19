@@ -10,6 +10,7 @@ const LANG = require('../Web/lang/ko_KR.json');
 const Const = require('../const');
 const FallbackLog = require('./discord-fallback-log');
 const PunishmentLog = require('./punishment-log');
+const DiscordFeed = require('./discord-feed');
 
 // Constants
 const GUILD_ID = '1447976671805182086';
@@ -314,6 +315,7 @@ exports.init = async function (token, db, dic, options = {}) {
                 isReady = true;
                 JLog.success('[Discord Bot] Ready!');
                 startWishRelay();
+                DiscordFeed.start(client, DB);
             } catch (err) {
                 JLog.error(`[Discord Bot] Error in ready event: ${err.message}`);
             }

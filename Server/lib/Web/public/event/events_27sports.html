@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>끄투엔 운동회 - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --blue: #2F6FC0; --blue-soft: #CFE0F5; --deep: #1E4F8F; --red: #E0533D; --paper: #FFFFFF; --ink: #1F3550; --ink-soft: #5A6E86; --sun: #FFC24A; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: #F2F7FC; color: var(--ink); min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+
+		/* 맑은 하늘 아래 운동장 */
+		.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; background: linear-gradient(180deg, #BFE0FF 0%, #EAF4FF 55%, #E9F5DF 100%); }
+
+		/* 만국기: 줄에 걸린 세모 깃발이 살랑살랑 */
+		.flags { position: relative; z-index: 1; display: block; width: 100%; height: 56px; }
+		.flags .flag { transform-box: fill-box; transform-origin: 50% 0; animation: flag-sway 2.6s ease-in-out infinite; }
+		.flags .flag:nth-child(2n) { animation-delay: -1.3s; }
+		@keyframes flag-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+
+		.stripe { position: relative; z-index: 1; height: 12px; background: repeating-linear-gradient(-45deg, #2F6FC0 0, #2F6FC0 12px, #FFFFFF 12px, #FFFFFF 18px, #E0533D 18px, #E0533D 30px, #FFFFFF 30px, #FFFFFF 36px); }
+
+		.hero { position: relative; z-index: 1; padding: 4px 16px 10px; text-align: center; }
+		.hero-scene { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin-bottom: 10px; }
+		.hero-moremi { position: relative; width: 110px; height: 110px; }
+		.hero-moremi img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.hero-board { display: grid; grid-template-columns: repeat(5, 26px); gap: 3px; padding: 6px; border-radius: 10px; background: #8CB86A; box-shadow: 0 4px 14px rgba(30, 79, 143, 0.25); }
+		.hero-board div { height: 26px; border-radius: 5px; background: #F4F8EE; }
+		.hero-board .on { background: #FFE38A; }
+		.hero-board .line { background: var(--sun); }
+		.hero-board .free { background: #DCE9F8; }
+		.hero h1 { font-size: 2.4em; color: var(--blue); letter-spacing: 1px; text-shadow: 0 2px 0 #FFFFFF, 0 0 18px rgba(255, 255, 255, 0.9); }
+		.hero h3 { margin-top: 6px; font-size: 1.1em; font-weight: normal; color: var(--deep); }
+		.event-sub { margin: 16px 0 0; color: var(--ink-soft); }
+		.hero-summary { max-width: 640px; margin: 14px auto 0; line-height: 1.7; }
+		.hero-summary strong { color: var(--deep); }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: var(--blue); color: #FFFFFF; font-weight: bold; border: 2px solid #FFFFFF; box-shadow: 0 0 14px rgba(47, 111, 192, 0.35); }
+
+		.section { position: relative; z-index: 1; padding: 14px 16px 0; }
+		.inner { max-width: 920px; margin: 0 auto; padding-bottom: 20px; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto; padding: 26px 22px 16px; border: 2px solid var(--blue-soft); border-radius: 18px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 4px 16px rgba(47, 111, 192, 0.12); }
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 1.6em; margin-bottom: 22px; color: var(--deep); }
+		.section h2::before, .section h2::after { content: ""; flex: 0 0 14px; width: 14px; height: 14px; border-radius: 50%; background: var(--red); box-shadow: 20px 0 0 var(--blue); }
+		.section h2::after { box-shadow: -20px 0 0 var(--blue); }
+		.section h3 { font-size: 1.15em; margin: 26px 0 10px; color: var(--blue); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; color: var(--ink); }
+		.rules li::before { content: "●"; position: absolute; left: 2px; top: 6px; color: var(--red); font-size: 11px; }
+		.rules strong, .section p strong { color: var(--deep); }
+
+		/* 과제 표 */
+		.tasks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+		.task { display: flex; gap: 10px; align-items: baseline; padding: 7px 10px; border-radius: 8px; background: #F4F8EE; }
+		.task-name { flex: 0 0 8.5em; font-weight: bold; color: var(--deep); }
+		.task-desc { flex: 1; min-width: 0; font-size: 0.88em; line-height: 1.45; color: var(--ink-soft); word-break: keep-all; }
+		.task-human .task-name::after { content: " 👤"; font-size: 0.85em; }
+
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); color: var(--ink); border: 2px solid var(--blue-soft); box-shadow: 0 2px 5px rgba(30, 79, 143, 0.12); }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #EEF5FC; overflow: hidden; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-icons { display: flex; gap: 4px; }
+		.card-icons .card-icon { flex-basis: 56px; width: 56px; height: 56px; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: var(--red); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		.card-price { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: #E1ECF9; color: var(--deep); font-size: 0.85em; font-weight: bold; }
+
+		.closing { position: relative; z-index: 1; text-align: center; padding: 34px 16px 14px; font-size: 1.15em; font-weight: bold; color: var(--deep); }
+		.ground { position: relative; z-index: 1; display: block; width: 100%; height: 110px; }
+
+		@media (max-width: 760px) {
+			.board { grid-template-columns: 1fr 1fr; }
+			.tasks { grid-template-columns: 1fr; }
+		}
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.75em; }
+			.hero-moremi { width: 78px; height: 78px; }
+			.hero-board { grid-template-columns: repeat(5, 18px); gap: 2px; padding: 4px; }
+			.hero-board div { height: 18px; border-radius: 3px; }
+			.panel { padding: 22px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { font-size: 1.35em; gap: 6px; }
+			.board { grid-template-columns: 1fr; }
+			.task-name { flex-basis: 7.5em; }
+			.ground { height: 80px; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.flags .flag { animation: none; }
+		}
+	</style>
+</head>
+
+<body>
+	<div class="bg"></div>
+	<svg class="flags" viewBox="0 0 1200 56" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+		<path d="M0 6 Q600 30 1200 6" fill="none" stroke="#7A8798" stroke-width="2"/>
+		<g>
+			<path class="flag" fill="#E0533D" d="M20 8 L48 10 L33 40 Z"/>
+			<path class="flag" fill="#2F6FC0" d="M80 12 L108 13 L93 44 Z"/>
+			<path class="flag" fill="#FFC24A" d="M140 15 L168 16 L153 47 Z"/>
+			<path class="flag" fill="#3DA35D" d="M200 18 L228 19 L213 50 Z"/>
+			<path class="flag" fill="#FFFFFF" stroke="#C9D3DE" d="M260 20 L288 21 L273 52 Z"/>
+			<path class="flag" fill="#E0533D" d="M320 22 L348 22 L333 53 Z"/>
+			<path class="flag" fill="#2F6FC0" d="M380 23 L408 24 L393 55 Z"/>
+			<path class="flag" fill="#FFC24A" d="M440 24 L468 24 L453 55 Z"/>
+			<path class="flag" fill="#3DA35D" d="M500 24 L528 24 L513 55 Z"/>
+			<path class="flag" fill="#FFFFFF" stroke="#C9D3DE" d="M560 24 L588 24 L573 55 Z"/>
+			<path class="flag" fill="#E0533D" d="M620 24 L648 24 L633 55 Z"/>
+			<path class="flag" fill="#2F6FC0" d="M680 24 L708 24 L693 55 Z"/>
+			<path class="flag" fill="#FFC24A" d="M740 24 L768 24 L753 55 Z"/>
+			<path class="flag" fill="#3DA35D" d="M800 23 L828 22 L813 53 Z"/>
+			<path class="flag" fill="#FFFFFF" stroke="#C9D3DE" d="M860 22 L888 21 L873 52 Z"/>
+			<path class="flag" fill="#E0533D" d="M920 20 L948 19 L933 50 Z"/>
+			<path class="flag" fill="#2F6FC0" d="M980 18 L1008 16 L993 47 Z"/>
+			<path class="flag" fill="#FFC24A" d="M1040 15 L1068 13 L1053 44 Z"/>
+			<path class="flag" fill="#3DA35D" d="M1100 12 L1128 10 L1113 40 Z"/>
+			<path class="flag" fill="#FFFFFF" stroke="#C9D3DE" d="M1155 9 L1183 7 L1168 37 Z"/>
+		</g>
+	</svg>
+	<div class="stripe"></div>
+
+	<header class="hero">
+		<div class="hero-scene">
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/headband_blue.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+			<div class="hero-board" aria-hidden="true">
+				<div class="line"></div><div class="on"></div><div></div><div></div><div class="on"></div>
+				<div class="line"></div><div></div><div class="on"></div><div></div><div></div>
+				<div class="line"></div><div class="on"></div><div class="free"></div><div></div><div class="on"></div>
+				<div class="line"></div><div></div><div></div><div class="on"></div><div></div>
+				<div class="line"></div><div class="on"></div><div></div><div></div><div></div>
+			</div>
+			<div class="hero-moremi" aria-hidden="true"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/headband_white.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+		</div>
+		<h1>끄투엔 운동회</h1>
+		<h3>청팀 이겨라, 백팀 이겨라! 여러 모드를 종목 삼아 빙고판을 채워요</h3>
+		<p class="event-sub">이벤트 기간: 2027.05.14 ~ 2027.06.13</p>
+		<div class="hero-summary">
+			게임 한 판을 끝까지 하면 그 판에서 이룬 <strong>과제 칸</strong>이 채워져요.
+			가로·세로·대각선으로 줄을 채운 만큼 <strong>운동회 꾸밈</strong>을 받아 보세요.
+			이벤트 기간에는 게임으로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge">경험치 1.5배 · 핑 1.5배</div>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>모드 빙고</h2>
+			<ul class="rules">
+				<li>로비의 <strong>이벤트</strong> 단추를 누르면 5×5 빙고판이 나와요. 가운데 칸은 처음부터 채워져 있어요.</li>
+				<li>나머지 24칸은 모두 다른 과제예요. <strong>칸의 자리는 사람마다 달라요.</strong> 칸을 누르면 아래에 과제 설명이 나와요.</li>
+				<li>게임 한 판을 <strong>끝까지</strong> 하면, 그 판에서 이룬 과제 칸이 모두 채워져요. 한 판으로 여러 칸이 채워지기도 해요.</li>
+				<li>가로 5줄, 세로 5줄, 대각선 2줄 해서 <strong>모두 12줄</strong>이에요. 줄을 채울수록 보상이 늘어나요.</li>
+				<li>게임이 끝나기 전에 방을 나간 판, 연습 게임, 아무것도 하지 않은 판(잠수)은 세지 않아요.</li>
+				<li>👤 표시가 있는 과제는 <strong>봇이 아닌 사람</strong>과 함께해야 이룰 수 있어요. 나머지는 봇과 해도 돼요.</li>
+			</ul>
+
+			<h3>과제 24가지</h3>
+			<div class="tasks">
+				<div class="task"><div class="task-name">끝말잇기</div><div class="task-desc">한국어 끝말잇기 한 판</div></div>
+				<div class="task"><div class="task-name">쿵쿵따</div><div class="task-desc">한국어 쿵쿵따 한 판</div></div>
+				<div class="task"><div class="task-name">앞말잇기</div><div class="task-desc">한국어 앞말잇기 한 판</div></div>
+				<div class="task"><div class="task-name">영어 끝말잇기</div><div class="task-desc">영어 끝말잇기 한 판</div></div>
+				<div class="task"><div class="task-name">다섯 글자 단어</div><div class="task-desc">한국어 끝말잇기·쿵쿵따·앞말잇기 같은 클래식 모드에서 다섯 글자 이상 단어 내기</div></div>
+				<div class="task"><div class="task-name">타자 대결</div><div class="task-desc">한국어·영어·일본어 타자 대결, 주제 타자 대결 중 한 판</div></div>
+				<div class="task"><div class="task-name">자음퀴즈·스크램블</div><div class="task-desc">자음퀴즈, 스크램블, 영어 스펠링 퀴즈 중 한 판</div></div>
+				<div class="task"><div class="task-name">십자말풀이</div><div class="task-desc">한국어·영어·계산 십자말풀이 중 한 판</div></div>
+				<div class="task"><div class="task-name">단어 대결</div><div class="task-desc">한국어·영어·일본어 단어 대결 중 한 판</div></div>
+				<div class="task"><div class="task-name">훈민정음</div><div class="task-desc">훈민정음 한 판</div></div>
+				<div class="task"><div class="task-name">솎솎</div><div class="task-desc">한국어·영어·일본어 솎솎 중 한 판</div></div>
+				<div class="task"><div class="task-name">시장에 가면</div><div class="task-desc">시장에 가면 한 판</div></div>
+				<div class="task"><div class="task-name">아이엠 그라운드</div><div class="task-desc">아이엠 그라운드, 두부 게임 중 한 판</div></div>
+				<div class="task"><div class="task-name">계산 놀이</div><div class="task-desc">계산 릴레이, 계산 대결, 369 게임 중 한 판</div></div>
+				<div class="task"><div class="task-name">초성 땅따먹기</div><div class="task-desc">초성 땅따먹기 한 판</div></div>
+				<div class="task"><div class="task-name">단어비·워드스택</div><div class="task-desc">한국어·영어 단어비, 한국어·영어 워드스택 중 한 판</div></div>
+				<div class="task"><div class="task-name">잇기 대결·난투</div><div class="task-desc">한국어·영어 잇기 대결, 한국어·영어 난투 잇기 중 한 판</div></div>
+				<div class="task"><div class="task-name">리듬 놀이</div><div class="task-desc">4패널 치기, 리듬 타이퍼 중 한 판</div></div>
+				<div class="task"><div class="task-name">팀전 승리</div><div class="task-desc">팀전으로 한 판을 하고 우리 팀이 이기기 (모드는 아무거나)</div></div>
+				<div class="task"><div class="task-name">협동 성공</div><div class="task-desc">협동 모드에서 목표를 이루기</div></div>
+				<div class="task task-human"><div class="task-name">퀴즈 정답 3개</div><div class="task-desc">스피드퀴즈에서 정답을 3개 이상 맞히기</div></div>
+				<div class="task task-human"><div class="task-name">3명 이상 1등</div><div class="task-desc">사람이 3명 이상인 판에서 사람 중 1등 하기 (봇은 세지 않아요, 모드는 아무거나)</div></div>
+				<div class="task task-human"><div class="task-name">친구와 한 판</div><div class="task-desc">친구로 등록한 사람과 같은 판을 끝까지 하기 (모드는 아무거나)</div></div>
+				<div class="task task-human"><div class="task-name">그림퀴즈</div><div class="task-desc">한국어·영어 그림퀴즈 중 한 판</div></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>빙고 보상</h2>
+			<p>줄 수를 채우면 이벤트 창 아래에서 <strong>받기</strong>를 눌러 받아요. 5줄에서는 <strong>청 머리띠와 백 머리띠 중 하나</strong>를 골라요. 고르지 않은 머리띠는 12줄을 모두 채우면 만국기와 함께 받아요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/sports_baton.png" alt=""></div>
+					<div class="card-info"><div class="card-step">빙고 1줄</div><div class="card-name">바통</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/sports_whistle.png" alt=""></div>
+					<div class="card-info"><div class="card-step">빙고 3줄</div><div class="card-name">호루라기</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icons">
+						<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/headband_blue.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+						<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/headband_white.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					</div>
+					<div class="card-info"><div class="card-step">빙고 5줄</div><div class="card-name">청 머리띠 / 백 머리띠</div><div class="card-desc">둘 중 하나를 골라요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/cheer_uniform.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">빙고 8줄</div><div class="card-name">응원단 옷</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/sports_ground.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">빙고 10줄</div><div class="card-name">운동장</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/bunting_flags.png" alt=""></div>
+					<div class="card-info"><div class="card-step">빙고 12줄 (판 다 채움)</div><div class="card-name">만국기</div><div class="card-desc">고르지 않은 머리띠도 함께 받아요.</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>운동회 신상품</h2>
+			<p>5월 14일부터 상점에서 살 수 있어요.</p>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/bean_bag.png" alt=""></div>
+					<div class="card-info"><div class="card-name">콩주머니</div><div class="card-desc">박 터뜨리기에 쓰는 콩주머니입니다. 던질 때는 하늘을 보세요.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/pom_pom.png" alt=""></div>
+					<div class="card-info"><div class="card-name">응원 방울</div><div class="card-desc">흔들 때마다 사각사각 소리가 나는 응원 방울입니다.</div><div class="card-price">300핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/shoes/sneakers.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">운동화</div><div class="card-desc">끈을 단단히 묶은 운동화입니다. 오늘은 누구보다 빨리 달릴 수 있을 것 같아요.</div><div class="card-price">400핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/brim_hat.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">챙 모자</div><div class="card-desc">햇볕을 가려 주는 챙 넓은 모자입니다. 운동장 햇살은 생각보다 뜨거워요.</div><div class="card-price">500핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/gym_suit.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-name">체육복</div><div class="card-desc">이름표가 붙은 체육복입니다. 운동회 날에는 다들 똑같이 입어요.</div><div class="card-price">700핑</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/pop_gourd.png" alt=""></div>
+					<div class="card-info"><div class="card-name">박 터뜨리기</div><div class="card-desc">콩주머니를 맞혀 박이 터지면 종이 꽃가루가 쏟아집니다. 축하합니다!</div><div class="card-price">1,000핑</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="inner panel">
+			<h2>유의사항</h2>
+			<ul class="rules">
+				<li>모든 이벤트는 <strong>로그인한 플레이어만</strong> 참여할 수 있어요.</li>
+				<li><strong>채운 칸과 받지 않은 보상은 이벤트가 끝나면 사라져요.</strong> 받은 아이템은 그대로 남아요. 이벤트가 끝나기 전에 꼭 받아 주세요.</li>
+				<li>5줄 보상에서 고른 머리띠는 바꿀 수 없어요.</li>
+				<li>게임 플레이 중에는 이벤트 창이 닫혀요. 보상은 게임을 하지 않을 때 받아 주세요.</li>
+				<li>부당하게 아이템을 획득한 경우, 아이템이 회수되고 제재를 받을 수 있습니다.</li>
+			</ul>
+		</div>
+	</section>
+
+	<div class="closing">청팀도 백팀도, 끄투엔 운동회에서 힘껏 달려요!</div>
+	<svg class="ground" viewBox="0 0 1200 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#B9DD9C" d="M0 40Q300 24 600 34T1200 34V110H0Z"/><path fill="#C98F5E" d="M0 62Q300 50 600 58T1200 58V110H0Z"/><g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="26 14"><path d="M0 78Q300 68 600 74T1200 74"/><path d="M0 96Q300 88 600 92T1200 92"/></g></svg>
+	<div class="stripe"></div>
+</body>
+
+</html>

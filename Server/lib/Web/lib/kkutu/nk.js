@@ -282,6 +282,9 @@ var NK = (function () {
 			$data.guest
 				? { icon: 'login', labelKey: 'LOGIN', run: function () { $("#account-info").trigger('click'); } }
 				: { icon: 'logout', labelKey: 'nkLogout', run: function () { $("#account-info").trigger('click'); } }
+		]).concat($data.guest ? [] : [
+			{ sep: true },
+			{ icon: 'x', labelKey: 'withdraw', disabled: $data._gaming, run: askWithdraw }
 		]), 'right');
 	}
 
@@ -311,6 +314,8 @@ var NK = (function () {
 	my.registerTab({ id: 'rank', icon: 'trophy', labelKey: 'nkRank', order: 40, places: ['for-lobby'], isActive: pageTab('rank'), run: function () { openPage('rank'); } });
 	my.registerTab({ id: 'replay', icon: 'replay', labelKey: 'replay', order: 50, places: ['for-lobby'], avail: function () { return $stage.menu.replay.length > 0; }, run: function () { $stage.menu.replay.trigger('click'); } });
 	my.registerTab({ id: 'event', icon: 'gift', labelKey: 'nkEvent', order: 60, places: ['for-lobby'], run: function () { $stage.menu.exchange.trigger('click'); } });
+	// 일일 과제: 데스크톱만 (휴대폰은 이벤트 창 안의 탭, body-render.js dailyTabs)
+	my.registerTab({ id: 'daily', icon: 'list', labelKey: 'dailyTitle', order: 65, places: ['for-lobby'], avail: function () { return !my.phone && $stage.menu.daily.length > 0; }, run: function () { $stage.menu.daily.trigger('click'); } });
 	// 도움말: 로비에서는 가운데 전체 화면(목차 + 본문), 방·게임에서는 기존 도움말 창 그대로
 	my.registerTab({ id: 'help', icon: 'help', labelKey: 'nkHelp', order: 90, isActive: pageTab('help'),
 		run: function () {
@@ -1967,6 +1972,8 @@ var NK = (function () {
 		$("#dress-ok").before($("<div>").addClass("nk-pf-hint").attr('data-lang-key', 'paybackHelp').text(text('paybackHelp')));
 		$("#dress-type-all").parent().addClass("nk-seg nk-pf-cats").children().addClass("nk-seg-btn");
 		$("#craft-type-all").parent().addClass("nk-seg nk-pf-cats").children().addClass("nk-seg-btn");
+		// 아이템 연구소 안쪽 [조합|강화] 탭 (body-render.js labTab, 선택은 .selected)
+		$(".lab-tabs").addClass("nk-seg nk-pf-labtabs").children().addClass("nk-seg-btn");
 
 		$("#nk-profile .nk-dlg-close").on('click', function () { $("#nk-profile").hide(); });
 		// 기존 코드가 닫는 창(프로필 저장 후, 게임 시작 때)을 이 창으로 바꿔 둠

@@ -92,7 +92,8 @@ function resetNickname(DB, target, reason, admin, callback) {
             if (err) JLog.error(`[Punishment] 세션 별명 갱신 실패 (#${target}): ${err.toString()}`);
           },
         );
-        insert(DB, target, maskName(nick), "nick", reason, null, admin, user.nickname ? "이전 닉네임: " + maskName(user.nickname) : null);
+        // 이전 닉네임은 디스코드 경고 처벌 채널(discord-feed.js)에 그대로 보내려고 가리지 않고 남긴다. 페이지에서는 toView가 가림
+        insert(DB, target, maskName(nick), "nick", reason, null, admin, user.nickname ? "이전 닉네임: " + user.nickname : null);
         callback(null, nick);
       });
     })();
@@ -123,7 +124,10 @@ function toView(row) {
     }),
     cls: isBan ? (expires ? "ban-temp" : "ban-perm") : null,
     reason: row.reason,
-    note: row.note,
+    // 예전 행은 이미 가려져 있다 (maskName은 두 번 가려도 같음)
+    note: row.note && row.note.replace(/^이전 닉네임: (.+)$/, function (m, name) {
+      return "이전 닉네임: " + maskName(name);
+    }),
     lifted: row.liftedat ? `${formatDate(row.liftedat)}에 해제됨` : null,
   };
 }

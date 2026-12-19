@@ -109,7 +109,8 @@ $(document).ready(function () {
 			replay: $("#ReplayBtn"),
 			leaderboard: $("#LeaderboardBtn"),
 			userList: $("#UserListBtn"),
-			exchange: $("#ExchangeBtn")
+			exchange: $("#ExchangeBtn"),
+			daily: $("#DailyBtn") // 데스크톱만 (휴대폰 화면에는 없음)
 		},
 		dialog: {
 			setting: $("#SettingDiag"),
@@ -163,6 +164,7 @@ $(document).ready(function () {
 			profileKick: $("#profile-kick"),
 			profileLevel: $("#profile-level"),
 			profileDress: $("#profile-dress"),
+			profileWithdraw: $("#profile-withdraw"),
 			profileWhisper: $("#profile-whisper"),
 			profileReport: $("#profile-report"),
 			profileFriendAdd: $("#profile-friend-add"),
@@ -396,6 +398,7 @@ $(document).ready(function () {
 
 	MOREMI_PART = $("#MOREMI_PART").html().split(',');
 	AVAIL_EQUIP = $("#AVAIL_EQUIP").html().split(',');
+	ENHANCE_RULE = JSON.parse($("#ENHANCE_RULE").html());
 	RULE = JSON.parse($("#RULE").html());
 	OPTIONS = JSON.parse($("#OPTIONS").html());
 	GAME_CATEGORIES = JSON.parse($("#GAME_CATEGORIES").html());
@@ -2737,6 +2740,9 @@ $(document).ready(function () {
 		$stage.dialog.report.hide();
 		notice(L['report_sent']);
 	});
+	$stage.dialog.profileWithdraw.on('click', function (e) {
+		askWithdraw();
+	});
 	$stage.dialog.profileDress.on('click', function (e) {
 		// alert(L['error_555']);
 		if ($data.guest) return fail(421);
@@ -2932,6 +2938,7 @@ $(document).ready(function () {
 				$data.users[$data.id].money = res.money;
 				$data.box = res.box;
 				for (i in res.gain) queueObtain(res.gain[i]);
+				(res.dailyDone || []).forEach(function (v) { notice(L['dailyDone'].replace('{V1}', v)); });
 
 				drawMyDress($data._avGroup);
 				updateMe();
@@ -2945,19 +2952,34 @@ $(document).ready(function () {
 	});
 	$stage.menu.exchange.on('click', function (e) {
 		if ($data._gaming) return fail(438);
-		if ($data.guest && !EVENT_NONE) return fail(459); // 이벤트가 없을 때의 미니게임은 손님도 할 수 있음
-		if (showDialog($stage.dialog.exchangeWorkshop)) {
+		// 옛 이벤트(추석·1주년·성탄·겨울 간식, 2027-02-16까지)는 페이지를 연 시점의 표시로 고른다
+		if (EVENT_ACTIVE_KWC || EVENT_ACTIVE_1ST || EVENT_ACTIVE_XMAS || EVENT_ACTIVE_WINTER) {
+			if ($data.guest) return fail(459);
 			// 추석 이벤트 기간에는 이 다이얼로그가 교환소 대신 달가루 패널을 보여준다 (아이템 교환소가 없는 이벤트라서)
-			if (EVENT_ACTIVE_KWC) drawMoonPanel();
-			// 1주년 기간에는 별가루·소원·파티 탭이 있는 1주년 창
-			else if (EVENT_ACTIVE_1ST) drawAnnivPanel();
-			// 성탄 기간에는 트리 꾸미기 창, 겨울 간식 기간에는 간식 상점
-			else if (EVENT_ACTIVE_XMAS) drawXmasPanel();
-			else if (EVENT_ACTIVE_WINTER) drawWinterShop();
-			// 진행 중인 이벤트가 하나도 없으면 미니게임 (minigame.js)
-			else if (EVENT_NONE) drawMiniGame();
-			else drawExchangeWorkshop();
+			// 1주년 기간에는 별가루·소원·파티 탭이 있는 1주년 창, 성탄 기간에는 트리 꾸미기 창, 겨울 간식 기간에는 간식 상점
+			var $d = $stage.dialog.exchangeWorkshop;
+			var view = EVENT_ACTIVE_KWC ? { box: "#event-moon-panel", title: 'eventMoonTab', draw: drawMoonPanel }
+				: EVENT_ACTIVE_1ST ? { box: "#event-anniv-panel", title: 'annivTitle', draw: drawAnnivPanel }
+				: EVENT_ACTIVE_XMAS ? { box: "#event-xmas-panel", title: 'xmasTitle', draw: drawXmasPanel }
+				: { box: "#event-winter-panel", title: 'winterTitle', draw: drawWinterShop };
+
+			// 일일 과제 칸이 떠 있으면(데스크톱 일일 과제 단추) 닫지 않고 이벤트로 바꿈. 휴대폰은 일일 과제 탭을 닮 (body-render.js dailyTabs)
+			if ($d.is(":visible") && !$("#daily-panel").is(":visible")) return $d.hide();
+			$(EVENT_PANEL_BOXES).hide();
+			$(view.box).show();
+			$d.find(".dialog-title").attr('data-lang-key', view.title).html(L[view.title]);
+			if (showDialog($d, true)) {
+				dailyTabs($d, view, dailyCombined());
+				view.draw();
+			}
+			return;
 		}
+		// 그 뒤 이벤트는 누를 때 서버에 켜진 이벤트를 물어 고른다 (body-render.js EVENT_PANELS)
+		openEventPanel();
+	});
+	$stage.menu.daily.on('click', function (e) {
+		if ($data._gaming) return fail(438);
+		openDailyPanel();
 	});
 	$(".craft-type").on('click', function (e) {
 		var $target = $(e.currentTarget);
@@ -3031,6 +3053,13 @@ $(document).ready(function () {
 			});
 		});
 	});
+	// 아이템 연구소 [조합|강화] 탭과 강화 줄 (body-render.js labTab·drawEnhance·runEnhance). 목록은 두 탭이 같이 써서 탭을 바꾸면 다시 그림
+	$(".lab-tab").on('click', function (e) {
+		labTab($(e.currentTarget).attr('data-tab'));
+		if ($data._renderCraftGoods) $data._renderCraftGoods($data._labFilter);
+	});
+	$("#enh-protect, #enh-protect-rate").on('change', function () { drawEnhance(); });
+	$("#enh-run").on('click', function () { runEnhance(); });
 	$("#room-injeong-pick").on('click', function (e) {
 		var rule = RULE[MODE[$("#room-mode").val()]];
 		var i;
@@ -3211,7 +3240,10 @@ $(document).ready(function () {
 		$.post("/buy/" + $data._sgood, function (res) {
 			var my = $data.users[$data.id];
 
-			if (res.error) return fail(res.error);
+			if (res.error) {
+				if ($("#shop-shelf").is(":visible")) loadShop(); // 그사이 판매가 끝났을 수 있으니 상점 목록을 다시 불러옴
+				return fail(res.error);
+			}
 			showAlert(L['purchased']);
 			my.money = res.money;
 			my.box = res.box;
@@ -3854,6 +3886,7 @@ $(document).ready(function () {
 
 			if (rws) rws.close();
 			stopAllSounds();
+			if ($data._withdrawing) return; // 회원 탈퇴로 서버가 끊음 (body.js askWithdraw가 안내)
 
 			// 연결이 끊기면 재접속 성공 여부와 무관하게 즉시 로비 화면으로 전환한다.
 			// (재접속 시 서버가 다시 'welcome'을 보내며 로비 상태로 초기화하므로,

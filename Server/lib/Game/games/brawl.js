@@ -58,9 +58,12 @@ function statsOf(my) {
 // 그 글자(두음법칙 글자 포함)로 시작하는 단어 수
 function countStart(my, ch, sub) {
 	var stats = statsOf(my), col = statsCol(my), total = 0;
+	// 2글자 금지: 2글자 단어는 낼 수 없으니 빼고 셈 (영어 통계는 원래 4글자 이상만 셈)
+	var col2 = (my.opts.no2 && my.rule.lang === 'ko') ? col.replace('startall_', 'start2_') : null;
 
 	[ch, sub].forEach(function (c) {
 		if (c && stats[c] && stats[c][col]) total += stats[c][col];
+		if (col2 && c && stats[c] && stats[c][col2]) total -= stats[c][col2];
 	});
 	return total;
 }
@@ -199,6 +202,8 @@ exports.submit = function (client, text) {
 	if (!client.game || (!client.robot && my.game.seq.indexOf(client.id) === -1)) return client.chat(text);
 	if (my.game.late || client.game.out) return client.chat(text);
 	if ((idx = findSlot(my, text)) === -1) return client.chat(text);
+	// 2글자 금지: 2글자 이하는 채팅으로 처리 (다른 모드와 같음, 낙장불입이어도 탈락 없음)
+	if (my.opts.no2 && text.length <= 2) return client.chat(text);
 
 	slots = my.game.slots;
 	slot = slots[idx];
@@ -298,9 +303,11 @@ function stale(my, robot, token) {
 }
 function robotCanUse(my, robot, w) {
 	var id = w._id, isKo = my.rule.lang === 'ko';
+	// 2글자 금지: 3글자부터 (0레벨 봇은 최대 2글자라 3글자로 올림)
+	var minLen = my.opts.no2 ? 3 : 2;
 	var n;
 
-	if (id.length < 2 || id.length > ROBOT_LENGTH_LIMIT[robot.level]) return false;
+	if (id.length < minLen || id.length > Math.max(ROBOT_LENGTH_LIMIT[robot.level], minLen)) return false;
 	if (my.game.used.indexOf(id) !== -1) return false;
 	if (isKo) {
 		if (!my.opts.injeong && (w.flag & Const.KOR_FLAG.INJEONG)) return false;
@@ -342,8 +349,8 @@ function findWord(my, robot, token) {
 			robot.game.typingTimer = setTimeout(function () {
 				if (stale(my, robot, token)) return;
 				if (slot.ver !== ver) return planRobot(my, robot);
-				// 오타율: 잇기 대결처럼 "글자?"를 냄 (사전에 없어 실패)
-				my.submit(robot, Math.random() < BOT_ACCURACY[robot.level] ? word : slot.char + "?");
+				// 오타율: 잇기 대결처럼 "글자?"를 냄 (사전에 없어 실패). 2글자 금지면 2글자 오답이 채팅이 되므로 ?를 하나 더
+				my.submit(robot, Math.random() < BOT_ACCURACY[robot.level] ? word : slot.char + (my.opts.no2 ? "??" : "?"));
 			}, Math.max(0, typeTime));
 		});
 	})(0);

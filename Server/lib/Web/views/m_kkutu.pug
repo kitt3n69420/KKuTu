@@ -107,6 +107,7 @@ block Jungle
 	span#RELAY_HOST= locals.RELAY_HOST
 	span#MOREMI_PART= locals.MOREMI_PART.join(',')
 	span#AVAIL_EQUIP= locals.AVAIL_EQUIP.join(',')
+	span#ENHANCE_RULE= JSON.stringify(locals.ENHANCE_RULE)
 	span#NICKNAME_LIMIT= locals.NICKNAME_LIMIT ? JSON.stringify(locals.NICKNAME_LIMIT) : "{}"
 	span#RULE= JSON.stringify(locals.RULE)
 	span#OPTIONS= JSON.stringify(locals.OPTIONS)
@@ -838,6 +839,7 @@ block Middle
 			button#profile-kick(data-lang-key='kick')= L('kick')
 			button#profile-level(data-lang-key='aiSetting')= L('aiSetting')
 			button#profile-dress(data-lang-key='dress')= L('dress')
+			button#profile-withdraw(data-lang-key='withdraw')= L('withdraw')
 			button#profile-handover(data-lang-key='handover')= L('handover')
 	+Dialog('ReportDiag', 300, 330, 'report')
 		div.dialog-bar
@@ -910,7 +912,22 @@ block Middle
 		div.dialog-bar.tail-button
 			button#cfa-run(data-lang-key='cfCompose')= L('cfCompose')
 			button#cfa-preview
-	+Dialog('CraftingDiag', 300, 380, 'craftWorkshop')
+	//- 아이템 연구소 (2026-12-18): [조합] [강화] 탭 — kkutu.pug와 같음 (body-render.js labTab·drawEnhance)
+	+Dialog('CraftingDiag', 300, 414, 'craftWorkshop')
+		div.dialog-bar.lab-tabs
+			button.lab-tab.selected(data-tab='craft', data-lang-key='labTabCraft')= L('labTabCraft')
+			button.lab-tab(data-tab='enhance', data-lang-key='labTabEnhance')= L('labTabEnhance')
+		div.dialog-bar#enh-top.lab-hidden
+			div#enh-item
+			div#enh-info
+			div#enh-protect-row
+				input#enh-protect(type='checkbox')
+				label(for='enh-protect', data-lang-key='enhProtect')= L('enhProtect')
+				select#enh-protect-rate
+					each p in locals.ENHANCE_RULE.PROTECT
+						option(value=p)= p + '%'
+				label#enh-mul
+			button#enh-run(data-lang-key='enhRun')= L('enhRun')
 		div.dialog-bar#craft-top(style='display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px; border-bottom: 1px solid #CCCCCC;')
 			div#craft-tray(style='display: flex; align-items: center; gap: 5px; min-width: 110px;')
 			span#craft-arrow(style='font-size: 18px; color: #999;') &rArr;
@@ -937,7 +954,8 @@ block Middle
 	- var winterLive = locals.activeEventIds && locals.activeEventIds.indexOf('kkn_27winter') !== -1;
 	//- 진행 중인 이벤트가 하나도 없으면 미니게임 네 가지 중 하나(minigame.js drawMiniGame). 손님도 할 수 있음
 	- var noneLive = !(locals.activeEventIds && locals.activeEventIds.length);
-	- var bigLive = annivLive || xmasLive || winterLive || noneLive;
+	//- 2027 벚꽃부터의 이벤트 창(#event-panel)·미니게임은 단추를 누를 때 고르므로(body-render.js openEventPanel) 추석 말고는 늘 큰 창
+	- var bigLive = !chuseokLive;
 	+Dialog('ExchangeDiag', 300, bigLive ? 500 : 460, chuseokLive ? 'eventMoonTab' : (annivLive ? 'annivTitle' : (xmasLive ? 'xmasTitle' : (winterLive ? 'winterTitle' : 'excWorkshop'))))
 		div#exc-list(style=`height: 420px; overflow-y: auto; ${chuseokLive || bigLive ? 'display: none;' : ''}`)
 		div#event-moon-panel(style=`height: 420px; overflow-y: auto; ${chuseokLive ? '' : 'display: none;'}`)
@@ -947,8 +965,8 @@ block Middle
 			div#event-xmas-panel(style='height: 470px;')
 		if winterLive
 			div#event-winter-panel(style='height: 470px;')
-		if noneLive
-			div#event-mini-panel(style='height: 470px;')
+		div#event-mini-panel(style=`height: 470px; ${noneLive ? '' : 'display: none;'}`)
+		div#event-panel(style='height: 470px; display: none;')
 	if winterLive
 		+Dialog('WinterStallDiag', 300, 500, 'winterStallTitle')
 			div#winter-stall-panel(style='height: 470px;')

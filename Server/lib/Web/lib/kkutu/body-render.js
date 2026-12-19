@@ -54,6 +54,8 @@ function renderGoods($target, preId, filter, equip, onClick, exclude, excludeIds
 	}
 	for (i in $data.box) list.push({ key: i, obj: iGoods(i), value: $data.box[i] });
 	list.sort(function (a, b) {
+		// 같은 아이템의 강화본(id__n)은 강 수 순서로 (이름 글자 순서로는 "(10강)"이 "(2강)"보다 앞에 옴)
+		if (itemBase(a.key) === itemBase(b.key)) return a.obj.level - b.obj.level;
 		return (a.obj.name < b.obj.name) ? -1 : 1;
 	});
 	for (i in list) {
@@ -74,6 +76,8 @@ function renderGoods($target, preId, filter, equip, onClick, exclude, excludeIds
 			.append(getImage(obj.image).addClass("dress-item-image").html("x" + q.value))
 			.append(explainGoods(obj, equipped, q.expire))
 		);
+		// 강화한 아이템은 칸 왼쪽 위에 +강 수 (span은 전역에서 숨겨져서 label)
+		if (obj.level) $item.addClass("dress-item-enh").append($("<label>").addClass("dress-item-lv").text("+" + obj.level));
 		$item.attr('id', preId + "-" + obj._id).on('click', onClick);
 		if (equipped) $item.addClass("dress-equipped");
 	}
@@ -157,12 +161,12 @@ function askConsumeCount(id) {
 }
 function requestEquip(id, isLeft) {
 	var my = $data.users[$data.id];
-	var part = $data.shop[id].group;
+	var part = $data.shop[itemBase(id)].group;
 	if (part == "Mhand") part = isLeft ? "Mlhand" : "Mrhand";
 	if (part.substr(0, 3) == "BDG") part = "BDG";
 	var already = my.equip[part] == id;
 
-	var msg = L[already ? 'sureUnequip' : 'sureEquip'] + ": " + L[id][0];
+	var msg = L[already ? 'sureUnequip' : 'sureEquip'] + ": " + iName(id);
 	showConfirm(msg, function (res) {
 		if (res) {
 			$.post("/equip/" + id, { isLeft: isLeft }, function (res) {
@@ -208,7 +212,7 @@ function drawWardrobe(res) {
 			.append($view, $nick, $("<div>").addClass("wd-btns").append($save, $wear)));
 	});
 	if (res.removed && res.removed.length) {
-		showAlert(L['wardrobeRemoved'].replace("{V1}", res.removed.map(function (id) { return L[id] ? iName(id) : id; }).join(", ")));
+		showAlert(L['wardrobeRemoved'].replace("{V1}", res.removed.map(function (id) { return L[itemBase(id)] ? iName(id) : id; }).join(", ")));
 	}
 }
 function saveWardrobe(i) {
@@ -415,6 +419,7 @@ function runCfAuto() {
 			drawMyDress($data._avGroup);
 			drawCharFactory();
 			drawCfAuto(null, res);
+			(res.dailyDone || []).forEach(function (v) { notice(L['dailyDone'].replace('{V1}', v)); });
 		}).always(function () {
 			$("#cfa-run").prop('disabled', false);
 		});
@@ -445,10 +450,27 @@ function drawCraftWorkshop() {
 		}
 	});
 
+	labTab($data._labTab || 'craft');
 	renderCraftGoods(craftFilter);
 
+	// 아이템 연구소: 분류·목록은 두 탭이 같이 씀. 조합 탭은 모든 아이템(강화한 것 포함), 강화 탭은 강화할 수 있는 아이템만 (labTab·drawEnhance)
 	function renderCraftGoods(filter) {
-		renderGoods($goods, 'craft', filter, null, onCraftGoodsClick);
+		var enhance = $data._labTab === 'enhance';
+
+		$data._labFilter = filter;
+		renderGoods($goods, 'craft', filter, null, enhance ? onEnhanceGoodsClick : onCraftGoodsClick, null, Object.keys($data.box).filter(function (k) {
+			return enhance && !canEnhanceItem(k);
+		}));
+		if (enhance) {
+			$goods.children(".dress-item").each(function () {
+				if (itemLevel($(this).attr('id').slice(6)) >= ENHANCE_RULE.MAX) $(this).addClass("enh-max");
+			});
+			drawEnhance();
+		}
+	}
+	function onEnhanceGoodsClick(e) {
+		$data._enhPick = $(e.currentTarget).attr('id').slice(6);
+		drawEnhance();
 	}
 
 	function onCraftGoodsClick(e) {
@@ -541,7 +563,8 @@ function drawCraftWorkshop() {
 					$preview.html("<span style='color:#CC3333; font-size:11px;'>" + L['craftNoRecipe'] + "</span>");
 					return;
 				}
-				var resultObj = iGoods(res.result);
+				// 강화한 재료로 조합하면 결과도 강화된 채로 나옴 (res.key = 결과 가방 키, 두 재료 강 수의 기하평균)
+				var resultObj = iGoods(res.key || res.result);
 				var $resultImg = getImage(resultObj.image).addClass("craft-result-image");
 				var $resultWrap = $("<div>").css('display', 'inline-block').append($resultImg).append(explainGoods(resultObj, false));
 				$preview.empty().append($resultWrap);
@@ -555,6 +578,262 @@ function drawCraftWorkshop() {
 			$preview.html("<span style='color:#888; font-size:11px;'>" + L['craftSelectSecond'] + "</span>");
 		}
 	}
+}
+// ===== 아이템 연구소 강화 탭 (2026-12-18, 서버 routes/major.js /enhance, 규칙 ENHANCE_RULE = 서버 Web/enhance.js rule()) =====
+// 조합 탭과 분류·아이템 목록(#craft-goods)을 같이 쓰고 위 줄만 #craft-top ↔ #enh-top으로 바뀐다. 마지막에 본 탭은 창을 다시 열어도 그대로.
+// 목록에는 가방에 있는 강화 대상만 (입은 것은 가방에 없어서 빠짐). 고르면 다음 강 수의 확률·비용을 보여 주고 [강화]로 서버에 보냄 (굴리기는 서버)
+function labTab(tab) {
+	$data._labTab = tab;
+	$(".lab-tab").each(function () { $(this).toggleClass('selected', $(this).attr('data-tab') === tab); });
+	$("#craft-top").toggleClass('lab-hidden', tab !== 'craft');
+	$("#enh-top").toggleClass('lab-hidden', tab !== 'enhance');
+}
+// 서버 Web/enhance.js canEnhance와 같은 판정 (판매 시작 전 아이템은 살 수 없어 가방에 없으므로 따로 안 봄). 값이 없어도 조합 결과물이면 됨
+function canEnhanceItem(key) {
+	var it = $data.shop[itemBase(key)];
+
+	if (!it || AVAIL_EQUIP.indexOf(it.group) == -1 || it.group.slice(0, 3) == "BDG") return false;
+	if (!(it.cost > 0) && ENHANCE_RULE.CRAFTED.indexOf(itemBase(key)) == -1) return false;
+	if (!(enhPrice(it) > 0) || Number(it.term)) return false;
+	return ENHANCE_RULE.EXCLUDE.indexOf(itemBase(key)) == -1;
+}
+// 서버 Web/enhance.js price와 같은 값: 상점 값, 값이 없으면(조합 결과물) 효과로 매긴 값
+function enhPrice(it) {
+	var o = it.options || {};
+	var s = 0, k;
+
+	if (it.cost > 0) return Number(it.cost);
+	for (k in ENHANCE_RULE.PRICE) s += (Number(o[k]) || 0) * ENHANCE_RULE.PRICE[k];
+	return Math.round(s);
+}
+function enhPercent(x) {
+	return (Math.round(x * 1000) / 10) + "%";
+}
+function enhLvText(lv) {
+	return L['enhLv'].replace("{V1}", lv);
+}
+function enhEffectMul(lv) {
+	return lv ? ENHANCE_RULE.EFFECT[lv - 1] : 1;
+}
+// 강화 줄: 고른 아이템(그림·이름·n강 → n+1강·효과 배율) / 확률(방지 적용 뒤)·비용 / 파괴 방지. 파괴가 없는 단계(1~5강)는 방지를 못 켬
+function drawEnhance() {
+	var key = $data._enhPick;
+	var $item = $("#enh-item").empty();
+	var $info = $("#enh-info").empty();
+	var $chk = $("#enh-protect"), $rate = $("#enh-protect-rate");
+	var bd = key && $data.box[key];
+	var gd, lv, r, b, mul, cost, broken;
+
+	$("#enh-run").removeClass("enh-ready");
+	$("#enh-mul").text("");
+	$(".enh-selected").removeClass("enh-selected");
+	// 다 쓰거나 깨져서 가방에 없으면 고른 것을 풂
+	if (key && !((typeof bd == "number" ? bd : bd && bd.value) > 0 && canEnhanceItem(key))) key = $data._enhPick = null;
+	if (!key) {
+		$item.append($("<div>").addClass("enh-hint").text(L['enhPick']));
+		$chk.prop('disabled', true);
+		$rate.prop('disabled', true);
+		return;
+	}
+	$("#craft-" + key).addClass("enh-selected");
+	gd = iGoods(key);
+	lv = gd.level;
+	$item.append(getImage(gd.image).addClass("enh-image"), $("<div>").addClass("enh-name").append(
+		$("<div>").text(L[itemBase(key)][0]),
+		$("<div>").addClass("enh-lv").text(lv < ENHANCE_RULE.MAX ? enhLvText(lv) + " → " + enhLvText(lv + 1) : enhLvText(lv)),
+		$("<div>").addClass("enh-eff").text(lv < ENHANCE_RULE.MAX ? L['enhEffect'].replace("{V1}", enhEffectMul(lv)).replace("{V2}", enhEffectMul(lv + 1)) : "")
+	));
+	if (lv >= ENHANCE_RULE.MAX) {
+		$info.text(L['error_482']);
+		$chk.prop('disabled', true);
+		$rate.prop('disabled', true);
+		return;
+	}
+	r = ENHANCE_RULE.RATE[lv];
+	$chk.prop('disabled', !r[1]);
+	$rate.prop('disabled', !r[1] || !$chk.prop('checked'));
+	b = r[1] && $chk.prop('checked') ? Number($rate.val()) : 0;
+	mul = b ? ENHANCE_RULE.MUL[b] : 1;
+	cost = Math.max(1, Math.round(enhPrice($data.shop[itemBase(key)]) * (lv + 1) / 10 * mul));
+	broken = r[1] * (1 - b / 100);
+	$("#enh-mul").text(!r[1] ? L['enhNoBreak'] : b ? "×" + mul.toFixed(2) : "");
+	$info.append(
+		$("<div>").addClass("enh-rates").append(
+			$("<div>").addClass("enh-rate-success").text(L['enhSuccess'] + " " + enhPercent(r[0])),
+			$("<div>").text(L['enhFail'] + " " + enhPercent(1 - r[0] - broken)),
+			$("<div>").addClass("enh-rate-break").text(L['enhBreak'] + " " + enhPercent(broken))
+		),
+		$("<div>").addClass("enh-cost").text(L['enhCost'] + " " + commify(cost) + L['ping'])
+	);
+	$data._enhCost = cost;
+	$data._enhProtect = b;
+	$data._enhRisk = broken;
+	$("#enh-run").addClass("enh-ready");
+}
+function runEnhance() {
+	var key = $data._enhPick;
+	var msg;
+
+	if ($data._enhBusy) return;
+	if (!key || !$("#enh-run").hasClass("enh-ready")) return showAlert(L['enhPick']);
+	msg = L['enhSure'].replace("{V1}", iName(key)).replace("{V2}", commify($data._enhCost) + L['ping']);
+	if ($data._enhRisk > 0) msg += "\n" + L['enhSureRisk'].replace("{V1}", enhPercent($data._enhRisk));
+	showConfirm(msg, function (ok) {
+		if (!ok) return;
+		$data._enhBusy = true;
+		$.post("/enhance", { id: key, protect: $data._enhProtect }, function (res) {
+			if (res.error) return fail(res.error);
+			// 조합과 같게: 받은 상자·핑으로 바꾸고 게임 서버가 다시 읽게 함. 성공하면 새 강 수 아이템을 그대로 골라 두어 이어서 누를 수 있게
+			$data.users[$data.id].money = res.money;
+			$data.box = res.box;
+			send('refresh');
+			if (res.outcome == "success") $data._enhPick = res.to;
+			playSound(res.outcome == "success" ? 'success' : res.outcome == "broken" ? 'timeout' : res.outcome == "saved" ? 'mission' : 'fail'); // saved = 파괴 방지가 막음 (실패와 따로)
+			showAlert(L['enhResult_' + res.outcome].replace("{V1}", res.to ? iName(res.to) : ""));
+			drawMyDress($data._avGroup);
+			updateMe();
+			if ($data._renderCraftGoods) $data._renderCraftGoods($data._labFilter);
+		}).always(function () { $data._enhBusy = false; });
+	});
+}
+// ===== 이벤트 창 고르기 (2027 벚꽃부터) =====
+// 이벤트마다 "이벤트 ID: { title: 창 제목 언어 키, draw: function ($panel) }"을 등록한다. draw는 #event-panel 안을 그린다.
+// 단추를 누를 때 서버에 켜진 이벤트를 물으므로 페이지를 연 뒤 이벤트가 바뀌어도 새로고침이 필요 없다.
+// 켜진 이벤트 중 등록된 것이 없으면 교환소, 켜진 이벤트가 하나도 없으면 미니게임 (손님은 미니게임만)
+var EVENT_PANELS = {};
+var EVENT_PANEL_BOXES = "#exc-list, #event-moon-panel, #event-anniv-panel, #event-xmas-panel, #event-winter-panel, #event-mini-panel, #event-panel, #daily-panel";
+var EVENT_PANEL_CUR = null; // #event-panel에 지금 그려진 이벤트 (교환한 뒤 다시 그릴 때)
+
+function openEventPanel() {
+	var $d = $stage.dialog.exchangeWorkshop;
+
+	if ($d.is(":visible") && !$("#daily-panel").is(":visible")) return $d.hide(); // 일일 과제가 떠 있으면 닫지 않고 이벤트로 바꿈
+	$.get("/event/active", function (res) {
+		var ids = (res && res.ids) || [];
+		var id = ids.filter(function (v) { return EVENT_PANELS[v]; })[0];
+		var view;
+
+		if (id) view = { box: "#event-panel", title: EVENT_PANELS[id].title, draw: function () { EVENT_PANELS[id].draw($("#event-panel")); } };
+		else if (!ids.length) view = { box: "#event-mini-panel", title: 'excWorkshop', draw: drawMiniGame };
+		else view = { box: "#exc-list", title: 'excWorkshop', draw: drawExchangeWorkshop };
+		if ($data.guest && view.box !== "#event-mini-panel") return fail(459);
+
+		$data._eventPanel = true; // 게임이 시작되면 닫음 (body.js 'starting')
+		EVENT_PANEL_CUR = id ? EVENT_PANELS[id] : null;
+		$(EVENT_PANEL_BOXES).hide();
+		$(view.box).show();
+		$d.find(".dialog-title").attr('data-lang-key', view.title).html(L[view.title]);
+		if (showDialog($d, true)) {
+			dailyTabs($d, view, !!res.daily && !$data.guest && dailyCombined());
+			view.draw();
+		}
+	});
+}
+// ===== 일일 과제 (major.js /daily/*, 과제 목록은 sub/event-tasks.js DAILY) =====
+// 데스크톱: 메뉴의 일일 과제 단추(#DailyBtn, 신 UI는 nk.js 탭)가 이벤트 창(#ExchangeDiag)에 일일 과제 칸만 띄운다 (openDailyPanel).
+// 휴대폰(모바일 화면·신 UI 휴대폰): 따로 단추 없이 이벤트 창 위쪽에 [이벤트 | 일일 과제] 탭을 단다 (dailyTabs).
+// 탭 높이만큼 칸(pug에 높이가 적힌 상자)을 줄이고, 탭이 없으면 되돌린다. 일일 과제 칸(#daily-panel)은 처음 쓸 때 #event-panel 옆에 같은 높이로 만든다
+var DAILY_TAB_H = 30;
+var DAILY_TIER_KEYS = ['dailyEasy', 'dailyNormal', 'dailyHard'];
+
+function dailyCombined() { return !!mobile || !!(NK.active && NK.phone); }
+function openDailyPanel() {
+	var $d = $stage.dialog.exchangeWorkshop;
+
+	if ($data.guest) return fail(459);
+	if ($d.is(":visible") && $("#daily-panel").is(":visible")) return $d.hide();
+	dailyTabs($d, null, false); // 탭을 떼고 칸 높이를 되돌림 (#daily-panel도 여기서 만듦)
+	$data._eventPanel = true; // 게임이 시작되면 닫음 (body.js 'starting')
+	EVENT_PANEL_CUR = null;
+	$(EVENT_PANEL_BOXES).hide();
+	$("#daily-panel").show();
+	$d.find(".dialog-title").attr('data-lang-key', 'dailyTitle').html(L['dailyTitle']);
+	if (showDialog($d, true)) drawDailyPanel($("#daily-panel"));
+}
+
+function dailyTabs($d, view, on) {
+	var $tabs = $d.find(".daily-tabs");
+	var $boxes = $(EVENT_PANEL_BOXES);
+	var $ev, $dy;
+
+	if (!$("#daily-panel").length) $("#event-panel").after($("<div>").attr('id', "daily-panel").css({ height: $("#event-panel").css('height'), display: "none" }));
+	$boxes = $(EVENT_PANEL_BOXES);
+	$boxes.each(function () { // 원래 높이를 한 번만 적어 둠
+		var $b = $(this);
+		if ($b.data('h0') === undefined) $b.data('h0', parseInt(this.style.height, 10) || 0);
+	});
+	if (!on) {
+		$tabs.remove();
+		$boxes.each(function () { var h = $(this).data('h0'); if (h) $(this).css('height', h + "px"); });
+		return;
+	}
+	$boxes.each(function () { var h = $(this).data('h0'); if (h) $(this).css('height', (h - DAILY_TAB_H) + "px"); });
+	if (!$tabs.length) $tabs = $("<div>").addClass("daily-tabs").insertBefore("#exc-list");
+	$ev = $("<div>").addClass("daily-tab daily-tab-on").text(L[view.title]);
+	$dy = $("<div>").addClass("daily-tab").text(L['dailyTitle']);
+	$ev.on('click', function () {
+		if ($ev.hasClass("daily-tab-on")) return;
+		$tabs.children().removeClass("daily-tab-on"); $ev.addClass("daily-tab-on");
+		$(EVENT_PANEL_BOXES).hide(); $(view.box).show(); // 그려 둔 것을 그대로 다시 보임 (미니게임·꽃잎 받기가 이어짐)
+		$d.find(".dialog-title").attr('data-lang-key', view.title).html(L[view.title]);
+	});
+	$dy.on('click', function () {
+		if ($dy.hasClass("daily-tab-on")) return;
+		$tabs.children().removeClass("daily-tab-on"); $dy.addClass("daily-tab-on");
+		$(EVENT_PANEL_BOXES).hide(); $("#daily-panel").show();
+		$d.find(".dialog-title").attr('data-lang-key', 'dailyTitle').html(L['dailyTitle']);
+		drawDailyPanel($("#daily-panel"));
+	});
+	$tabs.empty().append($ev, $dy);
+}
+function drawDailyPanel($panel) {
+	$.get("/daily/status", function (st) { dailyRender($panel, st || {}); });
+}
+function dailyRender($panel, st) {
+	var $wrap = $("<div>").addClass("daily-panel");
+	var mins, $head;
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	mins = Math.max(0, Math.ceil(st.resetIn / 60000));
+	$head = $("<div>").addClass("daily-head")
+		.append($("<div>").addClass("daily-today").text(L['dailyToday']))
+		.append($("<div>").addClass("daily-reset").text(L['dailyReset'].replace("{V1}", Math.floor(mins / 60)).replace("{V2}", mins % 60)));
+	$wrap.append($head);
+	st.tasks.forEach(function (t, k) {
+		var done = t.progress >= t.goal;
+		var $btn = t.claimed ? $("<div>").addClass("daily-state").text("✔ " + L['dailyClaimed'])
+			: $("<button>").addClass("daily-btn").text(L['dailyClaim']).prop('disabled', !done).on('click', function () { dailyClaim($panel, k); });
+
+		$wrap.append($("<div>").addClass("daily-row daily-tier" + k + (t.claimed ? " daily-row-claimed" : done ? " daily-row-done" : ""))
+			.append($("<div>").addClass("daily-badge").text(L[DAILY_TIER_KEYS[k]]))
+			.append($("<div>").addClass("daily-main")
+				.append($("<div>").addClass("daily-text").text(L['dailyTask_' + t.id].replace("{V1}", commify(t.goal))))
+				.append($("<div>").addClass("daily-bar").append($("<div>").addClass("daily-fill").css('width', Math.floor(t.progress / t.goal * 100) + "%")))
+				.append($("<div>").addClass("daily-count").text(commify(t.progress) + " / " + commify(t.goal))))
+			.append($("<div>").addClass("daily-side")
+				.append($("<div>").addClass("daily-reward").text(L['dailyReward'].replace("{V1}", commify(t.reward))))
+				.append($btn)));
+	});
+	$wrap.append($("<div>").addClass("daily-help").text(L['dailyHelp']));
+}
+function dailyClaim($panel, k) {
+	$.post("/daily/claim", { tier: k }, function (res) {
+		if (res.error) return fail(res.error);
+		send('refresh');
+		$data.users[$data.id].money = res.money;
+		updateMe();
+		var msg = L['dailyGot'].replace("{V1}", commify(res.reward));
+		if (res.snow) { // 눈사람 이벤트: 눈덩이가 굴러감. 그려 둔 눈사람 창도 새로 그림 (탭을 바꾸면 그려 둔 것을 그대로 보이므로)
+			msg += "\n" + L['snowmanRolled'].replace("{V1}", res.snow.rolls).replace("{V2}", res.snow.size);
+			if (EVENT_PANEL_CUR === EVENT_PANELS[SNOWMAN_EVENT_ID]) drawSnowmanPanel($("#event-panel"));
+		}
+		showAlert(msg);
+		if ($panel.is(":visible")) dailyRender($panel, res);
+	});
 }
 function drawExchangeWorkshop() {
 	var $list = $("#exc-list");
@@ -616,7 +895,8 @@ function requestExchange(offer) {
 			if (EVENT_ACTIVE_WINTER) { // 겨울 간식 상점: 바깥(이벤트 창)과 안(새 창) 모두 다시 그림
 				drawWinterShop();
 				drawWinterStall();
-			} else drawExchangeWorkshop();
+			} else if (EVENT_PANEL_CUR && $("#event-panel").is(":visible")) EVENT_PANEL_CUR.draw($("#event-panel")); // 2027 벚꽃부터
+			else drawExchangeWorkshop();
 		});
 	});
 }
@@ -919,6 +1199,1374 @@ function buildMoonMaskPath(progress) {
 	return "M " + topX + "," + topY +
 		" A " + r + "," + r + " 0 0,1 " + bottomX + "," + bottomY +
 		" " + terminator + " Z";
+}
+// ===== 2027 봄 벚꽃 이벤트: 흩날려라, 벚꽃잎! (major.js /event/sakura/*, 교환은 /exchange) =====
+// 게임이 끝나면 받을 꽃잎이 쌓인다. "꽃잎 받기"를 누르면 벚나무 아래 모레미를 ←/→(A/D)나 마우스·끌기로 움직여 떨어지는 꽃잎을 받는다.
+// 놓친 꽃잎은 다시 떨어지고 쌓인 꽃잎을 다 받으면 끝난다. 시간이 갈수록 더 자주 떨어지고, 남은 수가 많으면 5장짜리 꽃송이가 섞인다.
+// 받은 꽃잎은 몇 초마다 묶어서 저장하고(서버는 받을 꽃잎 이하만 받아 줌), 저장할 때마다 게임 서버가 가방을 다시 읽게 한다
+var SAKURA_EVENT_ID = "kkn_27sakura";
+var SAKURA_PETAL = "sakura_petal";
+var SAKURA_SAVE_MS = 3000;
+var SAKURA_KEYS = { 37: 'L', 65: 'L', 39: 'R', 68: 'R' };
+var SAKURA_PETAL_SVG = "<svg viewBox='-10 -10 20 20'><path d='M0,-8 C7,-6 7,5 0,8 C-7,5 -7,-6 0,-8 Z' fill='#F9B9CB' stroke='#EC8AA6' stroke-width='1'/><path d='M0,-5 L0,5' stroke='#EC8AA6' stroke-width='0.8'/></svg>";
+var SAKURA_FLOWER_SVG = "<svg viewBox='-12 -12 24 24'>"
+	+ [0, 72, 144, 216, 288].map(function (r) { return "<ellipse cx='0' cy='-6' rx='4.2' ry='6' transform='rotate(" + r + ")' fill='#F7A8C0' stroke='#E37C9C' stroke-width='0.8'/>"; }).join("")
+	+ "<circle r='2.6' fill='#FFE07A'/></svg>";
+var sakuraG = null; // 지금 받는 판 (없으면 null)
+
+EVENT_PANELS[SAKURA_EVENT_ID] = { title: 'sakuraTitle', draw: drawSakuraPanel };
+
+function drawSakuraPanel($panel) {
+	if (sakuraG) return; // 받는 중에는 다시 그리지 않음 (끝나면 저절로 다시 그림)
+	$.get("/event/sakura/status", function (st) {
+		$.get("/exchange-offers", { event: SAKURA_EVENT_ID }, function (ex) {
+			if (!sakuraG) sakuraRender($panel, st || {}, (ex && ex.offers) || []);
+		});
+	});
+}
+function sakuraRender($panel, st, offers) {
+	var $wrap = $("<div>").addClass("sakura-panel");
+	var $scene = $("<div>").addClass("sakura-scene");
+	var $m = $("<div>").addClass("moremi sakura-moremi");
+	var $left = $("<div>").addClass("sakura-left");
+	var $have = $("<div>").addClass("sakura-have");
+	var $btn = $("<button>").addClass("sakura-btn").text(L['sakuraStart']);
+	var $menu = $("<div>").addClass("sakura-menu");
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	renderMoremi($m, ($data.users[$data.id] || {}).equip);
+	$scene.append(sakuraTree(), $m, $left);
+	$left.text(L['sakuraPending'].replace("{V1}", st.pending));
+	$have.text(L['sakuraHave'].replace("{V1}", st.petals));
+	if (st.pending < 1) $btn.prop('disabled', true).attr('title', L['sakuraNone']);
+	$btn.on('click', function () {
+		if (sakuraG) sakuraFinish(sakuraG);
+		else sakuraStart({ $scene: $scene, $m: $m, $left: $left, $have: $have, $btn: $btn, $menu: $menu, pool: st.pending, catchMax: st.catchMax || 200, have: st.petals });
+	});
+	offers.forEach(function (o) {
+		var need = o.recipe[SAKURA_PETAL] || 0;
+		var $row;
+
+		if (!$data.shop[o.result]) return; // 상점 표에 아직 없는 아이템 (교환소와 같은 처리)
+		$row = $("<div>").addClass("sakura-row" + (o.can ? "" : " sakura-row-short"))
+			.append($("<div>").addClass("jt-image sakura-row-image").css('background-image', "url(" + iImage(o.result) + ")"))
+			.append($("<div>").addClass("sakura-row-name").text(iGoods(o.result).name))
+			.append($("<div>").addClass("sakura-row-need").text(L['sakuraCost'].replace("{V1}", need)));
+
+		if (o.can) $row.on('click', function () { requestExchange({ recipe: o.recipe, result: o.result }); });
+		$menu.append($row);
+	});
+	$wrap.append($scene, $("<div>").addClass("sakura-bar").append($have, $btn), $menu, $("<div>").addClass("sakura-help").text(L['sakuraHelp']));
+}
+// 벚나무: 왼쪽 줄기에서 위쪽으로 가지가 뻗고, 가지 끝마다 꽃 무리 (꽃잎은 그 아래에서 떨어지기 시작)
+function sakuraTree() {
+	var svg = annivSvg("svg", { viewBox: "0 0 320 200", preserveAspectRatio: "xMidYMin slice", "class": "sakura-svg" });
+	var rnd = annivRand(327), k, i;
+	var add = function (tag, attrs) { var el = annivSvg(tag, attrs); svg.appendChild(el); return el; };
+	var tips = [[60, 30], [120, 18], [185, 26], [250, 16], [300, 34], [30, 60], [155, 46], [220, 50]];
+
+	add("path", { d: "M-10,200 C10,150 0,100 30,60 C60,30 90,30 120,18 M30,60 C80,40 140,50 185,26 C220,10 260,20 300,34 M120,40 C140,45 150,46 155,46 M190,40 C200,45 210,48 220,50 M250,25 L250,16", "class": "sakura-branch" });
+	for (k = 0; k < tips.length; k++) {
+		for (i = 0; i < 7; i++) {
+			add("circle", { cx: tips[k][0] + (rnd() - 0.5) * 44, cy: tips[k][1] + (rnd() - 0.5) * 22, r: 9 + rnd() * 8, "class": rnd() < 0.5 ? "sakura-bloom" : "sakura-bloom2" });
+		}
+	}
+	return svg;
+}
+function sakuraStart(G) {
+	G.W = G.$scene.width();
+	G.H = G.$scene.height();
+	G.mw = G.$m.width();
+	G.mx = G.W / 2;
+	G.catchY = G.H - G.$m.height() - 6; // 모레미 머리 높이
+	G.target = null;
+	G.keys = {};
+	G.petals = [];
+	G.t = 0;
+	G.next = 0.4;
+	G.caught = 0;
+	G.unsaved = 0;
+	G.saving = false;
+	G.last = G.savedAt = performance.now();
+	sakuraG = G;
+	G.$btn.text(L['sakuraStop']);
+	G.$menu.addClass("sakura-hide");
+	$(document).on('keydown.sakura', function (e) {
+		var k = SAKURA_KEYS[e.which];
+
+		if (!k || $(e.target).is("input, textarea, select, [contenteditable]")) return;
+		e.preventDefault();
+		G.keys[k] = true;
+	}).on('keyup.sakura', function (e) {
+		var k = SAKURA_KEYS[e.which];
+
+		if (k) G.keys[k] = false;
+	});
+	// 마우스는 움직이기만 해도, 휴대폰은 끄는 동안 따라감 (신 UI 배율이 있어도 맞게 칸 크기 비율로 바꿈)
+	G.$scene.on('pointermove.sakura pointerdown.sakura', function (e) {
+		var rect = G.$scene[0].getBoundingClientRect();
+
+		G.target = (e.originalEvent.clientX - rect.left) * G.W / rect.width;
+	});
+	G.raf = requestAnimationFrame(function () { sakuraFrame(G); });
+}
+function sakuraFrame(G) {
+	var now = performance.now(), dt = Math.min(0.05, (now - G.last) / 1000);
+	var dir = (G.keys.R ? 1 : 0) - (G.keys.L ? 1 : 0), d, v;
+
+	if (sakuraG !== G) return;
+	if (!G.$scene.is(":visible")) return sakuraFinish(G); // 창을 닫았거나 게임이 시작됨
+	G.last = now;
+	G.t += dt;
+	// 모레미
+	if (dir) {
+		G.mx += dir * 260 * dt;
+		G.target = null;
+	} else if (G.target !== null) {
+		d = G.target - G.mx;
+		G.mx += Math.max(-320 * dt, Math.min(320 * dt, d));
+	}
+	G.mx = Math.max(G.mw / 2, Math.min(G.W - G.mw / 2, G.mx));
+	G.$m.css('left', (G.mx - G.mw / 2) + "px");
+	// 새 꽃잎: 갈수록 자주(0.9초 → 0.3초), 남은 수가 많을수록 꽃송이(5장)가 많이
+	if ((G.next -= dt) <= 0 && G.pool > 0) {
+		v = (G.pool >= 5 && Math.random() < Math.min(0.75, Math.max(0, (G.pool - 20) / 150))) ? 5 : 1;
+		G.pool -= v;
+		sakuraSpawn(G, v);
+		G.next = Math.max(0.3, 0.9 - G.t * 0.012);
+	}
+	G.petals = G.petals.filter(function (p) {
+		var x;
+
+		p.y += p.vy * dt;
+		p.ph += p.f * dt;
+		x = p.x + Math.sin(p.ph) * p.a;
+		if (p.y + p.s >= G.catchY && p.y <= G.catchY + 16 && Math.abs(x - G.mx) <= G.mw / 2 + p.s / 2) {
+			G.caught += p.v;
+			G.unsaved += p.v;
+			p.$el.remove();
+			sakuraPop(G, x, p.v);
+			return false;
+		}
+		if (p.y > G.H) { // 놓친 꽃잎은 다시 떨어짐
+			G.pool += p.v;
+			p.$el.remove();
+			return false;
+		}
+		p.$el.css('transform', "translate(" + (x - p.s / 2) + "px," + p.y + "px) rotate(" + Math.round(p.ph * 50 % 360) + "deg)");
+		return true;
+	});
+	G.$left.text(L['sakuraPending'].replace("{V1}", G.pool + G.petals.reduce(function (s, p) { return s + p.v; }, 0)));
+	if (now - G.savedAt >= SAKURA_SAVE_MS) sakuraSave(G);
+	if (G.pool <= 0 && !G.petals.length) return sakuraFinish(G);
+	G.raf = requestAnimationFrame(function () { sakuraFrame(G); });
+}
+function sakuraSpawn(G, v) {
+	var s = v > 1 ? 26 : 16;
+	var p = {
+		v: v, s: s, x: s + Math.random() * (G.W - 2 * s), y: 20 + Math.random() * 30 - s,
+		vy: 45 + Math.random() * 30 + Math.min(60, G.t * 1.2), ph: Math.random() * 6, f: 1.5 + Math.random() * 1.5, a: 6 + Math.random() * 14,
+		$el: $("<div>").addClass("sakura-fall").css({ width: s, height: s }).html(v > 1 ? SAKURA_FLOWER_SVG : SAKURA_PETAL_SVG)
+	};
+
+	G.$scene.append(p.$el);
+	G.petals.push(p);
+}
+function sakuraPop(G, x, v) {
+	var $pop = $("<div>").addClass("sakura-pop").text("+" + v).css({ left: x - 10, top: G.catchY - 18 });
+
+	G.$scene.append($pop);
+	G.$have.text(L['sakuraHave'].replace("{V1}", G.have + G.caught));
+	setTimeout(function () { $pop.remove(); }, 700);
+}
+// 받은 꽃잎을 서버에 저장 (한 번에 catchMax까지). cb는 저장이 끝났거나 저장할 게 없을 때
+function sakuraSave(G, cb) {
+	var n = Math.min(G.unsaved, G.catchMax);
+
+	G.savedAt = performance.now();
+	if (G.saving || n < 1) return cb && cb();
+	G.saving = true;
+	$.post("/event/sakura/catch", { n: n }, function (res) {
+		G.saving = false;
+		if (res && res.result === 200) {
+			G.unsaved -= n;
+			send('refresh'); // 게임 서버가 가진 가방도 새로 읽게 (게임이 끝날 때 게임 서버가 가방을 덮어쓰므로)
+		} else if (res && res.error && res.error !== 479) {
+			G.unsaved = 0; // 이벤트가 끝났거나 받을 꽃잎보다 많음: 더 저장하지 않음
+			if (res.error !== 400) fail(res.error);
+		}
+		if (cb) cb();
+	}).fail(function () {
+		G.saving = false;
+		if (cb) cb();
+	});
+}
+// 끝내기: 떨어지는 중인 꽃잎은 받을 꽃잎으로 남기고, 아직 저장 안 한 꽃잎을 모두 저장한 뒤 창을 다시 그림
+function sakuraFinish(G) {
+	var tries = 0;
+
+	cancelAnimationFrame(G.raf);
+	$(document).off('.sakura');
+	G.$scene.off('.sakura');
+	G.petals.forEach(function (p) { p.$el.remove(); });
+	G.petals = [];
+	G.pool = 0;
+	G.$btn.prop('disabled', true);
+	(function flush() {
+		if (G.unsaved > 0 && tries++ < 20) {
+			if (G.saving) return setTimeout(flush, 300);
+			return sakuraSave(G, function () { setTimeout(flush, G.unsaved > 0 ? 300 : 0); });
+		}
+		if (sakuraG === G) sakuraG = null;
+		if ($("#event-panel").is(":visible")) drawSakuraPanel($("#event-panel"));
+	})();
+}
+// ===== 2027 끄투엔 운동회: 모드 빙고 (major.js /event/sports/*, 과제는 sub/event-tasks.js) =====
+// 5×5 빙고판(가운데 무료 칸)에 과제가 사람마다 다른 자리에 놓인다. 판이 끝나면 게임 서버가 이룬 과제 칸을 채운다.
+// 칸을 누르면 아래에 과제 설명. 빙고 줄 수에 따라 단계 보상을 받고, 5줄 단계에서는 머리띠 둘 중 하나를 고른다(아이콘을 누름)
+var SPORTS_EVENT_ID = "kkn_27sports";
+var SPORTS_PERSON_SVG = "<svg viewBox='0 0 12 12'><circle cx='6' cy='3.4' r='2.3' fill='currentColor'/><path d='M1.6,11.5 C2,7.2 10,7.2 10.4,11.5 Z' fill='currentColor'/></svg>";
+var SPORTS_LINES = (function () {
+	var lines = [], i, k, row, col;
+	for (i = 0; i < 5; i++) {
+		row = []; col = [];
+		for (k = 0; k < 5; k++) { row.push(i * 5 + k); col.push(k * 5 + i); }
+		lines.push(row, col);
+	}
+	lines.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+	return lines;
+})();
+
+EVENT_PANELS[SPORTS_EVENT_ID] = { title: 'sportsTitle', draw: drawSportsPanel };
+
+function drawSportsPanel($panel) {
+	$.get("/event/sports/status", function (st) { sportsRender($panel, st || {}); });
+}
+function sportsDone(st, id) { return id === null || !!(st.cells & (1 << st.tasks.indexOf(id))); }
+// 과제 설명: 따로 쓴 설명이 있으면 그것, 아니면 "(모드 이름들) 한 판을 끝까지 하기"
+function sportsDesc(st, id) {
+	if (id === null) return L['sportsFreeDesc'];
+	if (L['sportsDesc_' + id]) return L['sportsDesc_' + id];
+	return L['sportsDescMode'].replace("{V1}", (st.modes[id] || []).map(function (c) { return L['mode' + c] || c; }).join(", "));
+}
+function sportsIcon(id) {
+	return $("<div>").addClass("jt-image sports-item").css('background-image', "url(" + iImage(id) + ")").attr('title', iGoods(id).name);
+}
+function sportsRender($panel, st) {
+	var $wrap = $("<div>").addClass("sports-panel");
+	var $board = $("<div>").addClass("sports-board");
+	var $desc = $("<div>").addClass("sports-desc").text(L['sportsPickCell']);
+	var $stages = $("<div>").addClass("sports-stages");
+	var inLine = {};
+	var picked = (st.claimed & 256) ? 0 : (st.claimed & 512) ? 1 : -1; // 고른 머리띠 (choice 번호)
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	// 다 채운 줄에 든 칸은 진하게
+	SPORTS_LINES.forEach(function (line) {
+		if (line.every(function (k) { return sportsDone(st, st.layout[k]); })) line.forEach(function (k) { inLine[k] = true; });
+	});
+	st.layout.forEach(function (id, k) {
+		var done = sportsDone(st, id);
+		var $c = $("<div>").addClass("sports-cell" + (done ? " sports-done" : "") + (id === null ? " sports-free" : "") + (inLine[k] ? " sports-line" : ""))
+			.append($("<div>").addClass("sports-cell-text").text(id === null ? L['sportsFree'] : L['sportsTask_' + id]));
+
+		if (id !== null && st.human.indexOf(id) !== -1) $c.append($("<div>").addClass("sports-person").html(SPORTS_PERSON_SVG));
+		$c.on('click', function () {
+			$board.children().removeClass("sports-pick");
+			$c.addClass("sports-pick");
+			$desc.text((done && id !== null ? "✔ " : "") + sportsDesc(st, id));
+		});
+		$board.append($c);
+	});
+	st.stages.forEach(function (sg, k) {
+		var claimed = !!(st.claimed & (1 << k));
+		var reach = st.lines >= sg.lines;
+		var $chip = $("<div>").addClass("sports-stage" + (claimed ? " sports-claimed" : reach ? " sports-ready" : ""));
+		var $items = $("<div>").addClass("sports-stage-items");
+		var rest = null, $act;
+
+		if (sg.rest !== undefined && picked !== -1) rest = st.stages[sg.rest].choice[1 - picked];
+		(sg.items || []).forEach(function (id) { if ($data.shop[id]) $items.append(sportsIcon(id)); });
+		if (sg.choice) sg.choice.forEach(function (id, n) {
+			var $i;
+			if (!$data.shop[id]) return;
+			$i = sportsIcon(id);
+			if (claimed && n !== picked) $i.addClass("sports-item-off");
+			if (!claimed && reach) $i.addClass("sports-item-pick").on('click', function () {
+				showConfirm(L['sportsChooseAsk'].replace("{V1}", iGoods(id).name), function (ok) { if (ok) sportsClaim(k, n); });
+			});
+			$items.append($i);
+		});
+		if (sg.rest !== undefined) $items.append(rest && $data.shop[rest] ? sportsIcon(rest) : $("<div>").addClass("sports-item sports-item-q").attr('title', L['sportsRest']).text("?"));
+		if (claimed) $act = $("<div>").addClass("sports-stage-state").text("✔ " + L['sportsClaimed']);
+		else if (sg.choice) $act = $("<div>").addClass("sports-stage-state").text(reach ? L['sportsChoose'] : "");
+		else {
+			$act = $("<button>").addClass("sports-btn").text(L['sportsClaim']).prop('disabled', !reach || (sg.rest !== undefined && rest === null));
+			if (reach && sg.rest !== undefined && rest === null) $act.attr('title', L['sportsRestFirst']);
+			$act.on('click', function () { sportsClaim(k); });
+		}
+		$chip.append($("<div>").addClass("sports-stage-need").text(L['sportsStageLines'].replace("{V1}", sg.lines)), $items, $act);
+		$stages.append($chip);
+	});
+	$wrap.append(
+		$("<div>").addClass("sports-head").append($("<div>").addClass("sports-lines").text(L['sportsLines'].replace("{V1}", st.lines))),
+		$board, $desc, $stages, $("<div>").addClass("sports-help").text(L['sportsHelp'])
+	);
+}
+function sportsClaim(k, pick) {
+	$.post("/event/sports/claim", { stage: k, choice: pick === undefined ? "" : pick }, function (res) {
+		if (res.error) return fail(res.error);
+		send('refresh');
+		$data.box = res.box;
+		res.items.forEach(function (id) { queueObtain({ key: id, value: 1 }); });
+		drawMyDress($data._avGroup);
+		updateMe();
+		if ($("#event-panel").is(":visible")) sportsRender($("#event-panel"), res);
+	});
+}
+// ===== 2027-28 눈사람 키우기 (major.js /event/snowman/*, 굴리기는 /daily/claim) =====
+// 일일 과제 보상을 받을 때마다 눈덩이가 굴러 커진다(성탄·설 연휴는 두 배). 크기가 단계에 닿으면 단계 아이템을 받고,
+// 받은 아이템은 눈사람 그림에 붙는다: 당근 코, 나뭇가지 팔, 숯 눈, 얼음 이름(이름표 글씨), 이글루(뒤), 눈사람 가족(앞).
+// 단계 칸은 운동회 칸(.sports-stage) 모양을 같이 씀
+var SNOWMAN_EVENT_ID = "kkn_27snowman";
+var SNOWMAN_FLAKES = [[18, 12], [52, 26], [88, 8], [140, 18], [176, 10], [162, 44], [30, 48], [124, 34], [68, 56], [190, 60], [8, 66], [112, 60]];
+
+EVENT_PANELS[SNOWMAN_EVENT_ID] = { title: 'snowmanTitle', draw: drawSnowmanPanel };
+
+function drawSnowmanPanel($panel) {
+	$.get("/event/snowman/status", function (st) { snowmanRender($panel, st || {}); });
+}
+// 눈사람 그림 SVG 문자열 (200×90). t = 다 큰 정도(0~1), got[k] = k번째 단계 아이템을 받았는지
+function snowmanSVG(t, got) {
+	var r1 = 10 + 14 * t, r2 = r1 * 0.64;
+	var cx = 100, by = 80 - r1, hy = by - r1 - r2 + 3;
+	var ball = "fill='#FFFFFF' stroke='#B4CFE6' stroke-width='1'";
+	var s = "<svg viewBox='0 0 200 90'>"
+		+ "<defs><linearGradient id='snowmanSky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#A9D1F2'/><stop offset='1' stop-color='#EAF4FC'/></linearGradient></defs>"
+		+ "<rect width='200' height='90' fill='url(#snowmanSky)'/>";
+
+	SNOWMAN_FLAKES.forEach(function (p) { s += "<circle cx='" + p[0] + "' cy='" + p[1] + "' r='1.4' fill='#FFFFFF'/>"; });
+	s += "<path d='M0,74 Q50,67 100,74 T200,72 L200,90 L0,90 Z' fill='#FFFFFF'/>"; // 쌓인 눈
+	if (got[4]) s += "<path d='M16,72 A24,24 0 0,1 64,72 Z' fill='#F6FBFF' stroke='#9CBEDC' stroke-width='1'/>" // 이글루: 얼음 벽돌 줄 + 입구
+		+ "<path d='M18,64 L62,64 M23,56 L57,56 M28,72 L28,64 M52,72 L52,64 M40,64 L40,56 M32,56 L32,50 M48,56 L48,50' stroke='#B7D2EA' stroke-width='0.8'/>"
+		+ "<path d='M33,72 L33,67 A7,7 0 0,1 47,67 L47,72 Z' fill='#4F6F92'/>";
+	if (got[1]) s += "<path d='M" + (cx - r1 * 0.8) + "," + (by - r1 * 0.35) + " L" + (cx - r1 - 14) + "," + (by - r1 - 4) + " M" + (cx - r1 * 0.9 - 7) + "," + (by - r1 * 0.68 - 2) + " l-3,-6"
+		+ " M" + (cx + r1 * 0.8) + "," + (by - r1 * 0.35) + " L" + (cx + r1 + 14) + "," + (by - r1 - 4) + " M" + (cx + r1 * 0.9 + 7) + "," + (by - r1 * 0.68 - 2) + " l3,-6'"
+		+ " stroke='#7A4E2D' stroke-width='2' stroke-linecap='round' fill='none'/>"; // 나뭇가지 팔
+	s += "<circle cx='" + cx + "' cy='" + by + "' r='" + r1 + "' " + ball + "/><circle cx='" + cx + "' cy='" + hy + "' r='" + r2 + "' " + ball + "/>";
+	if (got[2]) [-1, 1].forEach(function (d) { s += "<circle cx='" + (cx + d * r2 * 0.36) + "' cy='" + (hy - r2 * 0.22) + "' r='" + Math.max(1.2, r2 * 0.12) + "' fill='#2E2E2E'/>"; }); // 숯 눈
+	if (got[0]) s += "<path d='M" + cx + "," + (hy - r2 * 0.1) + " L" + (cx + r2 * 0.95) + "," + (hy + r2 * 0.12) + " L" + cx + "," + (hy + r2 * 0.22) + " Z' fill='#F08A24' stroke='#C96A12' stroke-width='0.5'/>"; // 당근 코
+	if (got[5]) [[158, 7.5], [178, 5.5]].forEach(function (m) { // 눈사람 가족
+		var b = 86 - m[1], h = b - m[1] * 1.64 + 2;
+		s += "<circle cx='" + m[0] + "' cy='" + b + "' r='" + m[1] + "' " + ball + "/><circle cx='" + m[0] + "' cy='" + h + "' r='" + (m[1] * 0.64) + "' " + ball + "/>"
+			+ "<circle cx='" + (m[0] - m[1] * 0.22) + "' cy='" + (h - 0.8) + "' r='0.8' fill='#2E2E2E'/><circle cx='" + (m[0] + m[1] * 0.22) + "' cy='" + (h - 0.8) + "' r='0.8' fill='#2E2E2E'/>"
+			+ "<path d='M" + m[0] + "," + h + " l" + (m[1] * 0.5) + ",0.7 l" + (-m[1] * 0.5) + ",0.7 Z' fill='#F08A24'/>";
+	});
+	return s + "</svg>";
+}
+function snowmanRender($panel, st) {
+	var $wrap = $("<div>").addClass("snowman-panel");
+	var $stages = $("<div>").addClass("sports-stages");
+	var got = [], next = null, top, $name;
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	top = st.stages[st.stages.length - 1].size;
+	st.stages.forEach(function (sg, k) {
+		var claimed = !!(st.claimed & (1 << k));
+		var reach = st.size >= sg.size;
+		var $act = claimed ? $("<div>").addClass("sports-stage-state").text("✔ " + L['snowmanClaimed'])
+			: $("<button>").addClass("sports-btn").text(L['snowmanClaim']).prop('disabled', !reach).on('click', function () { snowmanClaim(k); });
+
+		got.push(claimed);
+		if (next === null && !reach) next = sg.size;
+		$stages.append($("<div>").addClass("sports-stage" + (claimed ? " sports-claimed" : reach ? " sports-ready" : ""))
+			.append($("<div>").addClass("sports-stage-need").text(L['snowmanStage'].replace("{V1}", sg.size)),
+				$("<div>").addClass("sports-stage-items").append($data.shop[sg.item] ? sportsIcon(sg.item) : null), $act));
+	});
+	$name = $("<label>").addClass("snowman-name").text(L['snowmanOwner'].replace("{V1}", myNickname()));
+	if (got[3]) $name.addClass("x-ice_nick");
+	$wrap.append(
+		$("<div>").addClass("snowman-head")
+			.append($("<div>").addClass("snowman-size").text(L['snowmanSize'].replace("{V1}", st.size)))
+			.append($("<div>").addClass("snowman-next").text(next === null ? L['snowmanMax'] : L['snowmanNext'].replace("{V1}", next - st.size))),
+		st.double ? $("<div>").addClass("snowman-double").text(L['snowmanDouble']) : null,
+		$("<div>").addClass("snowman-scene").html(snowmanSVG(Math.min(1, st.size / top), got)),
+		$("<div>").addClass("snowman-plate").append($name),
+		$stages,
+		$("<button>").addClass("snowman-go").text(L['snowmanGoDaily']).on('click', function () {
+			var $tab = $stage.dialog.exchangeWorkshop.find(".daily-tab").eq(1); // 휴대폰: 일일 과제 탭, 데스크톱: 일일 과제 창
+			if ($tab.length) $tab.trigger('click');
+			else openDailyPanel();
+		}),
+		$("<div>").addClass("sports-help").text(L['snowmanHelp'])
+	);
+}
+function snowmanClaim(k) {
+	$.post("/event/snowman/claim", { stage: k }, function (res) {
+		if (res.error) return fail(res.error);
+		send('refresh');
+		$data.box = res.box;
+		res.items.forEach(function (id) { queueObtain({ key: id, value: 1 }); });
+		drawMyDress($data._avGroup);
+		updateMe();
+		if ($("#event-panel").is(":visible")) snowmanRender($("#event-panel"), res);
+	});
+}
+// ===== 도감 이벤트 공용 창 조각 (2027 바다 낚시, 2028 봄 소풍. major.js dexRoutes) =====
+// opt = { name: 주소 이름(fishing), key: 언어 키 앞말(fish), list: 목록(id 필드), icon(i, on): 그림 HTML, extra(st, i): 칸에 덧붙일 줄(없으면 ""), draw($panel, st): 다시 그리기 }
+// 언어 키: <key>Name_<id>, <key>Unknown, <key>Count, <key>Trade, <key>TradeAsk, <key>Traded, <key>StageSeen, <key>StageSp, <key>Claim, <key>Claimed
+function dexBits(v) { var n = 0; while (v) { n += v & 1; v >>>= 1; } return n; }
+function dexName(opt, i) { return L[opt.key + 'Name_' + opt.list[i].id] || opt.list[i].id; }
+function dexMissing(st, opt) {
+	for (var k = 0; k < opt.list.length; k++) if (!(st.seen & (1 << k))) return k;
+	return -1;
+}
+function dexGrid($panel, st, opt) {
+	var $grid = $("<div>").addClass("dex-grid");
+	var miss = dexMissing(st, opt);
+
+	opt.list.forEach(function (x, i) {
+		var on = !!(st.seen & (1 << i));
+		var $c = $("<div>").addClass("dex-cell" + (on ? "" : " dex-off") + (st.sp & (1 << i) ? " dex-sp" : ""))
+			.append($("<div>").addClass("dex-icon").html(opt.icon(i, on)))
+			.append($("<div>").addClass("dex-name").text(on ? dexName(opt, i) : L[opt.key + 'Unknown']));
+
+		if (on) $c.append($("<div>").addClass("dex-count").text(L[opt.key + 'Count'].replace("{V1}", st.n[i]) + (opt.extra ? opt.extra(st, i) : "")));
+		if (on && miss !== -1 && st.n[i] >= st.trade) $c.append($("<button>").addClass("dex-trade").text(L[opt.key + 'Trade'].replace("{V1}", st.trade)).on('click', function () {
+			showConfirm(L[opt.key + 'TradeAsk'].replace("{V1}", dexName(opt, i)).replace("{V2}", st.trade).replace("{V3}", dexName(opt, miss)), function (ok) {
+				if (!ok) return;
+				$.post("/event/" + opt.name + "/trade", { from: i }, function (res) {
+					if (res.error) return fail(res.error);
+					showAlert(L[opt.key + 'Traded'].replace("{V1}", dexName(opt, res.traded.to)));
+					if ($panel.is(":visible")) opt.draw($panel, $.extend(st, res));
+				});
+			});
+		}));
+		$grid.append($c);
+	});
+	return $grid;
+}
+function dexStages($panel, st, opt) {
+	var $stages = $("<div>").addClass("sports-stages");
+
+	st.stages.forEach(function (sg, k) {
+		var claimed = !!(st.claimed & (1 << k));
+		var reach = opt.reach ? opt.reach(st, sg) : sg.seen ? dexBits(st.seen) >= sg.seen : dexBits(st.sp) >= sg.special;
+		var $act = claimed ? $("<div>").addClass("sports-stage-state").text("✔ " + L[opt.key + 'Claimed'])
+			: $("<button>").addClass("sports-btn").text(L[opt.key + 'Claim']).prop('disabled', !reach).on('click', function () {
+				$.post("/event/" + opt.name + "/claim", { stage: k }, function (res) {
+					if (res.error) return fail(res.error);
+					send('refresh');
+					$data.box = res.box;
+					res.items.forEach(function (id) { queueObtain({ key: id, value: 1 }); });
+					drawMyDress($data._avGroup);
+					updateMe();
+					if ($panel.is(":visible")) opt.draw($panel, $.extend(st, res));
+				});
+			});
+
+		$stages.append($("<div>").addClass("sports-stage" + (claimed ? " sports-claimed" : reach ? " sports-ready" : ""))
+			.append($("<div>").addClass("sports-stage-need").text(opt.label ? opt.label(sg) : L[opt.key + (sg.pages ? 'StagePages' : sg.score ? 'StageScore' : sg.seen ? 'StageSeen' : 'StageSp')].replace("{V1}", sg.pages || sg.score || sg.seen || sg.special)),
+				$("<div>").addClass("sports-stage-items").append($data.shop[sg.item] ? sportsIcon(sg.item) : null), $act));
+	});
+	return $stages;
+}
+// ===== 2027 여름 바다 낚시: 월척을 낚아라! (major.js /event/fishing/*) =====
+// 낚시터를 고르고 "낚싯대 던지기" → 찌가 흔들리다 "입질!"이 뜨면 FISH_BITE_MS 안에 "당기기!"를 누르면 미끼 1개로 한 마리 (서버가 물고기·크기를 정함).
+// 일찍 당기거나 놓치면 서버에 묻지 않으므로 미끼는 그대로. 물고기·낚시터 그림은 코드(SVG)로 그림
+var FISHING_EVENT_ID = "kkn_27fishing";
+var FISH_BITE_MS = 1000;
+var FISH_COLORS = [["#9C7A55", "#D9C2A0"], ["#2F6F9F", "#CFE3F0"], ["#5C5048", "#A3968A"], ["#55616E", "#C7D0D8"], ["#3C6E8F", "#E3EBF0"], ["#1F3559", "#AFC0D8"]];
+var fishG = { spot: 0, stage: 'idle', timer: null, last: null, msg: "" }; // 낚시 진행 (창을 다시 그려도 고른 낚시터·마지막 결과는 남김)
+
+EVENT_PANELS[FISHING_EVENT_ID] = { title: 'fishTitle', draw: drawFishingPanel };
+
+function drawFishingPanel($panel) {
+	$.get("/event/fishing/status", function (st) { fishRender($panel, st || {}); });
+}
+// 물고기 그림 (회색 = 아직 못 낚음)
+function fishSVG(i, on) {
+	var c = on ? FISH_COLORS[i] : ["#B9C3CD", "#D7DEE5"];
+	var s = "<svg viewBox='0 0 40 24'><path d='M31,12 L39,4 L37,12 L39,20 Z' fill='" + c[0] + "'/>"
+		+ "<path d='M3,12 C9,2 25,2 32,12 C25,22 9,22 3,12 Z' fill='" + c[0] + "'/>"
+		+ "<path d='M5,13 C11,20 24,20 30,13 Z' fill='" + c[1] + "'/>";
+
+	if (on && i === 1) s += "<path d='M10,6 q3,3 6,0 q3,3 6,0 q3,3 6,0' stroke='#1C4466' stroke-width='1' fill='none'/>"; // 고등어 등 무늬
+	if (on && i === 4) s += "<path d='M5,12 L31,12' stroke='#E8C93A' stroke-width='1.6'/>"; // 방어 노란 줄
+	if (on && i === 5) s += "<path d='M20,4 L23,0 L26,5 Z M20,20 L23,24 L26,19 Z' fill='" + c[0] + "'/>"; // 다랑어 지느러미
+	if (on) s += "<circle cx='9' cy='10' r='1.8' fill='#FFFFFF'/><circle cx='9' cy='10' r='0.9' fill='#1A1A1A'/>";
+	return s + "</svg>";
+}
+// 낚시터 그림: 하늘·바다 + 곳마다 발판(방파제·갯바위·배) + 낚싯대·찌
+function fishSceneSVG(spot) {
+	var s = "<svg viewBox='0 0 200 90' preserveAspectRatio='xMidYMid slice'>"
+		+ "<defs><linearGradient id='fishSky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#9ED8FF'/><stop offset='1' stop-color='#E3F5FF'/></linearGradient>"
+		+ "<linearGradient id='fishSea' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#4FA9E0'/><stop offset='1' stop-color='#1D5E98'/></linearGradient></defs>"
+		+ "<rect width='200' height='42' fill='url(#fishSky)'/><rect y='40' width='200' height='50' fill='url(#fishSea)'/>"
+		+ "<circle cx='172' cy='14' r='7' fill='#FFE48A'/>"
+		+ "<path d='M70,52 q6,-3 12,0 M120,66 q6,-3 12,0 M160,50 q6,-3 12,0 M90,78 q6,-3 12,0' stroke='#BFE6FF' stroke-width='1' fill='none'/>";
+
+	if (spot === 0) s += "<rect x='0' y='50' width='64' height='40' fill='#B8BEC4'/><rect x='0' y='48' width='66' height='4' fill='#D5DADF'/>"
+		+ "<path d='M4,90 L14,72 L24,90 Z M22,90 L33,70 L44,90 Z M40,90 L50,74 L60,90 Z' fill='#9AA2AA'/>";
+	else if (spot === 1) s += "<path d='M0,90 L0,54 L16,46 L32,54 L46,49 L62,60 L72,90 Z' fill='#6E6259'/><path d='M16,46 L22,58 M46,49 L44,62' stroke='#55493F' stroke-width='1.2'/>";
+	else s += "<path d='M0,64 L62,64 L52,90 L0,90 Z' fill='#F4F6F8' stroke='#9AA6B2' stroke-width='1'/><path d='M0,58 L60,58 M10,58 L10,64 M30,58 L30,64 M50,58 L50,64' stroke='#7C8794' stroke-width='1.2'/>"
+		+ "<path d='M0,84 L55,84' stroke='#D9534F' stroke-width='3'/>";
+	s += "<path d='M42," + (spot === 2 ? 58 : 48) + " L96,16' stroke='#7A4E2D' stroke-width='2' stroke-linecap='round'/>"
+		+ "<g class='fish-line'><path d='M96,16 Q118,30 136,50' stroke='#EEF2F5' stroke-width='0.6' fill='none'/></g>"
+		+ "<g class='fish-ripple'><ellipse cx='136' cy='54' rx='9' ry='2.4' fill='none' stroke='#FFFFFF' stroke-width='0.8'/><ellipse cx='136' cy='54' rx='15' ry='3.6' fill='none' stroke='#FFFFFF' stroke-width='0.6'/></g>"
+		+ "<g class='fish-bobber'><circle cx='136' cy='50' r='3.2' fill='#FFFFFF'/><path d='M132.8,50 A3.2,3.2 0 0,1 139.2,50 Z' fill='#E8463C'/><path d='M136,46.8 L136,43' stroke='#333' stroke-width='0.8'/></g>";
+	return s + "</svg>";
+}
+function fishCm(mm) { return (mm / 10).toFixed(1); }
+function fishOpt() {
+	return {
+		name: 'fishing', key: 'fish', list: fishG.fish, icon: fishSVG, draw: fishRender,
+		extra: function (st, i) { return " · " + fishCm(st.best[i]) + "cm" + (st.sp & (1 << i) ? " 👑" : ""); }
+	};
+}
+function fishReset() {
+	clearTimeout(fishG.timer);
+	fishG.timer = null;
+	fishG.stage = 'idle';
+}
+function fishRender($panel, st) {
+	var $wrap = $("<div>").addClass("fish-panel");
+	var $spots = $("<div>").addClass("fish-spots");
+	var $scene, $state, $btn, $rank, seenN;
+
+	fishReset();
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	fishG.fish = st.fish;
+	fishG.st = st;
+	seenN = dexBits(st.seen);
+	if (seenN < st.spots[fishG.spot].open) fishG.spot = 0;
+	st.spots.forEach(function (sp, k) {
+		var open = seenN >= sp.open;
+		var $b = $("<div>").addClass("fish-spot" + (k === fishG.spot ? " fish-spot-on" : "") + (open ? "" : " fish-spot-lock")).text((open ? "" : "🔒 ") + L['fishSpot' + k]);
+		if (!open) $b.attr('title', L['fishSpotLocked'].replace("{V1}", sp.open));
+		$b.on('click', function () {
+			if (!open) return fishSay($state, L['fishSpotLocked'].replace("{V1}", sp.open));
+			if (fishG.stage !== 'idle' || k === fishG.spot) return;
+			fishG.spot = k;
+			fishG.msg = "";
+			fishRender($panel, st);
+		});
+		$spots.append($b);
+	});
+	$scene = $("<div>").addClass("fish-scene").html(fishSceneSVG(fishG.spot));
+	$state = $("<div>").addClass("fish-state");
+	$btn = $("<button>").addClass("fish-btn").text(L['fishCast']).on('click', function () { fishClick($panel, $scene, $state, $btn); });
+	if (fishG.last) $state.empty().append($("<div>").addClass("fish-last-icon").html(fishSVG(fishG.last.i, true)), $("<div>").addClass("fish-last-text").text(fishG.msg));
+	else $state.text(st.res < 1 ? L['fishNoBait'] : fishG.msg);
+	$rank = $("<div>").addClass("fish-rank").append($("<div>").addClass("fish-rank-title").text(L['fishRank']).append($("<label>").addClass("fish-rank-help").text(" · " + L['fishRankHelp'])));
+	(st.rank || []).forEach(function (r, i) {
+		$rank.append($("<div>").addClass("fish-rank-row")
+			.append($("<div>").addClass("fish-rank-icon").html(fishSVG(i, true)))
+			.append($("<div>").addClass("fish-rank-name").text(L['fishName_' + st.fish[i].id]))
+			.append($("<div>").addClass("fish-rank-size").text(r ? fishCm(r.size) + "cm" : L['fishRankNone']))
+			.append($("<div>").addClass("fish-rank-nick").text(r ? r.nick : "")));
+	});
+	$wrap.append(
+		$("<div>").addClass("fish-head").append($("<div>").addClass("fish-bait").text(L['fishBait'].replace("{V1}", commify(st.res))), $spots),
+		$scene, $state, $btn,
+		$("<div>").addClass("fish-sub").text(L['fishDex']), dexGrid($panel, st, fishOpt()),
+		dexStages($panel, st, fishOpt()), $rank,
+		$("<div>").addClass("sports-help").text(L['fishHelp'])
+	);
+}
+function fishSay($state, text) {
+	fishG.last = null;
+	fishG.msg = text;
+	$state.text(text);
+}
+// 단추 하나로: 기다림 → 던지기 / 찌를 보는 중 → 일찍 당김 / 입질 → 당겨서 낚기
+function fishClick($panel, $scene, $state, $btn) {
+	var st = fishG.st;
+
+	if (fishG.stage === 'idle') {
+		if (st.res < 1) return fishSay($state, L['fishNoBait']);
+		fishG.stage = 'wait';
+		$scene.removeClass("fish-bite").addClass("fish-wait");
+		$btn.text(L['fishPull']);
+		fishSay($state, L['fishWait']);
+		fishG.timer = setTimeout(function () { // 입질
+			fishG.stage = 'bite';
+			$scene.removeClass("fish-wait").addClass("fish-bite");
+			$btn.addClass("fish-btn-hot");
+			fishSay($state, L['fishBite']);
+			fishG.timer = setTimeout(function () { // 놓침
+				fishReset();
+				$scene.removeClass("fish-bite");
+				$btn.removeClass("fish-btn-hot").text(L['fishCast']);
+				fishSay($state, L['fishMiss']);
+			}, FISH_BITE_MS);
+		}, 1500 + Math.floor(Math.random() * 3500));
+	} else if (fishG.stage === 'wait') {
+		fishReset();
+		$scene.removeClass("fish-wait");
+		$btn.text(L['fishCast']);
+		fishSay($state, L['fishEarly']);
+	} else if (fishG.stage === 'bite') {
+		clearTimeout(fishG.timer);
+		fishG.stage = 'reel';
+		$btn.prop('disabled', true);
+		$.post("/event/fishing/catch", { spot: fishG.spot }, function (res) {
+			var g = res.got, tags = [];
+			fishReset();
+			if (res.error) {
+				fishSay($state, "");
+				if ($panel.is(":visible")) fishRender($panel, st);
+				return fail(res.error);
+			}
+			if (st.rank && (!st.rank[g.i] || g.size > st.rank[g.i].size)) st.rank[g.i] = { size: g.size, nick: myNickname() }; // 이번 주 1등이면 순위에 바로 (서버는 다음에 열 때 새로 셈)
+			if (g.isNew) tags.push(L['fishNew']);
+			if (g.sp) tags.push(L['fishBigGot']);
+			else if (g.record) tags.push(L['fishRecord']);
+			fishG.last = g;
+			fishG.msg = L['fishGot'].replace("{V1}", L['fishName_' + st.fish[g.i].id]).replace("{V2}", fishCm(g.size)) + (tags.length ? "  " + tags.join(" ") : "");
+			if ($panel.is(":visible")) fishRender($panel, $.extend(st, res));
+		});
+	}
+}
+// ===== 2028 봄 소풍 보물찾기 (major.js /event/picnic/*) =====
+// 숲 지도 3×3 칸(덤불·바위·나무 구멍)을 누르면 찾기 기회 1번으로 보물 1개 (어떤 보물인지·황금인지는 서버가 정함, 곳마다 나오는 보물이 다름).
+// 찾은 칸에는 찾은 보물이 놓이고(다시 눌러도 됨), 9칸을 다 찾으면 새 숲. 칸 기록은 창에만 있음(저장 안 함). 보물·숲 그림은 코드(SVG)로 그림
+var PICNIC_EVENT_ID = "kkn_28picnic";
+var picG = { found: {}, last: null, lastCell: -1, msg: "", busy: false };
+
+EVENT_PANELS[PICNIC_EVENT_ID] = { title: 'picTitle', draw: drawPicnicPanel };
+
+function drawPicnicPanel($panel) {
+	$.get("/event/picnic/status", function (st) { picRender($panel, st || {}); });
+}
+// 보물 그림 (회색 = 아직 못 찾음. 황금은 CSS .pic-gold로 색만 바꿈)
+function picSVG(i, on) {
+	function c(col) { return on ? col : "#C3CAD1"; }
+	var s = "<svg viewBox='0 0 40 24'>";
+
+	if (i === 0) s += "<ellipse cx='20' cy='14.5' rx='6' ry='7' fill='" + c("#C08040") + "'/><path d='M13,11 a7,5 0 0,1 14,0 Z' fill='" + c("#6E4A2A") + "'/>"
+		+ "<rect x='19.3' y='3' width='1.4' height='4' fill='" + c("#6E4A2A") + "'/>"; // 도토리
+	else if (i === 1) s += "<path d='M20,11 Q22,18 18,23' stroke='" + c("#3E8E3A") + "' stroke-width='1.3' fill='none'/>"
+		+ "<circle cx='16.5' cy='7' r='4' fill='" + c("#4CAF50") + "'/><circle cx='23.5' cy='7' r='4' fill='" + c("#4CAF50") + "'/>"
+		+ "<circle cx='16.5' cy='13.5' r='4' fill='" + c("#4CAF50") + "'/><circle cx='23.5' cy='13.5' r='4' fill='" + c("#4CAF50") + "'/>"
+		+ "<circle cx='20' cy='10.2' r='1.5' fill='" + c("#2E7D32") + "'/>"; // 네잎클로버
+	else if (i === 2) s += "<ellipse cx='20' cy='12' rx='6' ry='9.5' fill='" + c("#8B5A2B") + "'/>"
+		+ "<path d='M15,6 L25,18 M25,6 L15,18 M14.5,12 L25.5,12' stroke='" + c("#5E3A1A") + "' stroke-width='0.9'/>"; // 솔방울
+	else if (i === 3) s += "<circle cx='20' cy='13.5' r='8' fill='" + c("#E53935") + "'/><circle cx='20' cy='5.5' r='3.6' fill='" + c("#2B2B2B") + "'/>"
+		+ "<path d='M20,6 L20,21.5' stroke='" + c("#2B2B2B") + "' stroke-width='1'/>"
+		+ "<circle cx='16.2' cy='10.5' r='1.6' fill='" + c("#2B2B2B") + "'/><circle cx='23.8' cy='10.5' r='1.6' fill='" + c("#2B2B2B") + "'/>"
+		+ "<circle cx='16.2' cy='16.5' r='1.6' fill='" + c("#2B2B2B") + "'/><circle cx='23.8' cy='16.5' r='1.6' fill='" + c("#2B2B2B") + "'/>"; // 무당벌레
+	else if (i === 4) s += "<ellipse cx='20' cy='14' rx='11' ry='7' fill='" + c("#9EA7AE") + "'/><ellipse cx='16' cy='11' rx='4' ry='2' fill='" + c("#C7CED3") + "'/>"; // 조약돌
+	else s += "<path d='M9,21 Q13,6 31,3 Q25,15 9,21 Z' fill='" + c("#F4F4F4") + "' stroke='" + c("#A9B7BF") + "' stroke-width='0.8'/>"
+		+ "<path d='M9,21 L29,4.5' stroke='" + c("#8FA1AB") + "' stroke-width='0.9'/>"; // 깃털
+	return s + "</svg>";
+}
+// 숲 지도 칸 그림: 0 덤불, 1 바위, 2 나무 구멍
+function picPlaceSVG(kind) {
+	var s = "<svg viewBox='0 0 40 30'>";
+
+	if (kind === 0) s += "<circle cx='12' cy='19' r='8' fill='#4E9F3D'/><circle cx='28' cy='19' r='8' fill='#4E9F3D'/><circle cx='20' cy='14' r='10' fill='#5DB34A'/>"
+		+ "<rect x='5' y='21' width='30' height='6' rx='3' fill='#4E9F3D'/><circle cx='15' cy='12' r='1.3' fill='#E8F5D8'/><circle cx='25' cy='17' r='1.3' fill='#E8F5D8'/>";
+	else if (kind === 1) s += "<path d='M5,27 L9,15 L18,9 L29,12 L35,27 Z' fill='#9EA3A8'/><path d='M9,15 L18,9 L22,14 L14,18 Z' fill='#BFC4C8'/>"
+		+ "<path d='M5,27 L35,27' stroke='#6F9A4E' stroke-width='2'/>";
+	else s += "<rect x='11' y='1' width='18' height='29' rx='3' fill='#8B5E3C'/><path d='M11,6 Q14,8 11,10 M29,12 Q26,14 29,16 M13,24 Q16,26 13,28' stroke='#6E4A2E' stroke-width='1' fill='none'/>"
+		+ "<ellipse cx='20' cy='15' rx='5' ry='6.5' fill='#3B2615'/>";
+	return s + "</svg>";
+}
+function picOpt() {
+	return {
+		name: 'picnic', key: 'pic', list: picG.items, icon: picSVG, draw: picRender,
+		extra: function (st, i) { return st.sp & (1 << i) ? " ✨" : ""; }
+	};
+}
+function picRender($panel, st) {
+	var $wrap = $("<div>").addClass("pic-panel");
+	var $map = $("<div>").addClass("pic-map");
+	var $legend = $("<div>").addClass("pic-legend");
+	var $state = $("<div>").addClass("pic-state");
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	picG.items = st.items;
+	if (Object.keys(picG.found).length >= st.map.length) picG.found = {}; // 9칸을 다 찾음 → 새 숲
+	st.map.forEach(function (kind, k) {
+		var f = picG.found[k];
+		var $c = $("<div>").addClass("pic-cell" + (f ? " pic-done" : "") + (k === picG.lastCell ? " pic-new" : "")).attr('title', L['picPlace' + kind]).html(picPlaceSVG(kind));
+
+		if (f) $c.append($("<div>").addClass("pic-found" + (f.sp ? " pic-gold" : "")).html(picSVG(f.i, true)));
+		$c.on('click', function () { picSearch($panel, st, k, $c, $state); });
+		$map.append($c);
+	});
+	picG.lastCell = -1;
+	// 곳마다 나오는 보물 (휴대폰은 마우스를 올릴 수 없어서 지도 밑에 늘 보여 줌)
+	st.places.forEach(function (items, kind) {
+		var $icons = $("<div>").addClass("pic-legend-icons");
+		items.forEach(function (i) { $icons.append($("<div>").html(picSVG(i, !!(st.seen & (1 << i))))); });
+		$legend.append($("<div>").append($("<div>").addClass("pic-legend-name").text(L['picPlace' + kind]), $icons));
+	});
+	if (picG.last) $state.append($("<div>").addClass("pic-last-icon" + (picG.last.sp ? " pic-gold" : "")).html(picSVG(picG.last.i, true)), $("<div>").text(picG.msg));
+	else $state.text(st.res < 1 ? L['picNoChance'] : (picG.msg || L['picPick']));
+	$wrap.append(
+		$("<div>").addClass("pic-head").append($("<div>").addClass("pic-chance").text(L['picChance'].replace("{V1}", commify(st.res)))),
+		$map, $legend, $state,
+		$("<div>").addClass("pic-sub").text(L['picDex']), dexGrid($panel, st, picOpt()),
+		dexStages($panel, st, picOpt()),
+		$("<div>").addClass("sports-help").text(L['picHelp'])
+	);
+}
+function picSearch($panel, st, k, $c, $state) {
+	var t0 = Date.now();
+
+	if (picG.busy) return;
+	if (st.res < 1) {
+		picG.last = null;
+		picG.msg = L['picNoChance'];
+		$state.text(picG.msg);
+		return;
+	}
+	picG.busy = true;
+	picG.last = null;
+	$c.addClass("pic-shake");
+	$state.text(L['picSearching']);
+	$.post("/event/picnic/catch", { spot: k }, function (res) {
+		setTimeout(function () { // 덤불을 뒤지는 동안 조금 흔들리게
+			var g = res.got, tags = [];
+
+			picG.busy = false;
+			if (res.error) {
+				picG.msg = "";
+				if ($panel.is(":visible")) picRender($panel, st);
+				return fail(res.error);
+			}
+			picG.found[k] = { i: g.i, sp: g.sp };
+			picG.lastCell = k;
+			picG.last = g;
+			if (g.isNew) tags.push(L['picNew']);
+			if (g.sp) tags.push(L['picGold']);
+			picG.msg = L['picGot'].replace("{V1}", L['picName_' + st.items[g.i].id]) + (tags.length ? "  " + tags.join(" ") : "");
+			if ($panel.is(":visible")) picRender($panel, $.extend(st, res));
+		}, Math.max(0, 450 - (Date.now() - t0)));
+	}).fail(function () {
+		picG.busy = false;
+		$c.removeClass("pic-shake");
+		$state.text("");
+	});
+}
+// ===== 2027 한글날: 우리말 큰사전, 말모이 (major.js /event/malmoi/*) =====
+// 쪽지는 한국어 놀이가 끝날 때 게임 서버가 줌(room.js giveMalmoiNotes). 창에는 사전 14쪽(ㄱ~ㅎ): 쪽마다 쪽지가 다 모이면 엮임(붉은 책갈피).
+// 안 엮인 쪽을 누르면 남는 쪽지 TRADE장(가장 많이 남는 쪽에서)으로 그 쪽 쪽지 1장. 안내 글(한국어)에 외래어를 쓰지 않음
+var MALMOI_EVENT_ID = "kkn_27malmoi";
+
+EVENT_PANELS[MALMOI_EVENT_ID] = { title: 'malTitle', draw: drawMalmoiPanel };
+
+function drawMalmoiPanel($panel) {
+	$.get("/event/malmoi/status", function (st) { malRender($panel, st || {}); });
+}
+function malOpt() {
+	return { name: 'malmoi', key: 'mal', draw: malRender, reach: function (st, sg) { return st.pages >= sg.pages; } };
+}
+// 남는 쪽지가 가장 많은 쪽 (같으면 앞 번호, to는 빼고). TRADE장이 안 되면 -1 (major.js malmoiSpareFrom과 같은 규칙)
+function malSpareFrom(st, to) {
+	var best = -1;
+
+	st.need.forEach(function (need, i) {
+		if (i !== to && st.n[i] - need >= st.trade && (best < 0 || st.n[i] - need > st.n[best] - st.need[best])) best = i;
+	});
+	return best;
+}
+function malRender($panel, st) {
+	var $wrap = $("<div>").addClass("mal-panel");
+	var $book = $("<div>").addClass("mal-book");
+	var spare = 0, canTrade = false;
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	st.jamo.forEach(function (j, i) {
+		var have = st.n[i], need = st.need[i], full = have >= need;
+		var from = full ? -1 : malSpareFrom(st, i);
+		var pct = Math.min(100, Math.round(have / need * 100));
+		var $p = $("<div>").addClass("mal-page" + (full ? " mal-full" : "") + (from >= 0 ? " mal-can" : ""))
+			.css('background-image', full ? "" : "linear-gradient(to top, rgba(139, 90, 43, 0.22) " + pct + "%, transparent " + pct + "%)")
+			.append($("<div>").addClass("mal-jamo").text(j), $("<div>").addClass("mal-count").text(Math.min(have, need) + "/" + need));
+
+		if (full && have > need) $p.append($("<div>").addClass("mal-extra").text("+" + (have - need)));
+		if (full) spare += have - need;
+		if (from >= 0) {
+			canTrade = true;
+			$p.on('click', function () {
+				showConfirm(L['malTradeAsk'].replace("{V1}", st.jamo[from]).replace("{V2}", st.trade).replace("{V3}", j), function (ok) {
+					if (!ok) return;
+					$.post("/event/malmoi/trade", { to: i }, function (res) {
+						if (res.error) return fail(res.error);
+						showAlert(L['malTraded'].replace("{V1}", st.jamo[res.traded.to]));
+						if ($panel.is(":visible")) malRender($panel, $.extend(st, res));
+					});
+				});
+			});
+		}
+		$book.append($p);
+	});
+	$wrap.append(
+		$("<div>").addClass("mal-head").append(
+			$("<div>").addClass("mal-chip").text(L['malPages'].replace("{V1}", st.pages).replace("{V2}", st.jamo.length)),
+			$("<div>").addClass("mal-spare").text(L['malSpare'].replace("{V1}", spare))),
+		$book,
+		$("<div>").addClass("mal-state").text(st.pages >= st.jamo.length ? L['malDone'] : canTrade ? L['malTradeHint'].replace("{V1}", st.trade) : L['malHint']),
+		dexStages($panel, st, malOpt()),
+		$("<div>").addClass("sports-help").text(L['malHelp'])
+	);
+}
+// ===== 2028 한글날: 잠든 낱말 깨우기 (major.js /event/wakeword/*) =====
+// 점수와 깨운 낱말은 한국어 낱말 놀이가 끝날 때 게임 서버가 기록함(room.js giveWakeWords). 창에는 어두운 서고에 내가 깨운 낱말이 빛남
+// (최근 것부터, 점수가 높을수록 크고 밝게). 안내 글(한국어)에 외래어를 쓰지 않음
+var WAKEWORD_EVENT_ID = "kkn_28wakeword";
+
+EVENT_PANELS[WAKEWORD_EVENT_ID] = { title: 'wakeTitle', draw: drawWakePanel };
+
+function drawWakePanel($panel) {
+	$.get("/event/wakeword/status", function (st) { wakeRender($panel, st || {}); });
+}
+function wakeRender($panel, st) {
+	var $wrap = $("<div>").addClass("wake-panel");
+	var $shelf = $("<div>").addClass("wake-shelf");
+	var next = null;
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	st.stages.forEach(function (sg) { if (next === null && st.score < sg.score) next = sg.score; });
+	if (!st.words.length) $shelf.append($("<div>").addClass("wake-empty").text(L['wakeEmpty']));
+	st.words.forEach(function (x, i) {
+		var lv = Math.min(10, x.p) / 10; // 한글날엔 20점까지라 10에서 자름
+
+		$shelf.append($("<div>").addClass("wake-word").attr('title', "+" + x.p).text(x.w).css({
+			'font-size': Math.round(12 + lv * 8) + "px",
+			'color': "rgba(255, 214, 120, " + (0.5 + lv * 0.5).toFixed(2) + ")",
+			'text-shadow': "0 0 " + Math.round(3 + lv * 9) + "px rgba(255, 180, 60, " + (0.3 + lv * 0.6).toFixed(2) + ")",
+			'animation-delay': (-(i * 0.37 % 3)).toFixed(2) + "s"
+		}));
+	});
+	if (st.count > st.words.length) $shelf.append($("<div>").addClass("wake-more").text(L['wakeMore'].replace("{V1}", st.count - st.words.length)));
+	$wrap.append(
+		$("<div>").addClass("wake-head").append(
+			$("<div>").addClass("wake-chip").text(L['wakeScore'].replace("{V1}", st.score)),
+			$("<div>").addClass("wake-count").text(L['wakeCount'].replace("{V1}", st.count))),
+		$shelf,
+		$("<div>").addClass("wake-state").text(next === null ? L['wakeDone'] : L['wakeNext'].replace("{V1}", next - st.score)),
+		dexStages($panel, st, { name: 'wakeword', key: 'wake', draw: wakeRender, reach: function (st, sg) { return st.score >= sg.score; } }),
+		$("<div>").addClass("sports-help").text(L['wakeHelp'])
+	);
+}
+// ===== 2027 끄투엔 2주년: 함께 찍은 사진 + 모레미 오락실 (major.js /event/photo/*, /event/arcade/*) =====
+// 이벤트 행 하나에 두 이벤트라 창 위에 탭 두 개. 고른 탭은 창을 다시 열어도 남김
+var ANNIV2_EVENT_ID = "kkn_2nd";
+var an2Tab = 'photo';
+
+EVENT_PANELS[ANNIV2_EVENT_ID] = { title: 'an2Title', draw: drawAnniv2Panel };
+
+function drawAnniv2Panel($panel) {
+	var $tabs = $("<div>").addClass("an2-tabs");
+	var $body = $("<div>").addClass("an2-body");
+
+	[['photo', 'photoTab'], ['arcade', 'arcTab']].forEach(function (t) {
+		$tabs.append($("<div>").addClass("an2-tab" + (an2Tab === t[0] ? " an2-tab-on" : "")).text(L[t[1]]).on('click', function () {
+			if (an2Tab === t[0]) return;
+			an2Tab = t[0];
+			drawAnniv2Panel($panel);
+		}));
+	});
+	if (typeof arcStop === 'function') arcStop();
+	$panel.empty().append($tabs, $body);
+	if (an2Tab === 'photo') $.get("/event/photo/status", function (st) { photoRender($body, st || {}); });
+	else $.get("/event/arcade/status", function (st) { arcRender($body, st || {}); });
+}
+// 함께 찍은 사진: 사진첩(최근 것부터, 그때 상대의 모레미·별명·날짜) + 단계
+function photoRender($panel, st) {
+	var $wrap = $("<div>").addClass("photo-panel");
+	var $album = $("<div>").addClass("photo-album");
+	var next = null;
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	st.stages.forEach(function (sg) { if (next === null && st.photos < sg.photos) next = sg.photos; });
+	if (!st.list.length) $album.append($("<div>").addClass("photo-empty").text(L['photoEmpty']));
+	st.list.forEach(function (p, i) {
+		var $pic = $("<div>").addClass("moremi photo-pic");
+		var $nick = $("<div>").addClass("photo-nick").text(p.nick);
+		var d = new Date(p.at + 9 * 3600000); // 날짜는 한국 시각으로
+
+		renderMoremi($pic, p.look);
+		addonNickname($nick, { equip: p.look });
+		$album.append($("<div>").addClass("photo-card").css('transform', "rotate(" + [-3, 2, -1, 3, -2, 1][i % 6] + "deg)")
+			.append($pic, $nick, $("<div>").addClass("photo-date").text((d.getUTCMonth() + 1) + "." + d.getUTCDate())));
+	});
+	if (st.photos > st.list.length) $album.append($("<div>").addClass("photo-more").text(L['photoMore'].replace("{V1}", st.photos - st.list.length)));
+	$wrap.append(
+		$("<div>").addClass("photo-head").append($("<div>").addClass("photo-chip").text(L['photoCount'].replace("{V1}", st.photos))),
+		$album,
+		$("<div>").addClass("photo-state").text(next === null ? L['photoDone'] : L['photoNext'].replace("{V1}", next - st.photos)),
+		dexStages($panel, st, {
+			name: 'photo', key: 'photo', draw: photoRender,
+			reach: function (st, sg) { return st.photos >= sg.photos; },
+			label: function (sg) { return L['photoStage'].replace("{V1}", sg.photos); }
+		}),
+		$("<div>").addClass("sports-help").text(L['photoHelp'])
+	);
+}
+// 모레미 오락실: 코인 1개로 오락기 한 판. 게임은 ArcadeSim(arcade_sim.js, 서버와 같은 코드)을 1초에 TPS번 돌리고, 입력이 바뀐 틱만 기록해
+// 끝날 때 서버로 보냄 (서버가 같은 씨앗값으로 다시 돌려 점수를 정함). 창을 닫거나 탭을 바꾸거나 페이지를 떠나면 그 판은 그때 점수로 끝남
+var ARC_COIN = "arcade_coin";
+var ARC_KEYS = { 37: 'L', 65: 'L', 39: 'R', 68: 'R', 38: 'U', 87: 'U', 40: 'D', 83: 'D', 32: 'A', 90: 'A' };
+var ARC_SIZE = [[450, 340], [240, 320], [320, 160]]; // 오락기마다 그림판 크기(px). 판정 단위(ArcadeSim.UNIT)를 1px로 그림 (뱀은 1칸 가로 30px·세로 20px)
+var ARC_CELL = [30, 20];
+var ARC_PAD = [['L', 'U', 'D', 'R'], ['L', 'A', 'R'], ['A']]; // 휴대폰 단추
+var ARC_PAD_TEXT = { L: "◀", R: "▶", U: "▲", D: "▼", A: "●" };
+var ARC_FONT = "bold 13px 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
+var arcG = null; // 지금 하는 판 (없으면 null)
+// 소리는 사용자가 고른 팩과 상관없이 레트로 팩 것: 판 하는 동안 배경음악, 점수를 얻을 때(st.ding이 늘 때) mission, 판이 끝날 때 timeout
+var ARC_SND = { arcBGM: "JaqwiFastBGM.mp3", arcScore: "mission.mp3", arcFail: "timeout.mp3" };
+var arcMoremi = null; // 모레미 달리기 주인공 그림 (픽셀레미를 쓴 모레미, 24px)
+
+function arcSounds(cb) {
+	var keys = Object.keys(ARC_SND).filter(function (k) { return !$sound[k]; }), left = keys.length;
+
+	if (!left) return cb && cb();
+	keys.forEach(function (k) {
+		getAudio(k, "/media/kkutu/레트로/" + ARC_SND[k], function () { if (!--left && cb) cb(); });
+	});
+}
+// 몸·기본 눈·기본 입·픽셀레미(head/pixelemi)를 120px에 겹친 뒤 5×5칸씩 한 점으로 줄여 24px 도트 그림으로 만듦 (픽셀레미의 10px 계단이 2px로 딱 맞음).
+// 한 점은 반 넘게 비었으면 투명, 눈·입처럼 어두운 점이 3할 넘으면 그 어두운 색, 아니면 나머지 색의 평균 (평균만 내면 눈이 회색으로 뭉개짐)
+function arcSprite() {
+	var parts, left;
+
+	if (arcMoremi) return arcMoremi.ready ? arcMoremi.cv : null;
+	arcMoremi = { cv: document.createElement('canvas'), ready: false };
+	parts = ["body.png", "eye/def.png", "mouth/def.png", "head/pixelemi.png"].map(function (p) {
+		var img = new Image();
+
+		img.src = "/img/kkutu/moremi/" + p;
+		return img;
+	});
+	left = parts.length;
+	parts.forEach(function (img) {
+		img.onload = img.onerror = function () {
+			var big = document.createElement('canvas'), bx, cv = arcMoremi.cv, cx, src, out, x, y, i, j, p, n, c, dk, lt;
+
+			if (--left) return;
+			big.width = big.height = 120;
+			bx = big.getContext('2d');
+			parts.forEach(function (im) { if (im.naturalWidth) bx.drawImage(im, 0, 0, 120, 120); });
+			cv.width = cv.height = 24;
+			cx = cv.getContext('2d');
+			try { src = bx.getImageData(0, 0, 120, 120).data; } catch (e) { return; }
+			out = cx.createImageData(24, 24);
+			for (y = 0; y < 24; y++) for (x = 0; x < 24; x++) {
+				n = 0;
+				dk = [0, 0, 0, 0];
+				lt = [0, 0, 0, 0];
+				for (j = 0; j < 5; j++) for (i = 0; i < 5; i++) {
+					p = ((y * 5 + j) * 120 + x * 5 + i) * 4;
+					if (src[p + 3] < 128) continue;
+					n++;
+					c = src[p] * 3 + src[p + 1] * 6 + src[p + 2] < 900 ? dk : lt; // 밝기 90 아래 = 어두운 점
+					c[0] += src[p]; c[1] += src[p + 1]; c[2] += src[p + 2]; c[3]++;
+				}
+				if (n < 13) continue;
+				c = dk[3] * 10 >= n * 3 ? dk : lt;
+				p = (y * 24 + x) * 4;
+				out.data[p] = c[0] / c[3]; out.data[p + 1] = c[1] / c[3]; out.data[p + 2] = c[2] / c[3]; out.data[p + 3] = 255;
+			}
+			cx.putImageData(out, 0, 0);
+			arcMoremi.ready = true;
+			$(".arc-preview-g2").each(function () { arcPreview(this, 2); });
+		};
+	});
+	return null;
+}
+
+function arcRender($panel, st) {
+	var $wrap = $("<div>").addClass("arc-panel");
+	var $list = $("<div>").addClass("arc-machines");
+	var coins;
+
+	$panel.empty().append($wrap);
+	if (st.error || !st.active) {
+		$wrap.append($("<div>").addClass("exc-list-empty").text(st.error ? L['error_' + st.error] : L['excNoOffers']));
+		return;
+	}
+	arcSounds();
+	arcSprite();
+	coins = st.coins + st.bought;
+	st.games.forEach(function (id, g) {
+		var $goals = $("<div>").addClass("arc-goals");
+		var $cv = $("<canvas>").addClass("arc-preview arc-preview-g" + g).attr({ width: ARC_SIZE[g][0], height: ARC_SIZE[g][1] });
+
+		st.stages.forEach(function (sg) {
+			if (sg.game !== g) return;
+			$goals.append($("<div>").addClass("arc-goal" + (st.best[g] >= sg.score ? " arc-goal-on" : "")).text((st.best[g] >= sg.score ? "✔ " : "") + L['arcGoal'].replace("{V1}", sg.score)));
+		});
+		arcPreview($cv[0], g);
+		$list.append($("<div>").addClass("arc-machine").append(
+			$("<div>").addClass("arc-name").text(L['arcGame' + g]),
+			$("<div>").addClass("arc-preview-wrap").append($cv),
+			$("<div>").addClass("arc-desc").text(L['arcDesc' + g]),
+			$("<div>").addClass("arc-best").text(L['arcBest'].replace("{V1}", st.best[g])),
+			$goals,
+			$("<button>").addClass("sports-btn arc-start").text(L['arcPlay']).prop('disabled', coins < 1).on('click', function () { arcStart($panel, st, g); })
+		));
+	});
+	$wrap.append(
+		$("<div>").addClass("arc-head").append(
+			$("<div>").addClass("arc-chip").text(L['arcCoins'].replace("{V1}", st.coins)),
+			$("<div>").addClass("arc-chip arc-chip-box").text(L['arcBoxCoins'].replace("{V1}", st.bought)),
+			$("<button>").addClass("sports-btn arc-buy").text(L['arcBuy'].replace("{V1}", commify(st.cost))).on('click', function () { arcBuy($panel, st); })),
+		$list,
+		$("<div>").addClass("arc-state").text(coins < 1 ? L['arcNoCoin'] : L['arcHint']),
+		dexStages($panel, st, {
+			name: 'arcade', key: 'arc', draw: arcRender,
+			reach: function (st, sg) { return st.best[sg.game] >= sg.score; },
+			label: function (sg) { return L['arcStage'].replace("{V1}", L['arcGame' + sg.game]).replace("{V2}", sg.score); }
+		}),
+		$("<div>").addClass("sports-help").text(L['arcHelp'])
+	);
+}
+// 오락기 카드의 작은 화면: 정해진 씨앗값으로 조금 돌린 장면
+function arcPreview(cv, g) {
+	var s = ArcadeSim.init(g, 20271114), i;
+
+	for (i = 0; i < [0, 0, 100][g]; i++) ArcadeSim.step(s, 0);
+	arcDraw(cv.getContext('2d'), s);
+}
+// 코인 사기: 상점과 같은 /buy (이벤트 동안만 값이 있음)
+function arcBuy($panel, st) {
+	var my = $data.users[$data.id];
+
+	if (!my || my.money < st.cost) return showAlert(L['notEnoughMoney']);
+	showConfirm(L['arcBuyAsk'].replace("{V1}", commify(st.cost)).replace("{V2}", commify(my.money)), function (ok) {
+		if (!ok) return;
+		$.post("/buy/" + ARC_COIN, function (res) {
+			if (res.error) return fail(res.error);
+			if (res.result !== 200) return showAlert(L['notEnoughMoney']);
+			my.money = res.money;
+			my.box = $data.box = res.box;
+			updateMe();
+			send('refresh'); // 게임 서버가 가진 가방도 새로 읽게
+			if ($panel.is(":visible")) $.get("/event/arcade/status", function (s2) { arcRender($panel, s2 || {}); });
+		});
+	});
+}
+function arcStart($panel, st, g) {
+	if (arcG) return;
+	$.post("/event/arcade/start", { game: g }, function (res) {
+		if (res.error) return fail(res.error);
+		if (res.box) {
+			$data.box = res.box;
+			if ($data.users[$data.id]) $data.users[$data.id].box = res.box;
+			send('refresh');
+		}
+		$.extend(st, res);
+		arcBegin($panel, st, res.play);
+	});
+}
+function arcBegin($panel, st, play) {
+	var g = play.game;
+	var $cv = $("<canvas>").addClass("arc-screen").attr({ width: ARC_SIZE[g][0], height: ARC_SIZE[g][1] });
+	var $pad = $("<div>").addClass("arc-pad");
+	var $box = $("<div>").addClass("arc-play arc-g" + g);
+	var G = {
+		$panel: $panel, st: st, play: play, sim: ArcadeSim.init(g, play.seed), log: [], last: -1, keys: {}, touch: {}, tap: 0,
+		acc: 0, t: performance.now(), $cv: $cv, ctx: $cv[0].getContext('2d'), $hud: $("<div>").addClass("arc-hud"), hud: "", $box: $box,
+		ding: 0, bgm: $data.bgm && $data.bgm.key // 끝나면 돌려놓을 배경음악
+	};
+
+	ARC_PAD[g].forEach(function (k) {
+		$pad.append($("<div>").addClass("arc-btn arc-btn-" + k).text(ARC_PAD_TEXT[k]).on('pointerdown', function (e) {
+			e.preventDefault();
+			G.touch[k] = true;
+			G.tap |= ArcadeSim.BITS[k];
+			try { this.setPointerCapture(e.originalEvent.pointerId); } catch (x) { }
+		}).on('pointerup pointercancel lostpointercapture', function () { G.touch[k] = false; }));
+	});
+	$box.append($("<div>").addClass("arc-name").text(L['arcGame' + g]), G.$hud, $("<div>").addClass("arc-screen-wrap").append($cv), $pad,
+		$("<div>").addClass("arc-keys").text(L['arcKeys' + g]),
+		$("<button>").addClass("sports-btn arc-quit").text(L['arcQuit']).on('click', function () { arcEnd(G); }));
+	$panel.empty().append($("<div>").addClass("arc-panel").append($box));
+	if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 채팅 입력칸이 방향키를 먹지 않게
+	$(document).on('keydown.arc', function (e) {
+		var k = ARC_KEYS[e.which];
+
+		if (!k || $(e.target).is("input, textarea, select, [contenteditable]")) return;
+		e.preventDefault();
+		if (!G.keys[k]) G.tap |= ArcadeSim.BITS[k];
+		G.keys[k] = true;
+	}).on('keyup.arc', function (e) {
+		var k = ARC_KEYS[e.which];
+
+		if (k) G.keys[k] = false;
+	});
+	$(window).on('blur.arc', function () { G.keys = {}; G.touch = {}; }).on('pagehide.arc', function () { arcBeacon(G); });
+	arcG = G;
+	arcSounds(function () { if (arcG === G) playBGM("arcBGM"); });
+	G.raf = requestAnimationFrame(function () { arcFrame(G); });
+}
+// 누르고 있는 것 + 지난 틱 뒤에 잠깐 눌렀다 뗀 것 (한 틱보다 짧게 눌러도 놓치지 않게)
+function arcBits(G) {
+	var b = G.tap, k = G.keys, t = G.touch, B = ArcadeSim.BITS;
+
+	if (k.L || t.L) b |= B.L;
+	if (k.R || t.R) b |= B.R;
+	if (k.U || t.U) b |= B.U;
+	if (k.D || t.D) b |= B.D;
+	if (k.A || t.A) b |= B.A;
+	return b;
+}
+function arcFrame(G) {
+	var now = performance.now(), dt = 1000 / ArcadeSim.TPS, b, hud;
+
+	if (arcG !== G) return;
+	if (!G.$cv.is(":visible")) return arcEnd(G); // 창을 닫았거나 탭을 바꿈, 게임이 시작됨
+	G.acc += Math.min(200, now - G.t); // 페이지가 멈췄던 시간은 건너뜀 (서버는 실제 시간보다 빨리 돈 판만 막음)
+	G.t = now;
+	while (G.acc >= dt && !G.sim.over) {
+		G.acc -= dt;
+		b = arcBits(G);
+		G.tap = 0;
+		if (b !== G.last) {
+			G.log.push(G.sim.tick, b);
+			G.last = b;
+		}
+		ArcadeSim.step(G.sim, b);
+	}
+	if (G.sim.ding !== G.ding) {
+		G.ding = G.sim.ding;
+		if ($sound.arcScore) playSound("arcScore");
+	}
+	arcDraw(G.ctx, G.sim);
+	hud = arcHud(G.sim);
+	if (hud !== G.hud) G.$hud.html(G.hud = hud);
+	if (G.sim.over) return arcEnd(G);
+	G.raf = requestAnimationFrame(function () { arcFrame(G); });
+}
+// 화면 위 글줄 (HTML, 글자는 모두 고정 문구·숫자·자모라 그대로 넣음)
+function arcHud(s) {
+	var sc = L['arcScore'].replace("{V1}", s.score);
+
+	if (s.game === 0) return "<div>" + sc + " · " + L['arcCombo'].replace("{V1}", s.combo) + "</div><div class='arc-word'>"
+		+ L['arcWord'].replace("{V1}", s.word).replace("{V2}", ArcadeSim.heads(s.word).join("·")) + "</div>";
+	if (s.game === 1) return "<div>" + sc + " · " + L['arcLevel'].replace("{V1}", s.level) + "</div><div class='arc-word'>"
+		+ (s.tray.length ? s.tray.join(" ") : "&nbsp;") + "</div>";
+	return "<div>" + sc + "</div>";
+}
+function arcEnd(G) {
+	var tries = 0, body;
+
+	if (G.ended) return;
+	G.ended = true;
+	cancelAnimationFrame(G.raf);
+	$(document).off('.arc');
+	$(window).off('.arc');
+	if (arcG === G) arcG = null;
+	G.$box.addClass("arc-done");
+	if (G.sim.over && $sound.arcFail) playSound("arcFail");
+	if ($data.bgm && $data.bgm.key === "arcBGM") {
+		if (G.bgm && !($data.room && $data.room.gaming)) playBGM(G.bgm);
+		else stopBGM();
+	}
+	body = { id: G.play.id, ticks: Math.max(1, G.sim.tick), log: G.log.join("_") };
+	(function post() {
+		$.post("/event/arcade/finish", body, function (res) {
+			if (res && res.error === 479 && tries++ < 10) return setTimeout(post, 500);
+			arcResult(G, res || { error: 500 });
+		}).fail(function () {
+			if (tries++ < 5) setTimeout(post, 1000);
+			else arcResult(G, { error: 500 });
+		});
+	})();
+}
+// 페이지를 떠날 때: 기다릴 수 없으니 sendBeacon으로 끝내기만 보냄
+function arcBeacon(G) {
+	if (G.ended || !navigator.sendBeacon) return;
+	G.ended = true;
+	navigator.sendBeacon("/event/arcade/finish", new Blob([$.param({ id: G.play.id, ticks: Math.max(1, G.sim.tick), log: G.log.join("_") })], { type: "application/x-www-form-urlencoded" }));
+}
+// 다른 탭으로 바꾸거나 창을 다시 그릴 때 (drawAnniv2Panel)
+function arcStop() {
+	if (arcG) arcEnd(arcG);
+}
+function arcResult(G, res) {
+	var g = G.play.game, st = G.st, $ov = $("<div>").addClass("arc-over");
+	var record = !res.error && res.score > 0 && res.score > (st.best[g] || 0);
+
+	if (!document.body.contains(G.$box[0])) return;
+	if (res.error) $ov.append($("<div>").addClass("arc-over-msg").text(L['error_' + res.error] || L['error_500']));
+	else {
+		st.best[g] = res.best;
+		$ov.append($("<div>").addClass("arc-over-score").text(L['arcResult'].replace("{V1}", res.score)),
+			$("<div>").addClass("arc-over-best" + (record ? " arc-over-rec" : "")).text(record ? L['arcRecord'] : L['arcBest'].replace("{V1}", res.best)));
+		if (res.rejected) $ov.append($("<div>").addClass("arc-over-msg").text(L['arcRejected']));
+	}
+	$ov.append($("<div>").addClass("arc-over-btns").append(
+		$("<button>").addClass("sports-btn").text(L['arcAgain']).prop('disabled', st.coins + st.bought < 1).on('click', function () { arcStart(G.$panel, st, g); }),
+		$("<button>").addClass("sports-btn arc-back").text(L['arcBack']).on('click', function () {
+			$.get("/event/arcade/status", function (s2) { arcRender(G.$panel, s2 || {}); });
+		})));
+	G.$box.find(".arc-screen-wrap").append($ov);
+}
+function arcDraw(ctx, s) {
+	ctx.save();
+	ctx.textAlign = "center";
+	ctx.textBaseline = "middle";
+	ctx.font = ARC_FONT;
+	[arcDrawSnake, arcDrawShoot, arcDrawRunner][s.game](ctx, s);
+	ctx.restore();
+}
+function arcDrawSnake(ctx, s) {
+	var CW = ARC_CELL[0], CH = ARC_CELL[1], K = ArcadeSim.SNAKE, x, y, i, b, h = s.body[0], ex;
+
+	for (y = 0; y < K.H; y++) for (x = 0; x < K.W; x++) {
+		ctx.fillStyle = (x + y) % 2 ? "#14263A" : "#112033";
+		ctx.fillRect(x * CW, y * CH, CW, CH);
+	}
+	ctx.font = "bold 12px 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
+	s.foods.forEach(function (f) {
+		ctx.fillStyle = "#F4E3B5";
+		ctx.fillRect(f.x * CW + 1, f.y * CH + 1, CW - 2, CH - 2);
+		ctx.fillStyle = "#C9B27A";
+		ctx.fillRect(f.x * CW + 1, f.y * CH + CH - 3, CW - 2, 2);
+		ctx.fillStyle = "#3A2A10";
+		ctx.fillText(f.w, f.x * CW + CW / 2, f.y * CH + CH / 2);
+	});
+	ctx.font = ARC_FONT;
+	for (i = s.body.length - 1; i >= 0; i--) {
+		b = s.body[i];
+		ctx.fillStyle = i === 0 ? "#8CE69A" : i % 2 ? "#4FBF63" : "#45AD58";
+		ctx.fillRect(b[0] * CW + 1, b[1] * CH + 1, CW - 2, CH - 2);
+	}
+	// 눈: 머리가 가는 쪽으로
+	ex = [[CW - 9, 4, CW - 9, CH - 7], [7, CH - 8, CW - 10, CH - 8], [6, 4, 6, CH - 7], [7, 4, CW - 10, 4]][s.dir];
+	ctx.fillStyle = "#10301A";
+	ctx.fillRect(h[0] * CW + ex[0], h[1] * CH + ex[1], 3, 3);
+	ctx.fillRect(h[0] * CW + ex[2], h[1] * CH + ex[3], 3, 3);
+	if (s.hit && s.tick - s.hit.tick < 12) {
+		ctx.strokeStyle = s.hit.ok ? "#7CFF9A" : "#FF6B6B";
+		ctx.lineWidth = 4;
+		ctx.strokeRect(2, 2, K.W * CW - 4, K.H * CH - 4);
+	}
+	if (s.over) arcOver(ctx, K.W * CW, K.H * CH);
+}
+// 자모 쏘기: 벽돌·총알·대포 (대포 받침에 모음을 기다리는 자음을 씀)
+function arcDrawShoot(ctx, s) {
+	var U = ArcadeSim.UNIT, K = ArcadeSim.SHOOT, cw = K.CELL_W / U, ch = K.CELL_H / U, a;
+	var colX = function (c) { return (K.CELL_LEFT + c * (K.CELL_W + K.CELL_GAP)) / U; }, gx = colX(s.col), gy = K.GUN_Y / U;
+
+	ctx.fillStyle = "#11122E";
+	ctx.fillRect(0, 0, K.W / U, K.H / U);
+	ctx.fillStyle = "rgba(255, 255, 255, 0.06)"; // 대포가 노리는 칸
+	ctx.fillRect(gx, 0, cw, K.LINE_Y / U);
+	ctx.fillStyle = "rgba(255, 107, 107, 0.6)"; // 벽돌이 닿으면 끝나는 선
+	ctx.fillRect(0, K.LINE_Y / U, K.W / U, 1);
+	s.blocks.forEach(function (b) {
+		var bx = colX(b.c), by = Math.round(b.y / U);
+
+		if (by + ch <= 0) return;
+		ctx.fillStyle = b.v ? "#E0894F" : "#3F8FD2";
+		ctx.fillRect(bx, by, cw, ch);
+		ctx.fillStyle = b.v ? "#F5B98F" : "#86BDEB";
+		ctx.fillRect(bx, by, cw, 2);
+		ctx.fillStyle = "#FFFFFF";
+		ctx.fillText(b.v ? K.VOWEL[b.j] : K.CONSO[b.j], bx + cw / 2, by + ch / 2 + 1);
+	});
+	ctx.fillStyle = "#FFE36B";
+	s.shots.forEach(function (sh) {
+		ctx.fillRect(colX(sh.c) + (cw - K.SHOT_W / U) / 2, Math.round(sh.y / U), K.SHOT_W / U, K.SHOT_H / U);
+	});
+	ctx.fillStyle = "#E8E8F4";
+	ctx.fillRect(gx + cw / 2 - 3, gy, 6, 8);
+	ctx.fillRect(gx + 2, gy + 6, cw - 4, 12);
+	if (s.cho >= 0) {
+		ctx.fillStyle = "#1F5F99";
+		ctx.font = "bold 11px 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
+		ctx.fillText(K.CONSO[s.cho] + "+", gx + cw / 2, gy + 13);
+		ctx.font = ARC_FONT;
+	}
+	if (s.made && (a = s.tick - s.made.tick) < 36) {
+		ctx.globalAlpha = 1 - a / 36;
+		ctx.font = "bold 48px 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
+		ctx.fillStyle = "#FFE36B";
+		ctx.fillText(s.made.ch, K.W / U / 2, 200 - a);
+		ctx.globalAlpha = 1;
+		ctx.font = ARC_FONT;
+	}
+	if (s.over) arcOver(ctx, K.W / U, K.H / U);
+}
+function arcDrawRunner(ctx, s) {
+	var U = ArcadeSim.UNIT, K = ArcadeSim.RUNNER, gy = K.GROUND / U, off, x, py = s.py / U, a, spr = arcSprite();
+
+	ctx.fillStyle = "#1B2442";
+	ctx.fillRect(0, 0, K.W / U, K.H / U);
+	ctx.fillStyle = "#2C375E";
+	off = Math.floor(s.dist / U / 4) % 80; // 먼 산은 천천히
+	for (x = -off; x < K.W / U; x += 80) ctx.fillRect(x, gy - 30, 50, 30);
+	ctx.fillStyle = "#4A3A30";
+	ctx.fillRect(0, gy, K.W / U, K.H / U - gy);
+	ctx.fillStyle = "#6E5646";
+	off = Math.floor(s.dist / U) % 16;
+	for (x = -off; x < K.W / U; x += 16) ctx.fillRect(x, gy + 6, 8, 2);
+	s.obs.forEach(function (o) {
+		ctx.fillStyle = "#8A5A3C";
+		ctx.fillRect(o.x / U, gy - o.h / U, o.w / U, o.h / U);
+		ctx.fillStyle = "#B07A52";
+		for (a = 4; a < o.h / U; a += 8) ctx.fillRect(o.x / U, gy - o.h / U + a, o.w / U, 2);
+	});
+	s.pieces.forEach(function (p) {
+		ctx.fillStyle = "#F4E3B5";
+		ctx.fillRect(p.x / U, p.y / U, K.PIECE / U, K.PIECE / U);
+		ctx.fillStyle = "#3A2A10";
+		ctx.font = "bold 10px 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
+		ctx.fillText(p.ch, p.x / U + K.PIECE / U / 2, p.y / U + K.PIECE / U / 2 + 1);
+		ctx.font = ARC_FONT;
+	});
+	// 모레미 (픽셀레미): 그림 24px 안의 몸이 x 2~22·y 4~24라, 판정 상자(PW×PH)의 가운데·바닥에 맞춤. 땅에서는 4틱마다 들썩
+	x = K.PX / U;
+	if (spr) ctx.drawImage(spr, Math.round(x + K.PW / U / 2 - 12), Math.round(py + K.PH / U - 24 - (s.ground && Math.floor(s.tick / 4) % 2 ? 1 : 0)));
+	if (s.pick && (a = s.tick - s.pick.tick) < 20) {
+		ctx.fillStyle = "#FFE36B";
+		ctx.fillText("+20 " + s.pick.ch, x + K.PW / U / 2, py - 8 - a);
+	}
+	if (s.over) arcOver(ctx, K.W / U, K.H / U);
+}
+// 판이 끝난 화면: 어둡게
+function arcOver(ctx, w, h) {
+	ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+	ctx.fillRect(0, 0, w, h);
 }
 // 추석 이벤트: 달가루 위상 + 마일스톤 그리드
 function drawMoonPanel() {
@@ -2008,13 +3656,16 @@ function requestProfile(id) {
 	$stage.dialog.profileKick.hide();
 	$stage.dialog.profileShut.hide();
 	$stage.dialog.profileDress.hide();
+	$stage.dialog.profileWithdraw.hide();
 	$stage.dialog.profileWhisper.hide();
 	$stage.dialog.profileHandover.hide();
 	$stage.dialog.profileReport.hide();
 	$stage.dialog.profileFriendAdd.hide();
 
-	if ($data.id == id) $stage.dialog.profileDress.show();
-	else if (!o.robot) {
+	if ($data.id == id) {
+		$stage.dialog.profileDress.show();
+		if (!$data.guest) $stage.dialog.profileWithdraw.show();
+	} else if (!o.robot) {
 		$stage.dialog.profileShut.show();
 		$stage.dialog.profileWhisper.show();
 		if (!$data.guest) {
@@ -2123,8 +3774,11 @@ function filterShop(by) {
 	}
 	if (NK.active) NK.shopCount(visibleCount);
 }
+// 강화한 아이템(id__n)은 이름에 강 수, 효과 숫자는 강 수 배율(ENHANCE_RULE.EFFECT)을 곱한 값
 function explainGoods(item, equipped, expire) {
 	var i;
+	var lv = item._id ? itemLevel(item._id) : 0;
+	var mul = lv ? ENHANCE_RULE.EFFECT[lv - 1] : 1;
 	var $R = $("<div>").addClass("expl dress-expl")
 		.append($("<div>").addClass("dress-item-title").html(iName(item._id) + (equipped ? L['equipped'] : "")))
 		.append($("<div>").addClass("dress-item-group").html(L['GROUP_' + item.group]))
@@ -2132,6 +3786,7 @@ function explainGoods(item, equipped, expire) {
 	var $opts = $("<div>").addClass("dress-item-opts");
 	var txt;
 
+	if (lv) $R.append($("<div>").addClass("dress-item-enhance").text(L['enhEffectLine'].replace("{V1}", lv).replace("{V2}", mul)));
 	if (item.term) $R.append($("<div>").addClass("dress-item-term").html(Math.floor(item.term / 86400) + L['DATE'] + " " + L['ITEM_TERM']));
 	if (expire) $R.append($("<div>").addClass("dress-item-term").html((new Date(expire * 1000)).toLocaleString() + L['ITEM_TERMED']));
 	for (i in item.options) {
@@ -2139,8 +3794,8 @@ function explainGoods(item, equipped, expire) {
 		var k = i.charAt(0);
 
 		txt = item.options[i];
-		if (k == 'g') txt = "+" + (txt * 100).toFixed(1) + "%p";
-		else if (k == 'h') txt = "+" + txt;
+		if (k == 'g') txt = "+" + (txt * mul * 100).toFixed(1) + "%p";
+		else if (k == 'h') txt = "+" + (lv ? Math.round(txt * mul * 100) / 100 : txt);
 
 		$opts.append($("<label>").addClass("item-opts-head").html(L['OPTS_' + i]))
 			.append($("<label>").addClass("item-opts-body").html(txt))

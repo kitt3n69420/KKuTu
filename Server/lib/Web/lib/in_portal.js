@@ -771,6 +771,7 @@
 		initProfile();
 		$("#np-msg-ok").on('click', function(){ closeMsg(true); });
 		$("#np-msg-no").on('click', function(){ closeMsg(false); });
+		$("#np-msg-input").on('keydown', function(e){ if(e.which == 13) closeMsg(true); });
 		$("#np-set-open").on('click', openSettings);
 		$("#np-set-close").on('click', closeSettings);
 		$("#np-set").on('click', function(e){ if(e.target === this) closeSettings(); });
@@ -841,15 +842,21 @@
 	var MSG = { cb: null };
 	function npAlert(text, cb){
 		MSG.cb = cb || null;
-		$("#np-msg").addClass("alert");
+		$("#np-msg").addClass("alert").removeClass("ask");
 		$("#np-msg-text").text(text);
 		openOverlay("#np-msg");
 	}
 	function npConfirm(text, cb){
 		MSG.cb = cb;
-		$("#np-msg").removeClass("alert");
+		$("#np-msg").removeClass("alert ask");
 		$("#np-msg-text").text(text);
 		openOverlay("#np-msg");
+	}
+	// 글 입력 받기 (회원 탈퇴 별명 확인): 취소하면 cb(null)
+	function npPrompt(text, cb){
+		npConfirm(text, function(ok){ cb(ok ? $("#np-msg-input").val() : null); });
+		$("#np-msg").addClass("ask");
+		$("#np-msg-input").val("").focus();
 	}
 	function closeMsg(ok){
 		var cb = MSG.cb;
@@ -984,7 +991,23 @@
 		$("#np-prof-logout").on('click', function(){
 			npConfirm(L['ASK_LOGOUT'], function(ok){ if(ok) location.href = "/logout"; });
 		});
+		$("#np-prof-withdraw").on('click', askWithdraw);
 		$("#np-prof-ok").on('click', saveProfile);
+	}
+	// 회원 탈퇴: 게임의 askWithdraw(body.js)와 같은 순서 — 확인 → 지금 별명 입력 → POST /withdraw (main.js)
+	function askWithdraw(){
+		if(!PROF.nick) return npAlert(L['npLoadFail']);
+		npConfirm(L['withdrawConfirm'], function(ok){
+			if(!ok) return;
+			npPrompt(L['withdrawNick'].replace("{V1}", PROF.nick), function(nick){
+				if(nick === null) return;
+				$.post("/withdraw", { nickname: nick }, function(res){
+					if(res.error) return npAlert(L['error_' + res.error] || L['npLoadFail']);
+					closeOverlay("#np-prof");
+					npAlert(L['withdrawDone'], function(){ location.href = "/"; });
+				}).fail(function(){ npAlert(L['error_485']); });
+			});
+		});
 	}
 	function saveProfile(){
 		var lim = nickLimit();

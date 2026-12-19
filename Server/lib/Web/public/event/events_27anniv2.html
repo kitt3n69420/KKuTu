@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>끄투엔 2주년 - 끄투엔</title>
+	<style>
+		@font-face {
+			font-family: 'NBGothic';
+			src: url('../media/NanumBarunGothicLight.woff') format('woff');
+		}
+		:root { --gold: #F2B84B; --gold-d: #C98A1C; --ink: #2E2738; --ink-soft: #5F566E; --paper: #FFFBF0; --line: #E6D3A8; --arc: #2A2148; --arc2: #3B2F66; --neon: #FFD66B; --green: #22B04F; }
+		* { box-sizing: border-box; }
+		body { margin: 0; font-family: NBGothic, 돋움, sans-serif; background: #FFF4DC; color: var(--ink); min-width: 320px; overflow-x: hidden; }
+		img { max-width: 100%; }
+		h1, h2, h3 { margin: 0; }
+		/* 색종이 */
+		.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse at 50% 0%, #FFE6B0 0%, #FFF4DC 60%); }
+		.bg i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: fall 9s linear infinite; }
+		.bg i:nth-child(1) { left: 6%; background: #F2B84B; }
+		.bg i:nth-child(2) { left: 18%; background: #E0527F; animation-delay: -3s; animation-duration: 11s; }
+		.bg i:nth-child(3) { left: 33%; background: #3F8FD2; animation-delay: -6s; }
+		.bg i:nth-child(4) { left: 52%; background: #22B04F; animation-delay: -1s; animation-duration: 12s; }
+		.bg i:nth-child(5) { left: 68%; background: #7A4FC9; animation-delay: -4s; }
+		.bg i:nth-child(6) { left: 81%; background: #F2B84B; animation-delay: -8s; animation-duration: 10s; }
+		.bg i:nth-child(7) { left: 93%; background: #E0527F; animation-delay: -2s; }
+		@keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 0.9; } 100% { transform: translateY(110vh) rotate(540deg); opacity: 0.6; } }
+
+		.hero { position: relative; z-index: 1; padding: 26px 16px 12px; text-align: center; }
+		.hero-scene { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 14px; }
+		.polaroids { display: flex; gap: 10px; }
+		.polaroid { width: 96px; padding: 6px 6px 4px; background: #FFFFFF; box-shadow: 0 3px 8px rgba(60, 40, 10, 0.3); }
+		.polaroid-pic { position: relative; width: 84px; height: 84px; background: #DCE9F2; overflow: hidden; }
+		.polaroid-pic img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.polaroid-nick { margin-top: 3px; font-size: 0.8em; font-weight: bold; }
+		.polaroid-date { font-size: 0.7em; color: #8A8A8A; }
+		.cabinet { position: relative; width: 120px; padding: 10px 10px 16px; border-radius: 14px 14px 6px 6px; background: linear-gradient(#4A3D78, #2A2148); box-shadow: 0 6px 14px rgba(42, 33, 72, 0.4); }
+		.cabinet-screen { height: 76px; border-radius: 6px; background: #0A0A14; overflow: hidden; position: relative; }
+		.cabinet-screen::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 4px); }
+		.cabinet-screen b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--neon); font-size: 0.85em; white-space: nowrap; animation: blink 1.2s steps(2) infinite; }
+		@keyframes blink { 50% { opacity: 0.2; } }
+		.cabinet-btns { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+		.cabinet-btns i { width: 14px; height: 14px; border-radius: 50%; background: #E0527F; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3); }
+		.cabinet-btns i:nth-child(2) { background: #3F8FD2; }
+		.hero h1 { font-size: 2.6em; letter-spacing: 2px; color: #8A4B08; text-shadow: 0 3px 0 #FFE08A; }
+		.hero h3 { margin-top: 8px; font-size: 1.1em; font-weight: normal; color: var(--ink-soft); }
+		.event-sub { margin: 14px 0 0; color: var(--ink-soft); }
+		.hero-summary { max-width: 680px; margin: 12px auto 0; line-height: 1.75; }
+		.hero-summary strong { color: #B0650C; }
+		.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 18px; }
+		.badge { padding: 7px 16px; border-radius: 999px; background: #FFFFFF; color: #B0650C; font-weight: bold; border: 2px solid var(--gold); }
+		.badge-hot { background: var(--gold); color: #FFFFFF; }
+
+		.section { position: relative; z-index: 1; padding: 14px 16px 0; }
+		.panel { position: relative; max-width: 920px; margin: 0 auto 20px; padding: 26px 22px 16px; border: 2px solid var(--line); border-radius: 14px; background: rgba(255, 251, 240, 0.97); box-shadow: 0 4px 18px rgba(120, 80, 20, 0.15); }
+		.panel-arc { background: var(--arc); border-color: var(--arc2); color: #E8E4F5; }
+		.section h2 { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font-size: 1.6em; margin-bottom: 20px; }
+		.section h2 small { display: block; font-size: 0.55em; font-weight: normal; color: var(--ink-soft); }
+		.panel-arc h2 { color: var(--neon); }
+		.panel-arc h2 small, .panel-arc .card-desc { color: #B9B2D6; }
+		.section h3 { font-size: 1.15em; margin: 24px 0 10px; color: #B0650C; }
+		.panel-arc h3 { color: var(--neon); }
+		.section p { margin: 0 0 10px; line-height: 1.7; }
+		.rules { list-style: none; margin: 0; padding: 0; }
+		.rules li { position: relative; padding: 6px 0 6px 22px; line-height: 1.7; }
+		.rules li::before { content: "●"; position: absolute; left: 2px; top: 6px; color: var(--gold); font-size: 11px; }
+		.rules strong { color: #B0650C; }
+		.panel-arc .rules strong { color: var(--neon); }
+		.machines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+		.machine { padding: 12px; border-radius: 12px; background: var(--arc2); box-shadow: inset 0 -4px 0 #1A1430; }
+		.machine b { display: block; margin-bottom: 6px; color: var(--neon); font-size: 1.05em; }
+		.machine p { margin: 0; font-size: 0.9em; line-height: 1.55; }
+		.machine small { display: block; margin-top: 8px; font-size: 0.8em; color: #B9B2D6; }
+		.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+		.card { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--paper); border: 2px solid var(--line); color: var(--ink); }
+		.panel-arc .card { background: #352A5C; border-color: #4A3D78; color: #E8E4F5; }
+		.card-icon { position: relative; flex: 0 0 72px; width: 72px; height: 72px; border-radius: 10px; background: #EFE8DA; overflow: hidden; }
+		.panel-arc .card-icon { background: #1E1838; }
+		.card-icon img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+		.card-info { flex: 1; min-width: 0; }
+		.card-step { font-size: 0.8em; font-weight: bold; color: #C27A12; }
+		.panel-arc .card-step { color: var(--neon); }
+		.card-name { font-weight: bold; }
+		.card-desc { margin-top: 3px; font-size: 0.8em; line-height: 1.4; color: var(--ink-soft); }
+		/* 도트 이름 (게임의 .x-pixel_nick과 같은 방식) */
+		.pixel { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; background-image: linear-gradient(180deg, rgba(124, 255, 154, 0.5) 0, rgba(124, 255, 154, 0.5) 2px, #7CFF9A 2px, #7CFF9A 4px, transparent 4px), url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAAECAIAAAArjXluAAAAGUlEQVR42mPgy9YxfZDFAKVMH2TxZetAKQB2sAiRdHepQAAAAABJRU5ErkJggg==);
+			background-size: 100% 40px, 2px 4px; background-position: 0 -4px, 0 0; image-rendering: pixelated;
+			letter-spacing: 1px; animation: scan 2s steps(20) infinite; filter: drop-shadow(1px 1px 0 rgba(8, 60, 24, 0.8)); }
+		@media (min-resolution: 1.1dppx) and (max-resolution: 1.37dppx) { .pixel { background-size: 100% 40px, 1.6px 3.2px; } }
+		@media (min-resolution: 1.38dppx) and (max-resolution: 1.62dppx) { .pixel { background-size: 100% 40px, 1.33333px 2.66667px; } }
+		@media (min-resolution: 1.63dppx) and (max-resolution: 1.9dppx) { .pixel { background-size: 100% 40px, 1.14286px 2.28571px; } }
+		@keyframes scan { from { background-position: 0 -4px, 0 0; } to { background-position: 0 36px, 0 0; } }
+		.pixel-sample { margin: 14px auto 0; padding: 10px 14px; max-width: 360px; border-radius: 10px; background: #0A0A14; text-align: center; font-size: 1.3em; font-weight: bold; }
+		.pixel-sample small { display: block; margin-top: 4px; font-size: 0.6em; font-weight: normal; color: #B9B2D6; }
+		.closing { position: relative; z-index: 1; text-align: center; padding: 30px 16px 30px; font-size: 1.2em; font-weight: bold; color: #8A4B08; }
+		@media (max-width: 760px) {
+			.board, .machines { grid-template-columns: 1fr 1fr; }
+			.polaroid:nth-child(n+3) { display: none; }
+		}
+		@media (max-width: 520px) {
+			.hero h1 { font-size: 1.9em; }
+			.hero-scene { flex-wrap: wrap; gap: 10px; }
+			.polaroid { width: 80px; }
+			.polaroid-pic { width: 68px; height: 68px; }
+			.cabinet { width: 100px; }
+			.panel { padding: 22px 12px 10px; }
+			.section { padding-left: 10px; padding-right: 10px; }
+			.section h2 { font-size: 1.35em; }
+			.board, .machines { grid-template-columns: 1fr; }
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.bg i, .cabinet-screen b, .pixel { animation: none; }
+		}
+	</style>
+</head>
+<body>
+	<div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+	<header class="hero">
+		<div class="hero-scene" aria-hidden="true">
+			<div class="polaroids"><div class="polaroid" style="transform: rotate(-4deg)"><div class="polaroid-pic"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/retro_headphones.png" alt=""><img src="/img/kkutu/moremi/eye/pixel_shades.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div><div class="polaroid-nick">도담</div><div class="polaroid-date">11.14</div></div><div class="polaroid" style="transform: rotate(3deg)"><div class="polaroid-pic"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/photographer_vest.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/instant_camera.png" alt=""></div><div class="polaroid-nick">너나들이</div><div class="polaroid-date">11.20</div></div><div class="polaroid" style="transform: rotate(-2deg)"><div class="polaroid-pic"><img src="/img/kkutu/moremi/back/photo_studio.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/heart_glasses.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div><div class="polaroid-nick">윤슬</div><div class="polaroid-date">11.27</div></div><div class="polaroid" style="transform: rotate(4deg)"><div class="polaroid-pic"><img src="/img/kkutu/moremi/back/arcade_room.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/toy_hammer.png" alt=""></div><div class="polaroid-nick">새물내</div><div class="polaroid-date">12.03</div></div></div>
+			<div class="cabinet"><div class="cabinet-screen"><b>INSERT COIN</b></div><div class="cabinet-btns"><i></i><i></i></div></div>
+		</div>
+		<h1>끄투엔 2주년</h1>
+		<h3>두 해 동안 함께해 주셔서 고마워요!</h3>
+		<p class="event-sub">기간: 2027.11.14 12:00 ~ 2027.12.14 12:00</p>
+		<div class="hero-summary">
+			2주년을 맞아 두 가지 이벤트를 준비했어요.
+			<strong>함께 게임을 끝낸 사람마다 사진</strong>이 사진첩에 남고, <strong>모레미 오락실</strong>에서는 코인으로 오락기 세 대를 즐길 수 있어요.
+			사진을 모으고 오락기 목표 점수를 넘기면 <strong>2주년 꾸밈</strong>을 받아요. 이벤트 동안에는 게임으로 얻는 <strong>경험치와 핑이 1.5배</strong>예요!
+		</div>
+		<div class="badges">
+			<div class="badge badge-hot">경험치 1.5배 · 핑 1.5배</div>
+			<div class="badge">📷 함께 찍은 사진</div>
+			<div class="badge">🕹️ 모레미 오락실</div>
+		</div>
+	</header>
+	<section class="section">
+		<div class="panel">
+			<h2><div>📷 이벤트 1. 함께 찍은 사진<small>게임 창 → 이벤트 → 함께 찍은 사진</small></div></h2>
+			<ul class="rules">
+				<li>게임을 <strong>끝까지 함께한 사람</strong>마다 사진이 <strong>한 장</strong> 남아요. 같은 사람과는 한 번만 찍혀요. 여러 사람과 할수록 사진이 빨리 모여요!</li>
+				<li>사진에는 그때 상대의 <strong>모레미 모습</strong>과 <strong>별명</strong>, <strong>날짜</strong>가 담겨요. 이벤트 창의 사진첩에서 볼 수 있어요.</li>
+				<li>내가 <strong>잠수한 판</strong>에서는 사진을 찍지 않아요. <strong>연습 판</strong>과 이름을 숨기는 <strong>언노운</strong> 판, 봇과 손님은 사진에 들어가지 않아요.</li>
+				<li>게임 중에 나간 사람과는 사진이 남지 않아요. 판이 끝날 때 함께 있어야 해요.</li>
+			</ul>
+			<h3>사진 수에 따라 받는 꾸밈</h3>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/instant_camera.png" alt=""></div>
+					<div class="card-info"><div class="card-step">사진 2장</div><div class="card-name">즉석 사진기</div><div class="card-desc">찰칵 찍으면 바로 사진이 나오는 사진기입니다. 함께 게임한 친구와 한 장 남겨 보세요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/heart_glasses.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">사진 3장</div><div class="card-name">하트 안경</div><div class="card-desc">하트 모양 안경입니다. 사진 찍을 때 쓰면 분위기가 한층 밝아져요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/badge/b2_2ndaniv.png" alt=""></div>
+					<div class="card-info"><div class="card-step">사진 5장</div><div class="card-name">2주년의 휘장</div><div class="card-desc">끄투엔 2주년을 함께한 사람에게 주는 휘장입니다. 두 해 동안 함께해 주셔서 고마워요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/clothes/photographer_vest.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">사진 10장</div><div class="card-name">사진사 조끼</div><div class="card-desc">주머니가 잔뜩 달린 사진사 조끼입니다. 필름도, 렌즈도, 추억도 넉넉히 담을 수 있어요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/photo_frame.png" alt=""></div>
+					<div class="card-info"><div class="card-step">사진 15장</div><div class="card-name">사진 액자</div><div class="card-desc">화면을 사진 한 장처럼 감싸는 액자입니다. 지금 이 순간을 오래 걸어 두세요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/photo_studio.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">사진 20장</div><div class="card-name">사진관</div><div class="card-desc">조명과 배경막이 갖춰진 동네 사진관입니다. 2주년 기념사진은 여기서 찍어요.</div></div>
+				</div>
+			</div>
+		</div>
+	</section>
+	<section class="section">
+		<div class="panel panel-arc">
+			<h2><div>🕹️ 이벤트 2. 모레미 오락실<small>게임 창 → 이벤트 → 모레미 오락실</small></div></h2>
+			<div class="machines">
+				<div class="machine"><b>🐍 끝말 뱀</b><p>지금 낱말의 <strong>끝 글자로 시작하는 낱말</strong>을 찾아 먹어요. 두음법칙도 돼요(력 → 역). 틀린 낱말을 먹으면 몸이 줄고, 벽이나 내 몸에 부딪치면 끝!</p><small>방향키(WASD)</small></div>
+				<div class="machine"><b>🎯 자모 쏘기</b><p>내려오는 자모 벽돌을 대포로 <strong>골라 쏴요</strong>. <strong>자음 다음에 모음</strong>을 깨면 글자가 되어 덤 30점! 갈수록 빨리 내려오고, 벽돌이 선에 닿으면 끝.</p><small>←→(AD)로 옮기기 · 스페이스(↑) 한 번에 한 발</small></div>
+				<div class="machine"><b>🏃 모레미 달리기</b><p>픽셀레미를 쓴 모레미가 저절로 달려요. 장애물을 뛰어넘고, <strong>길게 누르면 더 높이</strong> 뛰어요. 떠 있는 글자 조각을 주우면 덤 점수!</p><small>스페이스(↑)</small></div>
+			</div>
+			<h3>코인</h3>
+			<ul class="rules">
+				<li>오락기 한 판에 <strong>코인 1개</strong>를 써요. 휴대폰에서는 화면 아래 단추로 해요. 소리는 레트로 사운드 팩 것이 나와요.</li>
+				<li>코인은 게임이 끝날 때 얻은 경험치에 따라 받아요. <strong>한 판에 최대 3개</strong>예요. 잠수한 판, 혼자 하는 판에서는 (거의) 받지 못해요.</li>
+				<li>이벤트 동안 상점에서 <strong>코인을 1,000핑</strong>에 살 수도 있어요. 받은 코인을 먼저 쓰고, 다 쓰면 산 코인을 써요.</li>
+				<li>점수는 오락기마다 <strong>가장 높은 점수</strong>로 남아요. 한 판 중에 창을 닫거나 탭을 바꾸면 그 판은 그때 점수로 끝나요.</li>
+			</ul>
+			<h3>오락기 목표 점수로 받는 꾸밈</h3>
+			<div class="board">
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/hand/toy_hammer.png" alt=""></div>
+					<div class="card-info"><div class="card-step">끝말 뱀 300점</div><div class="card-name">뿅망치</div><div class="card-desc">때리면 뿅 소리가 나는 장난감 망치입니다. 오락실에서 두더지를 잡던 바로 그 망치예요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/pixel_shades.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">자모 쏘기 300점</div><div class="card-name">도트 선글라스</div><div class="card-desc">네모난 점으로 그린 선글라스입니다. 쓰는 순간 옛날 게임 속 주인공이 돼요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/head/retro_headphones.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">모레미 달리기 300점</div><div class="card-name">레트로 헤드폰</div><div class="card-desc">둥글고 두툼한 옛날 헤드폰입니다. 오락기 소리를 들으며 신나게 놀아 봐요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/shop/pixel_nick.png" alt=""></div>
+					<div class="card-info"><div class="card-step">끝말 뱀 900점</div><div class="card-name">도트 이름</div><div class="card-desc">옛날 오락기 화면처럼 초록 글씨로 쓴 이름입니다. 글자 속으로 화면 줄무늬가 흘러요.</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/back/arcade_room.png" alt=""><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""></div>
+					<div class="card-info"><div class="card-step">자모 쏘기 900점</div><div class="card-name">오락실</div><div class="card-desc">오락기가 줄지어 늘어선 동네 오락실입니다. 동전 하나 넣고 한 판 해 볼까요?</div></div>
+				</div>
+				<div class="card">
+					<div class="card-icon"><img src="/img/kkutu/moremi/body.png" alt=""><img src="/img/kkutu/moremi/eye/def.png" alt=""><img src="/img/kkutu/moremi/mouth/def.png" alt=""><img src="/img/kkutu/moremi/front/arcade_bezel.png" alt=""></div>
+					<div class="card-info"><div class="card-step">모레미 달리기 900점</div><div class="card-name">오락기 화면 테두리</div><div class="card-desc">화면이 오락기 속 화면이 됩니다. 테두리 안쪽으로 화면 줄무늬가 흘러요.</div></div>
+				</div>
+			</div>
+			<div class="pixel-sample"><div class="pixel">도트 이름</div><small>옛 오락기 화면처럼 줄무늬가 흐르는 이름</small></div>
+		</div>
+	</section>
+	<section class="section">
+		<div class="panel">
+			<h2>알아 두세요</h2>
+			<ul class="rules">
+				<li>이벤트가 끝나면 <strong>받은 코인은 쓸 수 없어요</strong>. <strong>산 코인</strong>은 가방에서 되팔 수 있어요 (1개에 200핑).</li>
+				<li>매크로·자동 입력 프로그램이나 기록 조작으로 점수를 올리는 것은 약관을 어기는 일이에요. 확인되지 않은 기록은 0점이 돼요.</li>
+				<li>받은 꾸밈은 이벤트가 끝나도 그대로 남아요. 사진첩과 오락기 점수 기록은 이벤트 동안만 볼 수 있어요.</li>
+				<li>이벤트 동안 게임으로 얻는 경험치와 핑은 1.5배예요.</li>
+			</ul>
+		</div>
+	</section>
+	<div class="closing">앞으로도 끄투엔과 함께 즐거운 낱말 놀이 해요! 🎉</div>
+</body>
+</html>
